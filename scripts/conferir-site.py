@@ -11,7 +11,8 @@ em painel/, é gerado e conferido pelo script dele) e confere que:
 
   1. todo `href`, `src` e `srcset` que aponta para o próprio site leva a
      um arquivo que existe em PASTA;
-  2. todo link para uma âncora da mesma página (`#secao`) acha um `id`.
+  2. todo link para uma âncora (`#secao`, `outra.html#secao`) acha o `id`
+     na página de destino.
 
 Links para outros sites não são visitados: o CI não depende da rede.
 Sai com 0 quando está tudo certo e com 1 depois de listar os problemas.
@@ -51,10 +52,16 @@ class Pagina(html.parser.HTMLParser):
                 self.enderecos += [c.split()[0] for c in valor.split(',') if c.strip()]
 
 
-def problemas_da_pagina(pagina, raiz):
-    """Os links quebrados de uma página de `raiz`. Lista vazia: tudo certo."""
+def ler(pagina):
+    """O leitor de uma página, já com os endereços e os ids dela."""
     leitor = Pagina()
     leitor.feed(pagina.read_text(encoding='utf-8'))
+    return leitor
+
+
+def problemas_da_pagina(pagina, raiz):
+    """Os links quebrados de uma página de `raiz`. Lista vazia: tudo certo."""
+    leitor = ler(pagina)
     problemas = []
     for endereco in leitor.enderecos:
         partes = urllib.parse.urlsplit(endereco)
@@ -77,6 +84,8 @@ def problemas_da_pagina(pagina, raiz):
         # Um link que sobe para fora da pasta do site também é um problema.
         if not alvo.is_file() or raiz.resolve() not in alvo.resolve().parents:
             problemas.append(f'`{endereco}` não leva a um arquivo do site')
+        elif partes.fragment and alvo.suffix == '.html' and partes.fragment not in ler(alvo).ids:
+            problemas.append(f'a âncora #{partes.fragment} não existe em `{endereco}`')
     return problemas
 
 
