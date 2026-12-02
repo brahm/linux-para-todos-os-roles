@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors
+# SPDX-License-Identifier: 0BSD
+
+# O pacote do `bora`. A versão fica em 0.x até o Brahm decidir que o
+# projeto chegou à 1.0.0 (D-012).
+[package]
+name = "bora"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+description = "Aplica, confere e desfaz rolês: roteiros reversíveis que deixam um computador com Linux pronto para um uso"
+license = "0BSD"
+repository = "https://github.com/brahm/linux-para-todos-os-roles"
+homepage = "https://brahm.github.io/linux-para-todos-os-roles/"
+# O binário sai pelas versões do GitHub, com atestação de origem (D-010),
+# e não pelo crates.io.
+publish = false
+
+# Nenhuma dependência ainda: o esqueleto usa só a biblioteca padrão. Cada
+# dependência nova precisa do motivo no pull request (docs/engineering.md).
+[dependencies]
+
+[lints.rust]
+# O `bora` roda como root na máquina dos outros: nada de código inseguro.
+unsafe_code = "forbid"

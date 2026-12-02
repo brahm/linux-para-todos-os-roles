@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors
+# SPDX-License-Identifier: 0BSD
+
+# A versão do Rust que compila o `bora`, a mesma na máquina de quem
+# contribui e no CI. Subir a versão é uma mudança própria, com os testes
+# rodados.
+[toolchain]
+channel = "1.97.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"
