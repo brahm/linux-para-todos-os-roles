@@ -3,6 +3,7 @@
 kind	id	state
 backlog	B-001	open
 backlog	B-002	open
+backlog	B-003	open
 item	C-001	done
 item	C-002	done
 item	C-003	done

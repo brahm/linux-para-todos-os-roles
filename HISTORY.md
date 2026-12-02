@@ -14,6 +14,13 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
+* Fixed: O `bora inventario` deixa a barra invertida no nome da distro
+  quando ela vem antes de uma letra comum, como o shell faz. (#3)
+* Fixed: A montagem do site confere também as âncoras dos links para
+  outras páginas. (#3)
+* Fixed: Na `main`, um merge novo não cancela mais as conferências do
+  anterior, e a conferência dos registros só pula pull requests abertos
+  por robôs. (#3)
 * Added: O plano do projeto: os objetivos, 29 decisões, o inventário com
   63 itens em quatro trilhas, o roteiro em dez fases e o documento de
   arquitetura com o diagrama. (#1)

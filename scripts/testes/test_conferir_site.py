@@ -26,7 +26,7 @@ class LinksDoSite(unittest.TestCase):
         (self.raiz / 'marca').mkdir(parents=True)
         (self.raiz / 'painel').mkdir()
         (self.raiz / 'marca' / 'icone.svg').write_text('<svg/>', encoding='utf-8')
-        (self.raiz / 'painel' / 'index.html').write_text('<p>painel</p>', encoding='utf-8')
+        (self.raiz / 'painel' / 'index.html').write_text('<p id="fases">painel</p>', encoding='utf-8')
         # Um arquivo ao lado da pasta do site, para o teste do link que foge.
         (self.raiz.parent / 'segredo.txt').write_text('fora', encoding='utf-8')
 
@@ -55,6 +55,13 @@ class LinksDoSite(unittest.TestCase):
     def test_s001_link_para_fora_da_pasta_do_site_e_problema(self):
         self.assertEqual(len(self.problemas('<a href="../segredo.txt">x</a>')), 1)
         self.assertEqual(len(self.problemas('<a href="/outra-raiz/">x</a>')), 1)
+
+    def test_s001_ancora_em_outra_pagina_tambem_e_conferida(self):
+        # O id de outra página também pode mudar de nome e quebrar o link.
+        self.assertEqual(self.problemas('<a href="painel/#fases">x</a>'), [])
+        resultado = self.problemas('<a href="painel/#sumiu">x</a>')
+        self.assertEqual(len(resultado), 1)
+        self.assertIn('#sumiu', resultado[0])
 
 
 if __name__ == '__main__':

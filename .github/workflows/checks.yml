@@ -17,9 +17,12 @@ on:
 permissions:
   contents: read
 
+# Num pull request, um push novo cancela a conferência do anterior. Na
+# main, não: dois merges seguidos cancelariam a conferência do primeiro, e
+# esse commit ficaria sem resultado.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # O nome deste job fica em inglês, como o Project Kit o entrega: o
@@ -48,9 +51,11 @@ jobs:
         run: python3 scripts/check-docs.py
       # Um pull request precisa registrar o painel e trazer a linha do
       # HISTORY.md e a entrada do diário. Os abertos por um robô
-      # (atualizações de dependência) passam direto.
+      # (atualizações de dependência) passam direto. Quem conta é o autor do
+      # pull request, e não o `github.actor`, que é só quem fez o último
+      # push: um robô que atualiza o ramo de uma pessoa não pula a conferência.
       - name: Registros do conjunto de tarefas
-        if: github.event_name == 'pull_request' && !endsWith(github.actor, '[bot]')
+        if: github.event_name == 'pull_request' && !endsWith(github.event.pull_request.user.login, '[bot]')
         env:
           BASE: ${{ github.base_ref }}
         run: python3 scripts/check-records.py --base "origin/$BASE"
