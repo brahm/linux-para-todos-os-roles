@@ -6,3 +6,5 @@ __pycache__/
 .env.*
 !.env.example
 .claude/settings.local.json
+# O que o Cargo compila.
+/target/

@@ -1,6 +1,12 @@
-# The checks of the project rules: backlog register, dashboard sources,
-# pages, records and licences. Add the build, lint and test jobs of your
-# language beside them.
+# As conferências de todo pull request e de todo commit da main (D-018):
+# as regras do Project Kit, o bora, os workflows e a montagem do site.
+# O scripts/check-all.sh roda as mesmas, na mesma ordem, na máquina de quem
+# contribui.
+#
+# Toda action é fixada pelo SHA do commit, com a versão no comentário
+# (D-010); o job "workflows" barra a que não estiver. A actions/checkout
+# precisa ser a 6.0.3 ou mais nova: este repositório usa SHA-256, e as
+# anteriores não sabem baixá-lo.
 name: Checks
 
 on:
@@ -16,29 +22,92 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # O nome deste job fica em inglês, como o Project Kit o entrega: o
+  # scripts/setup-github.sh procura por ele para exigir a conferência.
   rules:
     name: Backlog, dashboard, pages, records and licences
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0    # the records check compares with the base branch
-      - uses: actions/setup-python@v6
+          fetch-depth: 0    # a conferência dos registros compara com o ramo de base
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.12"
-      - name: Check the backlog register
+      - name: Registro do backlog
         run: python3 scripts/check-backlog.py
-      - name: Check the dashboard sources
+      - name: Fontes do painel
         run: python3 scripts/dashboard.py --check
-      - name: Check the pages (links, ids, decision log)
+      - name: Registro de segurança
+        run: python3 scripts/security.py check
+      - name: Segundo cérebro (notas e índice)
+        run: python3 scripts/brain.py check
+      - name: Páginas (links, ids e decisões)
         run: python3 scripts/check-docs.py
-      # A pull request must record the dashboard and add its HISTORY line
-      # and its project log entry. Pull requests opened by a bot (dependency
-      # updates) are let through.
-      - name: Check the records of the set of tasks
+      # Um pull request precisa registrar o painel e trazer a linha do
+      # HISTORY.md e a entrada do diário. Os abertos por um robô
+      # (atualizações de dependência) passam direto.
+      - name: Registros do conjunto de tarefas
         if: github.event_name == 'pull_request' && !endsWith(github.actor, '[bot]')
         env:
           BASE: ${{ github.base_ref }}
         run: python3 scripts/check-records.py --base "origin/$BASE"
-      - name: REUSE compliance
-        uses: fsfe/reuse-action@v5
+      - name: Licenças (REUSE)
+        uses: fsfe/reuse-action@bb774aa972c2a89ff34781233d275075cbddf542 # v5.0.0
+
+  bora:
+    name: "bora: formatação, clippy e testes"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Instala a versão do Rust que o rust-toolchain.toml fixa.
+      - name: Rust do projeto
+        run: rustup toolchain install
+      - name: Formatação
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- --deny warnings
+      - name: Testes
+        run: cargo test --locked
+      - name: Documentação do código
+        env:
+          RUSTDOCFLAGS: --deny warnings
+        run: cargo doc --no-deps --locked
+
+  workflows:
+    name: "Workflows: YAML válido e actions fixadas por SHA"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
+      - name: PyYAML, com versão e soma de verificação fixas
+        run: python3 -m pip install --require-hashes --no-deps -r scripts/requisitos-ci.txt
+      - name: Workflows
+        run: python3 scripts/conferir-workflows.py
+      - name: Testes da conferência
+        run: python3 -m unittest discover -s scripts/testes
+
+  site:
+    name: "Site: montagem e links"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 100    # o painel lê o histórico recente
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
+      - name: Montar o site e conferir os links
+        run: site/montar.sh

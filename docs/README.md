@@ -1,31 +1,35 @@
-# Documentation of Linux para todos os rolês
+# Documentação do Linux para todos os rolês
 
-Start here. These pages are written for a person who wants to understand
-and contribute to Linux para todos os rolês, and for a coding agent working for that
-person.
+Comece por aqui. Estas páginas são escritas para quem quer entender o
+projeto e contribuir com ele, e para um agente de código trabalhando para
+essa pessoa.
 
-| Page | Read it to know |
+| Página | Leia para saber |
 | --- | --- |
-| [goals.md](goals.md) | What the project is trying to be, and the rules of its target |
-| [decisions.md](decisions.md) | Every decision of the project, and the ones each replaced |
-| [architecture.md](architecture.md) | The parts of the system, their boundaries and how data flows, with diagrams |
-| [roadmap.md](roadmap.md) | The phases, what each delivers, and how a phase is run and closed |
-| [verification.md](verification.md) | What the work is checked against, where, and how the result is recorded |
-| [engineering.md](engineering.md) | The defaults of design, code, tests, security and review that nobody should have to repeat |
-| [review.md](review.md) | How a change and the whole repository are reviewed, and how findings are written |
-| [security](security/README.md) | How security is reviewed and audited, what a finding blocks, and the register of audits and findings |
-| [specs](specs/README.md) | What an item must do when no reference says it, and the questions that are usually left out |
-| [inventory](inventory/README.md) | Every item of the target, with its scope, status and phase |
-| [backlog](backlog/README.md) | What was left undone, why, and when it comes back |
-| [project-log.md](project-log.md) | The story of the project: each decision, why it was taken and what followed |
-| [brain](brain/README.md) | What the project knows, one note per subject, and how to find it: `python3 scripts/brain.py find WORDS` |
-| [lessons.md](lessons.md) | What went wrong, and the check or the rule that now prevents it |
-| [dashboard](dashboard/README.md) | Where the project stands, how the numbers are worked out and how to update them |
-| [writing-style.md](writing-style.md) | How documentation, comments, commit messages and reports are written |
-| [kit.md](kit.md) | How the rules, the skills and the scripts fit, how they are fitted to the project, and how they follow the template |
-| [`../CONTRIBUTING.md`](../CONTRIBUTING.md) | How to build, test, comment code and send a change |
-| [`../AGENTS.md`](../AGENTS.md) | The same rules, stated for a coding agent |
-| [`../HISTORY.md`](../HISTORY.md) | One line per change, for visitors |
+| [goals.md](goals.md) | O que o projeto quer ser e as regras do alvo |
+| [decisions.md](decisions.md) | Todas as decisões do projeto, e as que cada uma substituiu |
+| [architecture.md](architecture.md) | As partes do sistema, as fronteiras entre elas e como os dados andam, com o diagrama |
+| [roadmap.md](roadmap.md) | As fases, o que cada uma entrega e como uma fase roda e fecha |
+| [verification.md](verification.md) | Contra o que o trabalho é conferido, onde, e como o resultado é registrado |
+| [engineering.md](engineering.md) | Os padrões de desenho, código, testes, segurança e revisão que ninguém deveria precisar repetir |
+| [review.md](review.md) | Como uma mudança e o repositório inteiro são revisados, e como os achados são escritos |
+| [security](security/README.md) | Como a segurança é revisada e auditada, o que um achado bloqueia, e o registro das auditorias |
+| [specs](specs/README.md) | O que um item precisa fazer quando nenhuma referência diz, e as perguntas que costumam ficar de fora |
+| [inventory](inventory/README.md) | Cada item do alvo, com o escopo, o estado e a fase |
+| [backlog](backlog/README.md) | O que ficou por fazer, por quê, e quando volta |
+| [project-log.md](project-log.md) | O diário do projeto: cada decisão, por que foi tomada e o que veio depois |
+| [brain](brain/README.md) | O que o projeto sabe, uma nota por assunto, e como achar: `python3 scripts/brain.py find PALAVRAS` |
+| [lessons.md](lessons.md) | O que deu errado, e a conferência ou a regra que agora evita |
+| [dashboard](dashboard/README.md) | Em que pé o projeto está, como os números são calculados e como atualizá-los |
+| [writing-style.md](writing-style.md) | Como a documentação, os comentários, os commits e os relatórios são escritos |
+| [kit.md](kit.md) | Como as regras, as skills e os scripts do Project Kit se encaixam e acompanham o modelo |
+| [`../CONTRIBUTING.md`](../CONTRIBUTING.md) | Como compilar, testar, comentar o código e mandar uma mudança |
+| [`../AGENTS.md`](../AGENTS.md) | As mesmas regras, escritas para um agente de código |
+| [`../HISTORY.md`](../HISTORY.md) | Uma linha por mudança, para quem visita |
+| [`../marca/README.md`](../marca/README.md) | A marca: o logotipo, o ícone, as cores e as regras de uso |
 
-Language: everything is in português do Brasil. The dashboard and the
-reports to the owner are in português do Brasil.
+Idioma: tudo o que é do projeto é escrito em português do Brasil (D-019).
+As páginas, as skills e os scripts que vêm do
+[Project Kit](https://github.com/brahm/project-kit) ficam em inglês, como
+o kit os entrega, para continuar recebendo as atualizações dele (D-021).
+O painel e os relatórios para o Brahm são em português do Brasil.

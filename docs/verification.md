@@ -1,35 +1,48 @@
-# Verification
+# Verificação
 
-What the work of Linux para todos os rolês is checked against, where, and how the
-result is recorded. "It looks right" is not a check.
+Contra o que o trabalho do Linux para todos os rolês é conferido, onde, e
+como o resultado fica registrado. "Parece certo" não é conferência.
 
-## The references
+## As referências
 
-| Reference | Used for | Where it runs |
+O projeto não copia um produto existente, então quase nada tem uma
+referência pronta. O que não tem referência ganha critérios de aceitação
+numa página de [specs](specs/README.md) antes do código.
+
+| Referência | Usada para | Onde roda |
 | --- | --- | --- |
-| e.g. the specification, version X | Everything it defines | CI |
-| e.g. the product being matched, version Y | Behaviour and layout | The owner's machine, by screen control |
-| e.g. an older version, kept for what only it has | Features only it has | A virtual machine set up for this |
+| A especificação do item, em `docs/specs` | O comportamento do `bora` e de cada rolê | CI, pelos testes que citam o critério |
+| Uma máquina de verdade da distro validada: Ubuntu LTS e Debian estável, em x86_64 (D-023) | As três operações de um rolê: aplicar, conferir e desfazer | Contêiner no CI a cada pull request e máquina virtual antes de uma versão (C-010, C-011, a partir de P2) |
+| Os arquivos que o próprio Linux documenta: `os-release(5)`, `proc(5)` | O que o inventário lê | CI, com cópias desses arquivos tiradas do Ubuntu e do Debian |
+| As instruções da marca, em [`marca/README.md`](../marca/README.md) (D-009) | As cores, o logotipo e as regras de uso no site | À vista, comparando a página com as instruções |
+| As regras do GitHub Actions para workflows | O YAML de todo workflow e as actions fixadas por SHA (D-010, D-018) | CI, por `scripts/conferir-workflows.py` |
 
-When two references disagree, the decisions say which one wins.
+Quando duas referências discordam, a especificação do item diz qual
+vence. Se ela não disser, é uma pergunta para o Brahm.
 
-## Reference cases
+## Casos de referência
 
-A reference case is an input made with, or taken from, the reference, plus
-the output the reference gives. Name each case after the inventory row it
-checks, so that a failing test points to the row. Keep cases made by the
-project; never commit material whose licence forbids it.
+Um caso de referência é uma entrada tirada da referência, mais a saída
+que se espera dela. O nome de cada caso cita a linha do inventário que
+ele confere, para que um teste que falha aponte para a linha. Os casos
+feitos pelo projeto ficam no repositório; material cuja licença proíbe a
+cópia nunca entra.
 
-## Parity documents
+Para um rolê, o caso de referência é uma máquina limpa da distro: o teste
+aplica o rolê, confere, desfaz, e compara o estado final com o inicial.
+Um rolê só conta como validado para uma distro depois de passar por isso
+naquela distro.
 
-When an item is checked by comparing with a reference by eye (screenshots,
-documents side by side), the comparison is a document of its own: what was
-compared, on which version and machine, on which day, what matched, what
-did not, and the row it belongs to. It is kept with the reference cases or
-linked from the inventory row.
+## Documentos de paridade
 
-## Recording the result
+Quando um item é conferido à vista (uma página do site contra as
+instruções da marca, um menu contra o protótipo aprovado), a comparação é
+um documento próprio: o que foi comparado, em qual versão e máquina, em
+que dia, o que bateu, o que não bateu e a linha a que pertence. Ele fica
+junto dos casos de referência ou linkado na linha do inventário.
 
-The inventory row says how the item was checked (`note`) and its status.
-An item is done only when it was checked against its reference and nothing
-asks for a second look (`review` is `-`).
+## Registro do resultado
+
+A linha do inventário diz como o item foi conferido (`note`) e o estado
+dele. Um item só está pronto quando foi conferido contra a referência e
+nada pede um segundo olhar (`review` é `-`).

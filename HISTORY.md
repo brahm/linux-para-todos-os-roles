@@ -1,18 +1,38 @@
-# Linux para todos os rolês history
+# Histórico do Linux para todos os rolês
 
-A short record of what is being done in Linux para todos os rolês, newest first, for
-anyone visiting the repository. Each line is one change; the reasons and the
-details are in the [project log](docs/project-log.md), the
-[decisions](docs/decisions.md) and the pull requests, and the current state
-is on the [progress dashboard](docs/dashboard/README.md).
+Um registro curto do que vem sendo feito no projeto, do mais novo para o
+mais antigo, para quem visita o repositório. Cada linha é uma mudança. Os
+motivos e os detalhes estão no [diário do projeto](docs/project-log.md),
+nas [decisões](docs/decisions.md) e nos pull requests, e o estado atual
+está no [painel](docs/dashboard/README.md).
 
-How to write a line: one change, one sentence or two, in plain words for a
-visitor, prefixed `Added:`, `Changed:`, `Fixed:` or `Removed:`, with the
-pull request numbers at the end. When a release is made, the "since"
-heading becomes "Changes in VERSION (DATE)" and a new "since" heading goes
-on top.
+Como escrever uma linha: uma mudança, uma ou duas frases em palavras
+simples, com o prefixo `Added:`, `Changed:`, `Fixed:` ou `Removed:` e o
+número do pull request no fim. Os prefixos ficam em inglês, como o Project
+Kit os define. Quando sai uma versão, o título "desde" vira "Mudanças na
+VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
-## Changes since 0.0.0 (unreleased)
+## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
-* Added: The project rules, the documentation skeleton, the backlog
-  register and the progress dashboard.
+* Added: O plano do projeto: os objetivos, 29 decisões, o inventário com
+  63 itens em quatro trilhas, o roteiro em dez fases e o documento de
+  arquitetura com o diagrama. (#1)
+* Added: O esqueleto do `bora` 0.1.0 em Rust, com os comandos `ajuda`,
+  `versao` e `inventario`. O inventário mostra a distro, a arquitetura, o
+  kernel e a memória da máquina. (#1)
+* Added: O site mínimo, com a marca do projeto, e um workflow que o
+  publica no GitHub Pages junto com o painel, em `/painel/`. (#1)
+* Added: A marca do projeto na pasta `marca/`: logotipos, ícones, as
+  regras de uso e as ferramentas que os geram. (#1)
+* Added: No CI, as conferências do `bora` (formatação, clippy, testes e
+  documentação), a validação do YAML de todos os workflows, a exigência de
+  actions fixadas por SHA e a montagem do site. (#1)
+* Changed: As actions dos workflows passaram a ser fixadas pelo SHA do
+  commit, e a `actions/checkout` foi para a 7.0.1, que sabe baixar um
+  repositório SHA-256. (#1)
+* Changed: O painel passou a mostrar quanto os tokens de cada sessão do
+  agente custariam a preço de API. (#1)
+* Removed: O workflow `dashboard.yml` do Project Kit. O workflow do site
+  publica o painel no lugar dele. (#1)
+* Added: As regras do projeto, o esqueleto da documentação, o registro do
+  backlog e o painel de progresso, a partir do Project Kit 1.17.1.

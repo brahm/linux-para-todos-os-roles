@@ -1,72 +1,270 @@
-# Project log
+# Diário do projeto
 
-The history of Linux para todos os rolês from its first day, written to be read on
-its own: what was done, each decision with its reason, and what each
-decision led to. It is the source for posts about the project and for the
-project page, and the long form of [decisions.md](decisions.md), which
-keeps one row per decision.
+A história do Linux para todos os rolês desde o primeiro dia, escrita para
+ser lida sozinha: o que foi feito, cada decisão com o motivo, e ao que
+cada decisão levou. É a forma longa de [decisions.md](decisions.md), que
+guarda uma linha por decisão, e a fonte para textos sobre o projeto.
 
-**This is a living document.** Whoever closes a set of tasks adds an entry
-to [the timeline](#timeline) and, when a decision was taken or replaced, to
-[the decisions](#decisions-with-their-reasons-and-consequences). See
-[Keeping this log](#keeping-this-log).
+**Este documento é vivo.** Quem fecha um conjunto de tarefas acrescenta
+uma entrada na [linha do tempo](#linha-do-tempo) e, quando uma decisão foi
+tomada ou substituída, nas
+[decisões](#decisões-com-os-motivos-e-as-consequências). Veja
+[Como manter este diário](#como-manter-este-diário).
 
-Dates are the owner's local dates (America/Sao_Paulo).
+As datas são as do Brahm (America/Sao_Paulo).
 
-## Linux para todos os rolês in one paragraph
+## O projeto em um parágrafo
 
-What it is, who makes it and how (for example: one person who decides and
-approves, with an AI model that writes the code, the tests and the
-documentation), and where it stands.
+O Linux para todos os rolês é um catálogo de rolês e o `bora`, a
+ferramenta de terminal que os usa. Um rolê é um roteiro reversível que
+deixa um computador com Linux pronto para um uso, e sabe aplicar, conferir
+e desfazer. Quem decide, supervisiona e aprova é o Brahm. Um modelo de IA
+planeja e escreve o código, os testes e a documentação, seguindo as regras
+do [Project Kit](kit.md). Em 2026-12-02 o projeto está na fase P0: tem o
+plano, o esqueleto do `bora` e o site mínimo, e ainda não aplica nenhum
+rolê.
 
-## Why the project exists
+## Por que o projeto existe
 
-In the owner's words where they exist.
+Nas palavras do briefing do Brahm, de 2026-12-02: o objetivo é uma
+ferramenta "que aplica e/ou ajusta e aplica receitas e roteiros
+reversíveis (aplicar, conferir e desfazer) chamados 'rolês', para
+configurar e instalar aplicativos e serviços em computadores, servidores e
+laptops com Linux, deixando-os prontos para executar uma função como
+estudar, trabalhar, programar, jogar, executar um serviço, montar um
+homelab". O site deve explicar cada rolê "muito bem", para a pessoa "ter
+todas as informações de que precisa para aprender e conseguir fazer
+sozinha".
 
-## Timeline
+## Linha do tempo
 
-### YYYY-MM-DD: planning
+### 2026-12-02: o projeto começa, do plano ao esqueleto
 
-- What was delivered, with its pull requests.
-- What was decided (D-001), in one line; the reason goes below.
-- What was left undone and the phase it moved to (B-001).
+- O Brahm apagou o repositório antigo, que tinha o `bora` até a versão
+  0.6.0, e criou um novo com o mesmo nome. O projeto recomeça do zero,
+  agora com o Project Kit desde o primeiro commit (D-017, D-020).
+- A `main` nasceu com o Project Kit 1.17.1 preenchido. Todo o resto chegou
+  pelo pull request #1.
+- O plano foi escrito a partir do briefing: os [objetivos](goals.md), 29
+  [decisões](decisions.md) (20 do briefing, uma do Brahm durante o
+  trabalho e 8 assumidas, esperando por ele), o [inventário](inventory/README.md) com 63 itens em quatro
+  trilhas, o [roteiro](roadmap.md) em dez fases, com cerca de 41 dias de
+  trabalho, e a [arquitetura](architecture.md) com o diagrama.
+- O esqueleto do `bora` 0.1.0 entrou: os comandos `ajuda`, `versao` e
+  `inventario`, 18 testes, nenhuma dependência (F-001, F-002).
+- O site mínimo entrou, com a marca: uma página inicial, a página de erro
+  e o painel em `/painel/`, publicados por um único workflow (S-001,
+  S-002, D-022).
+- A marca foi lida na pasta local do projeto, no computador do Brahm, e
+  copiada para `marca/` (C-008, D-027).
+- O CI passou a conferir o `bora`, o YAML de todos os workflows, a fixação
+  das actions por SHA e a montagem do site (C-002, C-003, C-004).
+- O Brahm pediu que o painel mostre o custo das sessões (D-029).
+- Três tropeços viraram lições: o trabalho começou sobre uma cópia antiga
+  do repositório (L-001), a `actions/checkout@v5` do kit não baixa um
+  repositório SHA-256 (L-002), e o instalador do kit deixou de fora os
+  textos de duas licenças (L-003).
+- Ficou por fazer: conferir o site no ar depois do primeiro merge (B-001),
+  e criar a regra da `main` e guardar o token da revisão automática, que
+  são passos do Brahm (B-002). Os dois voltam no fim de P0.
 
-## Decisions, with their reasons and consequences
+## Decisões, com os motivos e as consequências
 
-### D-001: the target (YYYY-MM-DD)
+### As decisões do briefing (D-001 a D-020, 2026-12-02)
 
-**Decision.** ...
+Todas vêm do briefing do Brahm e estão em vigor. Os motivos, nas palavras
+dele onde elas existem:
 
-**Why.** In the owner's words where they exist.
+- **O alvo e o MVP (D-001, D-002).** O `bora` aplica, ou ajusta e aplica,
+  rolês reversíveis. O primeiro rolê, "Pronto para estudar", é o MVP.
+  **O que veio depois:** o roteiro põe o motor das três operações (P1)
+  antes do primeiro rolê (P2).
+- **O inventário (D-003).** O `bora` "faz e registra o inventário completo
+  do computador". **O que veio depois:** o MVP usa só uma fatia dele, e o
+  inventário completo ficou para P4, antes do ajuste com IA, que é quem
+  precisa dele.
+- **O catálogo (D-004).** O `bora` baixa a lista do repositório oficial,
+  mostra as descrições e baixa o rolê pedido.
+- **O ajuste com IA (D-005, D-006).** Quando o rolê não foi validado para
+  a máquina, o `bora` gera um prompt, e a resposta ajusta o rolê
+  localmente. O prompt chega à IA pelo MCP do próprio `bora` ou por
+  copiar e colar. **O que veio depois:** as fases P5 e P6, e a decisão
+  assumida D-025 sobre como tratar a resposta.
+- **O site (D-007, D-008, D-009).** No GitHub Pages, mantido pelo GitHub
+  Actions, com "linguagem clara, objetiva e didática, sempre com bom
+  humor", seguindo a marca da pasta local do projeto.
+- **Segurança desde o início (D-010).** "Nada de root escrevendo na pasta
+  pessoal sem checar links simbólicos, agentes de IA rodando numa caixa de
+  areia, actions fixadas por SHA e releases com atestação de origem."
+  **O que veio depois:** as fronteiras 4 e 6 da arquitetura, a conferência
+  das actions no CI e as duas fases de auditoria (D-024).
+- **A licença (D-011).** 0BSD.
+- **As regras permanentes (D-012 a D-019).** Versões em 0.x até o Brahm
+  decidir; nada de interface gráfica; o README só com o projeto, o status,
+  como compilar e como contribuir; código comentado; o diagrama de
+  arquitetura em documento próprio; o Project Kit desde o primeiro commit;
+  o CI validando o YAML dos workflows e a `main` só pelo CI; tudo em
+  português do Brasil. **O que veio depois:** elas estão no começo do
+  [AGENTS.md](../AGENTS.md), para todo agente ler antes de mudar algo.
+- **A `main` nasce com o kit (D-020).** O repositório novo estava vazio, e
+  um pull request precisa de uma base. O Brahm aprovou criar a `main` com
+  o primeiro commit do kit e mandar todo o resto por pull request.
 
-**What followed.** The work it caused, what it ruled out.
+### D-029: o painel mostra o custo das sessões (2026-12-02)
 
-**Consequences.** What it cost or saved, added when they show, even weeks
-later.
+**Decisão.** O Brahm pediu `show_cost = true` no `config.toml` do painel.
+A seção "Como o agente trabalhou" passa a mostrar quanto os tokens de cada
+sessão custariam a preço de API.
 
-## What changed direction, and what it cost
+**Por quê.** O pedido veio sem o motivo. O kit esconde esse valor por
+padrão porque um plano Pro ou Max não o cobra.
 
-Decisions that replaced earlier ones, and the rework each caused.
+**O que veio depois.** O valor só aparece para as sessões registradas em
+`docs/dashboard/sessions.tsv`. O registro é feito por um gancho do Claude
+Code no fim de cada turno. Numa sessão em nuvem esse gancho não rodou, e a
+linha da primeira sessão foi gravada à mão, com `scripts/sessions.py
+record`.
 
-## Where the project stands, and what comes next
+### D-021: os arquivos do kit ficam em inglês (2026-12-02, assumida)
 
-Dated.
+**Decisão.** As páginas, as skills e os scripts que vêm do Project Kit
+ficam em inglês. Tudo o que é do projeto é em português do Brasil.
 
-## Keeping this log
+**Por quê.** O kit é escrito em inglês de propósito e se atualiza por
+cópia (`update-from-template`). Traduzir os arquivos dele faria cada
+atualização virar um conflito. O que o Brahm e os visitantes leem (os
+objetivos, as decisões, o roteiro, o diário, o README, o site, o código e
+os comentários) está em português.
 
-This log is one of the documents updated throughout the project, with the
-inventory, the backlog register, the dashboard and HISTORY.md.
+**O que veio depois.** Algumas páginas misturam os dois idiomas: os
+títulos que os scripts leem, as palavras de status e os prefixos do
+HISTORY.md ficam em inglês. **Consequência a observar:** se o Brahm
+quiser tudo em português, a tradução do kit é um trabalho à parte, e vale
+mais fazê-la no próprio kit.
 
-1. At the end of each set of tasks, add an entry to the timeline: the
-   date, what was delivered with its pull requests, and what was left
-   undone and where it went. Add the same changes, one short line each, to
-   [HISTORY.md](../HISTORY.md).
-2. When the owner takes a decision, or one is replaced, add it to
-   [decisions.md](decisions.md) first, then here with its reason, in the
-   owner's words where they exist, and its consequences. Never rewrite an
-   old entry to fit a new decision: add the new one and say what it
-   replaced.
-3. When a consequence only shows later (an estimate missed, a decision
-   that cost rework), add it to the decision it belongs to and to "What
-   changed direction".
-4. Keep the numbers dated.
+### D-022: um único workflow publica o site e o painel (2026-12-02, assumida)
+
+**Decisão.** O site mora em `site/` e a documentação do projeto em
+`docs/`. O `site.yml` monta o site, gera o painel em `/painel/` e publica
+os dois. O `dashboard.yml` do kit saiu.
+
+**Por quê.** O GitHub Pages guarda uma publicação só. Com dois workflows
+publicando, cada um apagaria o que o outro pôs lá. E `docs/` já é a pasta
+dos registros do kit.
+
+**O que veio depois.** O painel passou a ser publicado a cada commit da
+`main`, e não só quando as fontes dele mudam.
+
+### D-023: o MVP é validado primeiro no Ubuntu LTS e no Debian estável (2026-12-02, assumida)
+
+**Decisão.** O primeiro rolê é validado nessas duas distros, em x86_64.
+As outras entram em P9.
+
+**Por quê.** O briefing fala em rolês validados "para aquela configuração
+de máquina e/ou distro", mas não diz por qual começar. As duas são as mais
+comuns para quem está começando a estudar, têm versões estáveis para
+testar no CI e são da mesma família, o que mantém o primeiro rolê pequeno.
+
+**O que veio depois.** Os casos de teste do inventário usam o `os-release`
+das duas. Quais famílias vêm depois é uma pergunta em aberto para o Brahm
+(R-015).
+
+### D-024: duas fases de auditoria de segurança (2026-12-02, assumida)
+
+**Decisão.** Uma auditoria padrão antes da primeira versão pública (P3) e
+outra antes de uma versão liberar o ajuste com IA e o MCP (P7).
+
+**Por quê.** São as duas vezes em que o risco muda de tamanho: quando o
+`bora` passa a rodar como root na máquina de quem baixar, e quando ele
+passa a ler texto escrito por um modelo de IA.
+
+**O que veio depois.** O roteiro ganhou três dias de estimativa para as
+duas fases, e nenhuma versão sai sem a auditoria da fase registrada.
+
+### D-025: a resposta de uma IA é dado não confiável (2026-12-02, assumida)
+
+**Decisão.** O `bora` valida a resposta contra o formato pedido e nunca
+executa um rolê ajustado sem mostrar a diferença para o original e
+receber a confirmação da pessoa.
+
+**Por quê.** Um rolê roda com privilégios. Um modelo pode errar, e um
+texto malicioso no caminho pode fazê-lo devolver um comando perigoso. O
+briefing pede segurança desde o início, e este é o ponto do projeto em que
+texto de fora mais perto chega de virar comando.
+
+**O que veio depois.** A fronteira 6 da arquitetura e as linhas F-051 e
+F-053 do inventário.
+
+### D-026: o repositório oficial dos rolês é este (2026-12-02, assumida)
+
+**Decisão.** Os rolês ficam numa pasta própria deste repositório, e o
+`bora` baixa de lá a lista e cada rolê.
+
+**Por quê.** O briefing fala em "repositório oficial" sem dizer qual. Com
+tudo num repositório só, um rolê, o teste dele e a página dele no site
+mudam no mesmo pull request, passando pelas mesmas conferências.
+
+**O que veio depois.** A linha R-004 do inventário. Separar o catálogo
+num repositório próprio continua possível, e seria uma decisão nova.
+
+### D-027: a marca fica em `marca/` (2026-12-02, assumida)
+
+**Decisão.** A pasta `marca/` da pasta local do projeto foi copiada para
+o repositório, sem mudanças, e o site usa cópias das imagens.
+
+**Por quê.** D-009 manda o site seguir a marca, e a marca só existia no
+computador do Brahm. No repositório, o site, o README e qualquer
+contribuidor usam a mesma fonte, e o CI consegue montar o site.
+
+**O que veio depois.** A cópia foi conferida por tamanho e por sha256
+contra a pasta do Brahm. Uma linha do `marca/README.md` mudou: a que
+dizia que o site mora em `docs/`, e ele mora em `site/` (D-022).
+
+### D-028: o `bora` recomeça em 0.1.0 (2026-12-02, assumida)
+
+**Decisão.** A primeira versão deste repositório é a 0.1.0. As tags do
+repositório antigo, de `v0.1.0` a `v0.6.0`, não vêm para cá.
+
+**Por quê.** O código é novo e ainda não faz o que a 0.6.0 antiga fazia.
+Continuar a numeração de onde parou daria a entender o contrário.
+
+**Consequência a observar.** Quem tiver instalado uma versão antiga vai
+ver números repetidos com outro conteúdo. Se isso incomodar, a saída é o
+Brahm escolher outro número de partida antes da primeira versão pública
+(F-030).
+
+## O que mudou de direção, e o que custou
+
+Nenhuma decisão foi substituída até 2026-12-02.
+
+O recomeço do projeto num repositório novo aconteceu antes deste diário, e
+por isso não tem uma decisão anterior para substituir. O custo conhecido
+está nas lições: os primeiros minutos de trabalho foram sobre a cópia
+antiga do repositório e acabaram descartados, junto com uma pergunta ao
+Brahm que não precisava ter sido feita (L-001).
+
+## Em que pé o projeto está, e o que vem depois
+
+Em 2026-12-02: a fase P0 está em andamento, com 8 dos 12 itens prontos. Os
+quatro que faltam esperam o primeiro merge na `main` e dois passos do
+Brahm (B-001, B-002). A próxima fase é a P1, o motor de rolês, que começa
+pela especificação do formato de um rolê (F-010).
+
+## Como manter este diário
+
+Este diário é um dos registros atualizados ao longo do projeto, junto com
+o inventário, o backlog, o painel e o HISTORY.md.
+
+1. No fim de cada conjunto de tarefas, acrescente uma entrada na linha do
+   tempo: a data, o que foi entregue, com os pull requests, e o que ficou
+   por fazer e para onde foi. Ponha as mesmas mudanças, uma linha curta
+   cada, no [HISTORY.md](../HISTORY.md).
+2. Quando o Brahm toma uma decisão, ou uma é substituída, registre
+   primeiro em [decisions.md](decisions.md) e depois aqui, com o motivo,
+   nas palavras dele onde existirem, e as consequências. Nunca reescreva
+   uma entrada antiga para caber numa decisão nova: acrescente a nova e
+   diga o que ela substituiu.
+3. Quando uma consequência só aparece depois (uma estimativa que errou,
+   uma decisão que custou retrabalho), acrescente na decisão a que ela
+   pertence e em "O que mudou de direção".
+4. Mantenha os números com data.

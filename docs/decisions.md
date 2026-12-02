@@ -1,28 +1,60 @@
-# Decision log
+# Registro de decisões
 
-One row per decision, newest first. A decision is never erased: when
-another replaces it, its status becomes "Replaced by D-nnn" and it moves to
-the second table. The owner of the project takes the decisions; the date is
-the day they were taken. The reason and the consequences of each one are
-in the [project log](project-log.md#decisions-with-their-reasons-and-consequences).
+Uma linha por decisão, da mais nova para a mais antiga. Uma decisão nunca é
+apagada: quando outra a substitui, o status dela vira "Replaced by D-nnn" e
+ela desce para a segunda tabela. Quem decide é o Brahm, o dono do projeto;
+a data é o dia em que a decisão foi tomada. O motivo e as consequências de
+cada uma estão no
+[diário do projeto](project-log.md#decisões-com-os-motivos-e-as-consequências).
 
-Agents and contributors do not take the owner's decisions: the goal, the
-scope, and anything that conflicts with a row of this page. When a task
-conflicts with a current decision, they stop and ask the owner. What the
-owner left unspecified and the work needs, an agent settles so that the
-work keeps moving, and records here with its reason and the status
-"Current (assumed, not contested)" until the owner confirms it or replaces
-it. Rule 3 of [AGENTS.md](../AGENTS.md) draws the line.
+Agentes e contribuidores não tomam as decisões do dono: o objetivo, o
+escopo e tudo o que bate de frente com uma linha desta página. Quando uma
+tarefa conflita com uma decisão em vigor, eles param e perguntam ao Brahm.
+O que o Brahm deixou em aberto e o trabalho precisa, o agente resolve para
+o trabalho andar e registra aqui, com o status "Current (assumed, not
+contested)", até o Brahm confirmar ou trocar. A regra 3 do
+[AGENTS.md](../AGENTS.md) traça essa linha.
 
-## Current
+A coluna de status usa as palavras do Project Kit, em inglês, porque os
+scripts de conferência e o painel as leem: `Current` (em vigor), `Current
+(assumed, not contested)` (assumida pelo agente, esperando o Brahm) e
+`Replaced by D-nnn` (substituída).
 
-| Id | Date | Decision | Status |
+## Em vigor
+
+| Id | Data | Decisão | Status |
 | --- | --- | --- | --- |
-| D-003 | YYYY-MM-DD | Example: what has no meaning on this platform is marked N/A ... | Current |
-| D-002 | YYYY-MM-DD | Example: out-of-scope items keep their row and their reason ... | Current |
-| D-001 | YYYY-MM-DD | The target is ... | Current |
+| D-029 | 2026-12-02 | O painel mostra quanto os tokens de cada sessão do agente custariam a preço de API (`show_cost = true` em `docs/dashboard/config.toml`). | Current |
+| D-028 | 2026-12-02 | O `bora` recomeça na versão 0.1.0 neste repositório novo. As tags `v0.1.0` a `v0.6.0` do repositório antigo não vêm para cá. | Current (assumed, not contested) |
+| D-027 | 2026-12-02 | A marca do projeto fica na pasta `marca/` deste repositório, copiada sem mudanças da pasta local do projeto. O site usa cópias das imagens, feitas na montagem. | Current (assumed, not contested) |
+| D-026 | 2026-12-02 | O repositório oficial dos rolês é este mesmo repositório: os rolês ficam numa pasta própria, e o `bora` baixa de lá a lista e cada rolê. | Current (assumed, not contested) |
+| D-025 | 2026-12-02 | A resposta de um modelo de IA é dado não confiável. O `bora` valida a resposta contra o formato pedido e nunca executa um rolê ajustado sem antes mostrar a diferença para o rolê original e receber a confirmação da pessoa. | Current (assumed, not contested) |
+| D-024 | 2026-12-02 | O roteiro tem duas fases `Security audit`: uma antes da primeira versão pública do `bora` e outra antes de liberar numa versão o ajuste com IA e o MCP. | Current (assumed, not contested) |
+| D-023 | 2026-12-02 | O MVP é validado primeiro no Ubuntu LTS e no Debian estável, em computadores x86_64. As outras distros entram depois, na fase de mais rolês. | Current (assumed, not contested) |
+| D-022 | 2026-12-02 | O site mora na pasta `site/` e a documentação do projeto em `docs/`. Um único workflow monta o site, gera o painel em `/painel/` e publica tudo; o `dashboard.yml` do kit sai. | Current (assumed, not contested) |
+| D-021 | 2026-12-02 | As páginas, as skills e os scripts que vêm do Project Kit ficam em inglês, como o kit os entrega. Tudo o que é do projeto é escrito em português do Brasil. | Current (assumed, not contested) |
+| D-020 | 2026-12-02 | A `main` nasce com o primeiro commit do Project Kit. Todo o resto chega por pull request. | Current |
+| D-019 | 2026-12-02 | Tudo é escrito em português do Brasil. | Current |
+| D-018 | 2026-12-02 | O CI valida o YAML de todos os workflows, e a `main` só recebe mudanças pelo CI. | Current |
+| D-017 | 2026-12-02 | O Project Kit é usado desde o primeiro commit para as decisões, o roteiro, o inventário e o diário. | Current |
+| D-016 | 2026-12-02 | O diagrama de arquitetura fica num documento próprio, linkado no README, e é atualizado a cada evolução do projeto. | Current |
+| D-015 | 2026-12-02 | Todo código vem comentado o bastante para um contribuidor novo entender. | Current |
+| D-014 | 2026-12-02 | O README traz só o projeto, o status, como compilar e como contribuir. Comparações e recomendações ficam no site. | Current |
+| D-013 | 2026-12-02 | Nada de interface gráfica até o Brahm decidir que existe um caso de uso para ela. O `bora` é um comando de terminal com uma TUI simples e intuitiva. | Current |
+| D-012 | 2026-12-02 | As versões ficam em 0.x até o Brahm decidir que o projeto chegou à 1.0.0. Ninguém sugere a 1.0.0. | Current |
+| D-011 | 2026-12-02 | A licença do projeto é a 0BSD (BSD Zero Clause License). | Current |
+| D-010 | 2026-12-02 | Segurança desde o início: o root não escreve na pasta pessoal sem checar links simbólicos, agentes de IA rodam numa caixa de areia, as actions são fixadas por SHA e as versões saem com atestação de origem. | Current |
+| D-009 | 2026-12-02 | O site segue as instruções da marca do projeto, que ficam na pasta local do projeto na máquina defiant. | Current |
+| D-008 | 2026-12-02 | O site é escrito com linguagem clara, objetiva e didática, sempre com bom humor. Cada rolê é explicado (o que faz, como faz e por que foi planejado assim) para a pessoa aprender a fazer sozinha, sem o `bora`. | Current |
+| D-007 | 2026-12-02 | O site fica no GitHub Pages, construído e mantido pelo GitHub Actions. Ele apresenta o projeto e o `bora`, traz o catálogo de rolês, uma página que ajuda a escolher e instalar a distro, a documentação com o manual de uso, as instruções para colaborar e o painel do projeto em `/painel/`. | Current |
+| D-006 | 2026-12-02 | O prompt de ajuste chega à IA por dois caminhos. No automático, um servidor MCP do próprio `bora` conversa com o agente local (Claude Code, Claude Desktop, ChatGPT, OpenCode, Pi, Hermes Agent e outros). No manual, a pessoa copia o prompt para um chat de IA e salva a resposta num arquivo, que o `bora` lê. | Current |
+| D-005 | 2026-12-02 | Quando o rolê não foi criado ou validado para a configuração da máquina ou da distro, o `bora` usa o inventário para gerar um prompt com o contexto, o rolê e o formato da resposta. A resposta do modelo ajusta o rolê localmente, antes da execução. | Current |
+| D-004 | 2026-12-02 | O `bora` baixa a lista de rolês do repositório oficial, lista os rolês disponíveis, mostra a descrição resumida ou completa de cada um e baixa o rolê que a pessoa pedir. | Current |
+| D-003 | 2026-12-02 | O `bora` faz e registra o inventário completo do computador: especificações técnicas, distro e configuração, pacotes instalados, serviços instalados e configuração de rede. | Current |
+| D-002 | 2026-12-02 | Um rolê é uma receita ou roteiro reversível, com três operações: aplicar, conferir e desfazer. Ele configura o sistema e instala aplicativos e serviços. | Current |
+| D-001 | 2026-12-02 | O alvo é o Linux para todos os rolês: o `bora`, uma ferramenta de linha de comando em Rust que aplica, ou ajusta e aplica, rolês em computadores, servidores e notebooks com Linux, deixando a máquina pronta para estudar, trabalhar, programar, jogar, rodar um serviço ou montar um homelab. O primeiro rolê, "Pronto para estudar", é o MVP. | Current |
 
-## Replaced
+## Substituídas
 
-| Id | Date | Decision | Status |
+| Id | Data | Decisão | Status |
 | --- | --- | --- | --- |

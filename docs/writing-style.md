@@ -50,7 +50,7 @@ differ, this page wins.
 
 | Text | Form |
 | --- | --- |
-| Code comment | By [CONTRIBUTING.md](../CONTRIBUTING.md#comments): a short header per file, a short contract per public item, inside a body only the why. Full sentences; none repeats the code. |
+| Code comment | By [CONTRIBUTING.md](../CONTRIBUTING.md#comentários): a short header per file, a short contract per public item, inside a body only the why. Full sentences; none repeats the code. |
 | Commit message | Imperative subject of at most 72 characters, then what changed and why. |
 | Pull request | What it does, the rows it covers, how it was tested, what it left undone and where it went. |
 | HISTORY line | `Added:`, `Changed:`, `Fixed:` or `Removed:`, one change in plain words for a visitor, with the pull request. |

@@ -164,6 +164,54 @@ not instead of it.
 
 ## The technology of this project
 
-Filled in when the project starts: the language and its version, the
-formatter and linter with their commands, the test runner, the layout of
-the source tree, and the idioms the code follows.
+O título desta seção fica em inglês porque outras páginas apontam para
+ele. O conteúdo é do projeto, e por isso está em português (D-021).
+
+**O `bora`.** Rust, edição 2024, na versão que o `rust-toolchain.toml`
+fixa (1.97.0 em 2026-12-02). O pacote fica na raiz do repositório:
+`Cargo.toml`, o código em `src/` e os testes do binário em `tests/`. O
+`Cargo.lock` é versionado.
+
+| O que | Comando |
+| --- | --- |
+| Formatar | `cargo fmt --all` (o CI roda com `--check`) |
+| Lint | `cargo clippy --all-targets --locked -- --deny warnings` |
+| Testes | `cargo test --locked` |
+| Documentação do código | `RUSTDOCFLAGS='--deny warnings' cargo doc --no-deps --locked` |
+
+Os costumes do código:
+
+- Cada parte de [architecture.md](architecture.md) é um módulo de `src/`.
+  A lógica são funções que recebem e devolvem dados, e uma camada fina lê
+  os arquivos e chama essas funções.
+- Um erro é um tipo do módulo, com `Display` em português dizendo o que
+  estava sendo feito e com o quê. Só o `cli` transforma erro em mensagem e
+  em código de saída: 0 deu certo, 1 o comando falhou, 2 o pedido não foi
+  entendido.
+- Nada do que a pessoa digite, e nada do que um arquivo traga, pode causar
+  um pânico. `unwrap` e `expect` só aparecem em testes.
+- `unsafe` é proibido no pacote inteiro (`Cargo.toml`).
+- Nenhuma dependência por enquanto: o esqueleto usa só a biblioteca
+  padrão. Cada dependência nova chega com o motivo no pull request.
+- Os nomes, os comentários e as mensagens são em português do Brasil. Os
+  identificadores não levam acento (`versao`, `inventario`), e os comandos
+  aceitam o nome com e sem acento.
+- O nome de um teste começa com a linha do inventário que ele confere:
+  `f002_le_o_os_release_do_ubuntu`.
+
+**Os scripts.** Python 3.11 ou mais novo, só com a biblioteca padrão. A
+única exceção é o PyYAML, usado por `scripts/conferir-workflows.py`, que o
+CI instala com a versão e a soma de verificação de
+`scripts/requisitos-ci.txt`. Os testes dos scripts do projeto ficam em
+`scripts/testes/` e rodam com `python3 -m unittest discover -s scripts/testes`.
+
+**O site.** HTML e CSS escritos à mão em `site/`, sem JavaScript e sem
+gerador. O `site/montar.sh` copia as páginas e as imagens de `marca/` para
+`_site/`, gera o painel em `_site/painel/` e confere os links. A política
+de segurança de conteúdo das páginas só aceita imagens e estilos do
+próprio site.
+
+**Os workflows.** Toda action é fixada pelo SHA do commit, com a versão
+num comentário ao lado (D-010), e cada job pede só as permissões de que
+precisa. A `actions/checkout` precisa ser a 6.0.3 ou mais nova, porque
+este repositório usa SHA-256 ([nota do cérebro](brain/github.md)).

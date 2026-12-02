@@ -4,6 +4,26 @@
       "path": "**",
       "rule": "Apply also the checklist of docs/review.md (bug, risk, scale, missing test, speed, lean) and the decisions of docs/decisions.md. A `shortcut:` comment that names its limit is a decision, not a finding, unless the expected load already crosses it.",
       "merge_system_rule": true
+    },
+    {
+      "path": "src/**",
+      "rule": "Rust do bora. Confira as fronteiras de docs/architecture.md: só `cli` (e `menus`) lê argumentos e escreve na tela; quem interpreta texto é uma função que não toca em arquivo, rede nem relógio; só `executor` roda comandos de um rolê; toda escrita como root numa pasta pessoal passa por `arquivos`; só `catalogo` fala com a rede; a resposta de um modelo de IA é dado não confiável (D-025). Nada que a pessoa digite ou que um arquivo traga pode causar pânico: `unwrap`, `expect`, índice e fatia sobre dado de fora são achados. `unsafe` é proibido. Todo erro diz o que estava sendo feito. Comentários em português, pelo CONTRIBUTING.md.",
+      "merge_system_rule": true
+    },
+    {
+      "path": "tests/**",
+      "rule": "Rust do bora. Confira as fronteiras de docs/architecture.md: só `cli` (e `menus`) lê argumentos e escreve na tela; quem interpreta texto é uma função que não toca em arquivo, rede nem relógio; só `executor` roda comandos de um rolê; toda escrita como root numa pasta pessoal passa por `arquivos`; só `catalogo` fala com a rede; a resposta de um modelo de IA é dado não confiável (D-025). Nada que a pessoa digite ou que um arquivo traga pode causar pânico: `unwrap`, `expect`, índice e fatia sobre dado de fora são achados. `unsafe` é proibido. Todo erro diz o que estava sendo feito. Comentários em português, pelo CONTRIBUTING.md.",
+      "merge_system_rule": true
+    },
+    {
+      "path": ".github/workflows/**",
+      "rule": "Workflows. Toda action fixada pelo SHA completo do commit (D-010) e permissões mínimas, de preferência por job. Achados: `pull_request_target` ou `workflow_run` que baixa ou roda código do pull request; texto de um evento (título, nome de ramo, comentário) interpolado dentro de `run:` em vez de passar por `env:`; segredo que pode ir para o log; `persist-credentials` ligado sem necessidade; um segundo workflow publicando no GitHub Pages (D-022).",
+      "merge_system_rule": true
+    },
+    {
+      "path": "site/**",
+      "rule": "Site. Segue marca/README.md (D-009): só as cores da paleta, o logotipo sem distorção e com respiro. Texto em português do Brasil, claro, didático e com bom humor (D-008), sem prometer o que o bora ainda não faz. Sem JavaScript e sem recurso de fora: a política de segurança de conteúdo só aceita imagens e estilos do próprio site. Acessível: navegação por teclado, texto alternativo, contraste e tema escuro.",
+      "merge_system_rule": true
     }
   ]
 }

@@ -8,16 +8,37 @@ They are short on purpose and point to the full pages in [docs](docs/README.md).
 This file is the single source of the rules. `CLAUDE.md` and the files of
 other agents only point here.
 
-<!-- kit:not-started begin -->
-## This project has not been started
+## Regras permanentes do Brahm
 
-This repository was just made from the template. Before any other work,
-and without waiting to be asked, follow
-[the start-project skill](.claude/skills/start-project/SKILL.md), taking
-what the owner wrote as the brief. It fills the placeholders, plans the
-project, fits the rules, the skills and the checks to it, and deletes this
-section.
-<!-- kit:not-started end -->
+Valem para toda tarefa, e só o Brahm muda uma delas. A lista completa e o
+alvo estão em [docs/goals.md](docs/goals.md).
+
+- **Versões em 0.x** até o Brahm decidir que o projeto chegou à 1.0.0.
+  Ninguém sugere a 1.0.0 (D-012).
+- **Nada de interface gráfica** até o Brahm decidir que existe um caso de
+  uso. O `bora` é um comando de terminal com menus simples (D-013).
+- **O README** traz só o projeto, o status, como compilar e como
+  contribuir. Comparações e recomendações ficam no site (D-014).
+- **Todo código vem comentado** o bastante para um contribuidor novo
+  entender (D-015).
+- **O diagrama de arquitetura** fica em
+  [docs/architecture.md](docs/architecture.md), linkado no README, e muda
+  na mesma mudança que cria, divide ou junta uma parte (D-016).
+- **O CI valida o YAML de todos os workflows, e a `main` só recebe
+  mudanças pelo CI** (D-018). Toda action é fixada pelo SHA do commit
+  (D-010): `scripts/conferir-workflows.py` barra a que não estiver.
+- **Segurança desde o início** (D-010): o root não escreve na pasta
+  pessoal sem checar links simbólicos, agentes de IA rodam numa caixa de
+  areia, e as versões saem com atestação de origem. A resposta de um
+  modelo de IA é dado não confiável (D-025).
+- **Tudo é escrito em português do Brasil** (D-019): código, comentários,
+  documentação, commits, o site e os relatórios. As páginas, as skills e
+  os scripts que vêm do Project Kit ficam em inglês, como o kit os
+  entrega (D-021).
+- **O site segue a marca** de [marca/README.md](marca/README.md) (D-009)
+  e explica cada rolê para a pessoa aprender a fazer sozinha, com
+  linguagem clara e bom humor (D-008).
+
 
 ## How the work is run
 
@@ -32,7 +53,10 @@ was not specified, and to keep the records.
    when a session starts; if none did, run it first. Before a task, and
    before asking the owner anything, `python3 scripts/brain.py find WORDS`
    finds what the project already knows about it: the notes of the
-   [Second Brain](docs/brain/README.md), then the records.
+   [Second Brain](docs/brain/README.md), then the records. In a cloud
+   session, compare the clone with GitHub first (`git ls-remote origin`):
+   a cached clone of a repository that was deleted and created again is
+   not the project (L-001).
 2. **The skills apply by themselves.** The owner never names one and you
    never ask before one except a prototype. When a moment comes, open
    `.claude/skills/NAME/SKILL.md` and follow it, with the skills it names:
@@ -139,7 +163,7 @@ owner's choice of level for the project is a decision.
     [docs/engineering.md](docs/engineering.md): logic apart from input and
     output, failures handled, no secret in the repository, a reason for
     every dependency. Read it before you design a part or add a dependency.
-12. **Comments** follow [CONTRIBUTING.md](CONTRIBUTING.md#comments), for
+12. **Comments** follow [CONTRIBUTING.md](CONTRIBUTING.md#comentários), for
     a person or an agent reading one file: a short header, a contract per
     public item, inside a body only the why. None repeats the code.
 13. **Tests.** Run the tests of what you changed while you work, and

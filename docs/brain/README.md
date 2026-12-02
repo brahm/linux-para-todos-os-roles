@@ -97,5 +97,8 @@ note was last made true.
 <!-- brain:index begin -->
 | Note | Summary | Tags | Updated |
 | --- | --- | --- | --- |
-| [Glossary](glossary.md) | The words of Linux para todos os rolês: what each means here, and the word not to use for it. | vocabulary | 2026-12-02 |
+| [GitHub](github.md) | O repositório `brahm/linux-para-todos-os-roles` foi criado em 2026-12-02 e usa SHA-256; por isso a `actions/checkout` precisa ser a 6.0.3 ou mais nova, e um clone antigo, em SHA-1, não conversa com ele. | github, ci, pages, serviço-de-fora | 2026-12-02 |
+| [Glossário](glossary.md) | As palavras do Linux para todos os rolês: o que cada uma quer dizer aqui, e com o que não confundir. | vocabulário | 2026-12-02 |
+| [Marca](marca.md) | A marca são pegadas de pinguim nas cores laranja do GNOME; as instruções, os logotipos e os ícones estão em `marca/`, e o site usa cópias feitas na montagem (D-009, D-027). | marca, site, design | 2026-12-02 |
+| [Painel](painel.md) | O painel é gerado por `scripts/dashboard.py` e publicado em `/painel/` pelo workflow do site; ele mostra o custo das sessões (D-029), mas só das que foram gravadas em `sessions.tsv`. | painel, dashboard, sessões | 2026-12-02 |
 <!-- brain:index end -->
