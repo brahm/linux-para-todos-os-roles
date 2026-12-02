@@ -146,7 +146,8 @@ pub fn interpretar_os_release(texto: &str) -> Distro {
 
 /// Tira as aspas de um valor do `os-release`, que segue as regras do shell:
 /// aspas simples guardam o texto como está, e dentro das duplas a barra
-/// invertida protege o caractere seguinte.
+/// invertida protege só `$`, `` ` ``, `"` e `\`. Antes de qualquer outro
+/// caractere ela fica no texto, como o shell faz.
 fn tirar_aspas(valor: &str) -> String {
     let valor = valor.trim();
     if let Some(dentro) = entre(valor, '\'') {
@@ -156,9 +157,9 @@ fn tirar_aspas(valor: &str) -> String {
         return valor.to_string();
     };
     let mut saida = String::with_capacity(dentro.len());
-    let mut letras = dentro.chars();
+    let mut letras = dentro.chars().peekable();
     while let Some(letra) = letras.next() {
-        if letra == '\\' {
+        if letra == '\\' && matches!(letras.peek(), Some('$' | '`' | '"' | '\\')) {
             saida.extend(letras.next());
         } else {
             saida.push(letra);
@@ -266,6 +267,14 @@ HOME_URL="https://www.debian.org/"
     fn f002_aspas_duplas_aceitam_a_barra_invertida() {
         let distro = interpretar_os_release(r#"PRETTY_NAME="Distro \"do Zé\" \$1""#);
         assert_eq!(distro.nome, r#"Distro "do Zé" $1"#);
+    }
+
+    #[test]
+    fn f002_barra_antes_de_letra_comum_fica_como_no_shell() {
+        // No shell, dentro de aspas duplas, a barra só protege $, `, " e \.
+        // Antes de outra letra ela fica no texto.
+        let distro = interpretar_os_release(r#"PRETTY_NAME="C:\Temp \n \\ fim""#);
+        assert_eq!(distro.nome, r"C:\Temp \n \ fim");
     }
 
     #[test]

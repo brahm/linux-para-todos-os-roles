@@ -112,8 +112,20 @@ sozinha".
   esgotaram o limite de cinco horas do plano do Brahm, e o trabalho
   ficou parado por duas horas (L-005). Ela continua quando o Brahm
   disser, com um agente por vez.
-- Ficou por fazer: trazer o Project Kit 1.18.0 para o projeto (B-003).
+- Ficou por fazer: trazer o Project Kit 1.18.0 para o projeto (B-004).
   Foi para a P1.
+### 2026-12-02: a revisão de bugs de todo o código
+
+- O Brahm pediu uma revisão de bugs de todo o código: o `bora`, o site, o
+  painel, os scripts e os workflows. Nenhum bug crítico ou alto apareceu.
+- Quatro bugs baixos foram corrigidos no pull request #3, cada um com um
+  teste que falhou antes quando havia como testar: as aspas do
+  `os-release`, as âncoras entre páginas do site, o cancelamento das
+  conferências da `main` e o filtro de robôs da conferência dos registros.
+- Ficou por fazer: a instalação do `ocr` pelo npm roda no mesmo job que
+  depois recebe os segredos da revisão automática, sem soma de
+  verificação. Mexer nisso muda o workflow do Project Kit e a escolha do
+  `ocr`, e é decisão do Brahm (B-003, para a fase P3).
 
 ## Decisões, com os motivos e as consequências
 
@@ -421,7 +433,7 @@ Brahm que não precisava ter sido feita (L-001).
 ## Em que pé o projeto está, e o que vem depois
 
 Em 2026-12-02, depois dos ajustes do Brahm no roteiro: a fase P0 tem os
-12 itens prontos e o backlog em zero. Para ela fechar falta a auditoria
+12 itens prontos e nada no backlog para ela. Para ela fechar falta a auditoria
 de segurança do fechamento, que parou depois do reconhecimento e espera
 o Brahm dizer quando continuar. A próxima fase é a P1, o motor de rolês,
 que começa pela especificação do formato e do esquema de um rolê (F-010,
