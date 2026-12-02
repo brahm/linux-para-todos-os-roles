@@ -14,6 +14,11 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
+* Changed: O roteiro, a pedido do Brahm: o esquema do rolê entra na fase
+  do motor, o primeiro rolê é validado no Ubuntu, no Debian, no Fedora e
+  no Arch, o `bora` ganha um script de instalação e a autoatualização, e
+  o site completo vai ter animações e troca de tema. A estimativa foi de
+  41 para 49 dias. (#2)
 * Changed: O site e o painel estão no ar, em
   https://brahm.github.io/linux-para-todos-os-roles/, e a `main` passou a
   receber mudanças só por pull request, com as cinco conferências do CI

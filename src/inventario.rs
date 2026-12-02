@@ -189,8 +189,9 @@ pub fn interpretar_meminfo(texto: &str) -> Option<u64> {
 mod testes {
     use super::*;
 
-    // Cópias do /etc/os-release do Ubuntu 24.04 LTS e do Debian 12, as duas
-    // distros em que o MVP é validado primeiro (D-023).
+    // Cópias do /etc/os-release do Ubuntu 24.04 LTS e do Debian 12, duas
+    // das quatro distros em que o MVP é validado (D-032). As do Fedora e
+    // do Arch entram com a validação de cada uma, em P2 (R-005, R-006).
     const UBUNTU: &str = r#"PRETTY_NAME="Ubuntu 24.04.1 LTS"
 NAME="Ubuntu"
 VERSION_ID="24.04"

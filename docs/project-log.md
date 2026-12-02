@@ -92,6 +92,22 @@ sozinha".
   segredos, então a conferência é o resultado do workflow `Review` no
   pull request #2, o que traz estes registros.
 
+### 2026-12-02: o Brahm ajusta o roteiro
+
+- O Brahm leu o roteiro e pediu quatro mudanças: o esquema do rolê em P1
+  (D-031), o MVP em quatro distros (D-032), o script de instalação e a
+  autoatualização em P2 (D-033), e animações e troca de tema no site de
+  P8 (D-034).
+- O inventário ganhou nove linhas: F-018, F-024, F-025, F-026, F-054,
+  R-005, R-006, S-024 e S-025. Foi de 63 para 72 itens, 71 deles no
+  escopo.
+- A arquitetura ganhou uma parte planejada, a `atualizacao`, e o script
+  de instalação fora do binário.
+- A estimativa foi de 41 para 49 dias, entre 36 e 72.
+- A decisão assumida D-023 foi substituída pela D-032.
+- Quatro pontos que o pedido não fechou foram assumidos pelo agente
+  (D-035 a D-038) e esperam a confirmação do Brahm.
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)
@@ -133,6 +149,109 @@ dele onde elas existem:
 - **A `main` nasce com o kit (D-020).** O repositório novo estava vazio, e
   um pull request precisa de uma base. O Brahm aprovou criar a `main` com
   o primeiro commit do kit e mandar todo o resto por pull request.
+
+### D-031 a D-034: os ajustes do Brahm no roteiro (2026-12-02)
+
+**Decisão.** O Brahm leu o roteiro e escreveu, fase por fase:
+
+- P1: "adicionar a esta fase as definições do esquema de um rolê para que
+  eles sejam criados e ou adaptados pelo próprio bora" (D-031).
+- P2: "Pronto para estudar, no Ubuntu LTS mais novo, no Debian estável,
+  Fedora mais novo e Arch Linux" (D-032), com "script de instalação
+  usando curl e parâmetro para verificar atualizações e se auto
+  atualizar" (D-033).
+- P8: "site completo, com animações e versão clara e escura automática,
+  mas que lembre da opção do usuário ao selecionar o respectivo ícone SVG
+  presente no menu para indicar a versão do tema" (D-034).
+
+As outras fases ficaram como estavam.
+
+**Por quê.** Os pedidos vieram sem os motivos.
+
+**O que veio depois.** Nove linhas novas no inventário. P1 passou a ter 9
+linhas e 5 dias, P2 tem 18 e 10, P5 tem 5 e 6, P8 tem 6 e 6. A D-032
+substituiu a D-023. A arquitetura ganhou a parte `atualizacao` e o script
+de instalação. O texto do roteiro na página inicial do site acompanhou.
+
+**Consequências.** A estimativa foi de 41 para 49 dias. O formato do rolê
+precisa servir para o apt, o dnf e o pacman desde a primeira versão, o
+que pesa na especificação de P1. O CI de P2 testa o rolê em quatro
+distros. Em P8 o site ganha o primeiro script, e a política de segurança
+de conteúdo das páginas muda para aceitar esse arquivo. O parâmetro de
+atualização foi lido como um parâmetro do `bora`, e não do script de
+instalação: essa leitura é do agente, e o Brahm pode corrigir.
+
+### D-035: o MVP continua em x86_64 (2026-12-02, assumida)
+
+**Decisão.** As quatro distros do MVP são validadas em computadores
+x86_64.
+
+**Por quê.** A D-023, que foi substituída, dizia x86_64, e o pedido do
+Brahm trocou as distros sem falar da arquitetura. Manter o que já valia
+é a leitura que muda menos.
+
+**O que veio depois.** A página de [verificação](verification.md) cita as
+duas decisões, a D-032 para as distros e esta para a arquitetura.
+
+**Consequências.** Um computador ARM fica fora do MVP. Entra por uma
+decisão nova, e o achado 2 da [auditoria de
+2026-12-02](audits/2026-12-02.md) precisa estar resolvido antes disso.
+
+### D-036: instalar e atualizar só com a origem conferida (2026-12-02, assumida)
+
+**Decisão.** O script de instalação e a autoatualização só instalam o
+binário depois de conferir a soma de verificação e a atestação de origem
+da versão. Os dois são construídos e testados em P2, com uma versão de
+teste, e conferidos com a versão publicada em P3.
+
+**Por quê.** O Brahm pediu os dois em P2, e a primeira versão pública só
+sai em P3, depois da auditoria (D-024). Um instalador que baixa e roda um
+binário sem conferir de onde ele veio desfaz a atestação de origem que o
+briefing pede (D-010).
+
+**O que veio depois.** As linhas F-024 e F-026 dizem o que conferem, e a
+F-030 lembra de testar os dois com a versão publicada. A fronteira 5 da
+arquitetura passou a citar a atestação.
+
+**Consequências.** Em P2 o projeto precisa publicar uma versão de teste
+com atestação, ou simular uma, para testar os dois. Como isso vai ser
+feito é assunto da especificação de P2. Conferir a atestação exige uma
+ferramenta na máquina de quem instala, e qual ferramenta é outra pergunta
+da mesma especificação.
+
+### D-037: criar um rolê com o `bora` entra em P5 (2026-12-02, assumida)
+
+**Decisão.** P1 entrega o esquema do rolê. Criar um rolê novo com o
+`bora` entra em P5, junto com o ajuste.
+
+**Por quê.** O Brahm pediu o esquema em P1 "para que" os rolês sejam
+criados e adaptados pelo `bora`, e não disse em que fase a criação
+entra. Criar e ajustar usam o mesmo esquema e a mesma validação, e
+adaptar já é o assunto de P5.
+
+**O que veio depois.** A linha F-054, em P5, e o item 5 do alvo em
+[goals.md](goals.md).
+
+**Consequências.** O primeiro rolê, em P2, é escrito à mão pelo esquema.
+Se o Brahm quiser a criação antes disso, a F-054 muda de fase e P1 ou P2
+crescem.
+
+### D-038: a autoatualização é uma parte nova, `atualizacao` (2026-12-02, assumida)
+
+**Decisão.** A autoatualização é uma parte nova do `bora`, a
+`atualizacao`, que baixa pela parte `catalogo` e escreve pela parte
+`arquivos`.
+
+**Por quê.** A fronteira 5 da arquitetura diz que só o `catalogo` fala
+com a rede. Pôr a atualização dentro dele juntaria dois trabalhos numa
+parte só, e deixá-la baixar por conta própria quebraria a fronteira, o
+que seria uma decisão do Brahm.
+
+**O que veio depois.** A caixa tracejada no diagrama de
+[architecture.md](architecture.md) e a linha da tabela de partes.
+
+**Consequências.** O `catalogo` passa a baixar dois tipos de coisa, rolês
+e versões do `bora`, e a especificação de P2 precisa separar bem os dois.
 
 ### D-030: toda tarefa termina com uma revisão em busca de bugs (2026-12-02)
 
@@ -199,7 +318,7 @@ dos registros do kit.
 **O que veio depois.** O painel passou a ser publicado a cada commit da
 `main`, e não só quando as fontes dele mudam.
 
-### D-023: o MVP é validado primeiro no Ubuntu LTS e no Debian estável (2026-12-02, assumida)
+### D-023: o MVP é validado primeiro no Ubuntu LTS e no Debian estável (2026-12-02, assumida, substituída pela D-032)
 
 **Decisão.** O primeiro rolê é validado nessas duas distros, em x86_64.
 As outras entram em P9.
@@ -279,7 +398,12 @@ Brahm escolher outro número de partida antes da primeira versão pública
 
 ## O que mudou de direção, e o que custou
 
-Nenhuma decisão foi substituída até 2026-12-02.
+A D-023, assumida pelo agente, dizia que o MVP seria validado primeiro no
+Ubuntu LTS e no Debian estável, com as outras distros em P9. O Brahm a
+substituiu no mesmo dia pela D-032, com quatro distros. O custo foi
+pequeno, porque nenhum rolê existia: duas linhas novas no inventário, a
+P2 mais longa, e um formato de rolê que já nasce para três gerenciadores
+de pacotes. A parte da D-023 sobre x86_64 continua valendo pela D-035.
 
 O recomeço do projeto num repositório novo aconteceu antes deste diário, e
 por isso não tem uma decisão anterior para substituir. O custo conhecido

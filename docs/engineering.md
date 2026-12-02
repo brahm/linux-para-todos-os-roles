@@ -209,7 +209,9 @@ CI instala com a versão e a soma de verificação de
 gerador. O `site/montar.sh` copia as páginas e as imagens de `marca/` para
 `_site/`, gera o painel em `_site/painel/` e confere os links. A política
 de segurança de conteúdo das páginas só aceita imagens e estilos do
-próprio site.
+próprio site. Em P8 o site ganha um script pequeno, servido por ele
+mesmo, para trocar o tema e lembrar a escolha (D-034, S-025), e a
+política passa a aceitar esse arquivo e mais nenhum.
 
 **Os workflows.** Toda action é fixada pelo SHA do commit, com a versão
 num comentário ao lado (D-010), e cada job pede só as permissões de que

@@ -15,7 +15,7 @@ Updated: 2026-12-02
 | Conferir | Olhar a máquina e dizer se cada mudança do rolê está lá | Testar o rolê, que é trabalho do CI |
 | Desfazer | Voltar atrás pelo registro do que foi aplicado | Reinstalar o sistema |
 | Inventário (da máquina) | O que o `bora` lê do computador: as peças, a distro, os pacotes, os serviços e a rede (D-003) | O inventário do projeto, em `docs/inventory`, que lista o que falta construir |
-| Rolê validado | Um rolê que passou por aplicar, conferir e desfazer numa máquina limpa daquela distro (D-023) | Um rolê que alguém rodou e deu certo |
+| Rolê validado | Um rolê que passou por aplicar, conferir e desfazer numa máquina limpa daquela distro (D-032) | Um rolê que alguém rodou e deu certo |
 | Ajuste | A adaptação de um rolê não validado para a máquina da pessoa, feita com a resposta de uma IA e confirmada pela pessoa (D-005, D-025) | Uma mudança no rolê do repositório oficial |
 | Repositório oficial | De onde o `bora` baixa a lista e os rolês. É este repositório (D-026) | Um repositório de pacotes da distro |
 | Caminho automático e caminho manual | As duas formas de o prompt de ajuste chegar à IA: pelo MCP do `bora` ou por copiar e colar (D-006) | - |

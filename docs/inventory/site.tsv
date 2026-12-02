@@ -5,8 +5,10 @@ S-001	Base	Site mínimo no GitHub Pages: a página inicial, com a marca, montada
 S-002	Painel	Painel do projeto em /painel/, gerado pelo Project Kit (D-007)	In	Done	-	P0	site/montar.sh gera o painel com scripts/dashboard.py. Conferido no ar em 2026-12-02: /painel/ responde com as fases e os números do dia
 S-010	Catálogo	Catálogo de rolês no site (D-007)	In	Missing	-	P2	-
 S-011	Catálogo	Página do rolê Pronto para estudar: o que faz, como faz e por que foi planejado assim (D-008)	In	Missing	-	P2	-
-S-012	Manual	Manual de uso: instalar o bora e aplicar, conferir e desfazer um rolê (D-007)	In	Missing	-	P2	-
+S-012	Manual	Manual de uso: instalar o bora pelo script, atualizar, e aplicar, conferir e desfazer um rolê (D-007, D-033)	In	Missing	-	P2	-
 S-020	Distro	Página que ajuda a escolher e instalar a distro antes de usar o bora (D-007)	In	Missing	-	P8	-
 S-021	Manual	Manual do inventário, do ajuste com IA e do MCP (D-007)	In	Missing	-	P8	-
 S-022	Projeto	Instruções para colaborar com o projeto (D-007)	In	Missing	-	P8	-
 S-023	Projeto	Documentação do projeto no site: arquitetura, decisões e roteiro (D-007)	In	Missing	-	P8	-
+S-024	Aparência	Animações no site, desligadas para quem pede menos movimento ao sistema (D-034)	In	Missing	-	P8	-
+S-025	Aparência	Tema claro e escuro: automático pelo sistema, com um ícone SVG no menu que troca o tema, e a escolha lembrada (D-034)	In	Missing	-	P8	Pede um script pequeno no site, que hoje não tem JavaScript

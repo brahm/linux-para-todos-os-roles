@@ -21,20 +21,25 @@ um notebook com Linux consegue, só com o `bora` e o site:
    ajustá-lo com a ajuda de uma IA, pelo MCP do `bora` ou copiando e
    colando num chat;
 4. aplicar, conferir e desfazer o rolê;
-5. entender, pelo site, o que cada rolê faz, como faz e por quê, a ponto
+5. criar um rolê novo com o `bora`, a partir do esquema que define um
+   rolê;
+6. entender, pelo site, o que cada rolê faz, como faz e por quê, a ponto
    de conseguir fazer sozinha.
 
 O [inventário](inventory/README.md) transforma essa lista em linhas, e o
 [roteiro](roadmap.md) põe as linhas em fases. A primeira entrega útil, o
-MVP, é o rolê "Pronto para estudar" funcionando de ponta a ponta (D-001).
+MVP, é o rolê "Pronto para estudar" funcionando de ponta a ponta (D-001)
+em quatro distros (D-032).
 
 ## As regras do alvo
 
 1. **No escopo:** o `bora` (D-001), os rolês com as três operações
-   (D-002), o inventário da máquina (D-003), o catálogo baixado do
-   repositório oficial (D-004), o ajuste do rolê com IA (D-005) pelos dois
-   caminhos, MCP e manual (D-006), e o site com o painel em `/painel/`
-   (D-007, D-008, D-009).
+   (D-002) e o esquema que os define (D-031), o inventário da máquina
+   (D-003), o catálogo baixado do repositório oficial (D-004), o ajuste
+   do rolê com IA (D-005) pelos dois caminhos, MCP e manual (D-006), a
+   instalação por script e a autoatualização do `bora` (D-033), e o site
+   com o painel em `/painel/` (D-007, D-008, D-009), com animações e
+   tema claro e escuro (D-034).
 2. **Fora do escopo, mas registrado:** uma interface gráfica. O `bora` é
    um comando de terminal com menus simples até o Brahm decidir que existe
    um caso de uso para uma janela (D-013). A linha fica no inventário com
@@ -81,6 +86,10 @@ Contra o que o trabalho é conferido, e onde: veja
   estão em [engineering.md](engineering.md#the-technology-of-this-project).
 - Os rolês ficam no repositório oficial, que é este (D-026), e o `bora`
   os baixa de lá.
+- O `bora` é instalado por um script baixado com o curl, e tem um
+  parâmetro que verifica se existe versão nova e o atualiza (D-033). Os
+  dois conferem a soma de verificação e a atestação de origem antes de
+  instalar (D-036).
 - O site é estático, mora em `site/` e é publicado no GitHub Pages pelo
   GitHub Actions (D-007, D-022).
 - A licença de tudo é a 0BSD (D-011).

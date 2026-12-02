@@ -19,6 +19,8 @@ flowchart TB
     agente(["Agente de IA local"])
     chat(["Chat de IA, copiar e colar"])
     oficial[("Repositório oficial de rolês")]
+    versoes[("Versões publicadas do bora")]
+    instalador["Script de instalação, baixado com o curl"]
     maquina[("O sistema: pacotes, serviços e arquivos")]
 
     subgraph bora["bora, o binário em Rust"]
@@ -31,12 +33,19 @@ flowchart TB
         mcp["mcp: servidor MCP local"]
         executor["executor: aplicar, conferir e desfazer"]
         arquivos["arquivos: escrita que recusa links simbólicos"]
+        atualizacao["atualizacao: verifica e instala a versão nova"]
     end
 
     pessoa --> cli
+    pessoa --> instalador
+    instalador -->|"HTTPS, com soma de verificação e atestação"| versoes
     cli --> menus
     cli --> inventario
     cli --> catalogo
+    cli --> atualizacao
+    atualizacao --> catalogo
+    atualizacao --> arquivos
+    catalogo -->|"HTTPS, com soma de verificação e atestação"| versoes
     catalogo -->|"HTTPS, com soma de verificação"| oficial
     catalogo --> role
     inventario -->|"a máquina serve para o rolê?"| role
@@ -53,7 +62,7 @@ flowchart TB
     inventario -.->|"só leitura"| maquina
 
     classDef planejada stroke-dasharray: 5 5
-    class menus,catalogo,role,ajuste,mcp,executor,arquivos planejada
+    class menus,catalogo,role,ajuste,mcp,executor,arquivos,atualizacao,instalador planejada
 ```
 
 ## As partes
@@ -66,10 +75,11 @@ vale para o código da parte; os testes podem usar o que precisarem.
 | `cli` | Lê os argumentos, escolhe o comando, escreve na tela e devolve o código de saída | todas as outras | P0, construída |
 | `inventario` | Olha a máquina, só lendo, e devolve o inventário como dados | nenhuma | P0, primeira fatia; completa em P4 |
 | `menus` | Menus de terminal para escolher o rolê, ler a descrição, revisar o que vai mudar e confirmar | `role`, `inventario` | P1 |
-| `role` | O formato do rolê: lê o manifesto, valida e recusa o que foge do formato | nenhuma | P1 |
+| `role` | O formato do rolê: lê o manifesto, valida pelo esquema e recusa o que foge dele (D-031) | nenhuma | P1 |
 | `executor` | Roda as três operações de um rolê e mantém o registro que permite desfazer | `role`, `arquivos` | P1 |
 | `arquivos` | Toda escrita em disco feita em nome de um rolê, com a checagem de links simbólicos | nenhuma | P1 |
-| `catalogo` | Baixa a lista de rolês e o rolê pedido do repositório oficial, e confere a integridade | `role` | P2 |
+| `catalogo` | Baixa a lista de rolês e o rolê pedido do repositório oficial, e a versão nova do `bora` para a `atualizacao`, e confere a integridade | `role` | P2 |
+| `atualizacao` | Verifica se existe versão nova do `bora` e, a pedido, troca o binário por ela, depois de conferir a soma de verificação e a atestação de origem (D-033, D-036, D-038) | `catalogo`, `arquivos` | P2 |
 | `ajuste` | Monta o prompt, lê a resposta do modelo, valida e mostra a diferença | `role`, `inventario` | P5 |
 | `mcp` | Servidor MCP local, que leva o prompt ao agente e traz a resposta | `ajuste` | P6 |
 
@@ -78,6 +88,7 @@ Fora do binário:
 | Parte | O que é | Onde |
 | --- | --- | --- |
 | Catálogo de rolês | Os rolês e a lista com a soma de verificação de cada um (D-026) | Uma pasta própria deste repositório, criada em P2 |
+| Script de instalação | Baixa a versão publicada do `bora`, confere a soma de verificação e a atestação de origem, e instala (D-033, D-036) | Criado em P2; a especificação dele diz de onde é servido |
 | Site | Páginas estáticas, montadas por `site/montar.sh` e publicadas no GitHub Pages (D-007, D-022) | `site/` |
 | Painel | A página de progresso, gerada por `scripts/dashboard.py` e publicada em `/painel/` | `docs/dashboard/` e `scripts/` |
 | Marca | Logotipos, ícones, as instruções de uso e as ferramentas que os geram (D-009, D-027) | `marca/` |
@@ -102,7 +113,8 @@ precise quebrar uma delas é uma decisão do Brahm.
    `arquivos`, que recusa links simbólicos em qualquer trecho do caminho
    (D-010).
 5. Só o `catalogo` fala com a rede, e nada do que ele baixa é usado antes
-   de a soma de verificação conferir.
+   de a soma de verificação conferir. Uma versão nova do `bora` pede
+   também a atestação de origem (D-036).
 6. A resposta de um modelo de IA é dado não confiável. Só `ajuste` a lê,
    e um rolê ajustado nunca é executado sem a diferença mostrada e a
    confirmação da pessoa (D-025).
@@ -127,6 +139,12 @@ precise quebrar uma delas é uma decisão do Brahm.
    pessoa vê a diferença para o original e confirma antes de o `executor`
    rodar qualquer coisa.
 
+A atualização corre por fora desse caminho. A pessoa pede, a
+`atualizacao` pergunta ao `catalogo` qual é a versão publicada e só
+troca o binário depois de a soma de verificação e a atestação de origem
+conferirem. O script de instalação faz a mesma conferência na primeira
+vez, quando ainda não existe um `bora` na máquina.
+
 Hoje só os passos 1 e 2 existem, e o passo 2 lê a distro, a arquitetura,
 o kernel e a memória.
 
@@ -135,4 +153,5 @@ o kernel e a memória.
 Quando o projeto estender um padrão (um formato de arquivo, um protocolo),
 a extensão é listada aqui ou numa página própria, com a definição e o
 comportamento de quem não a entende, na mesma mudança que a cria. Hoje
-não há nenhuma. O formato do rolê, de P1, vai ser o primeiro candidato.
+não há nenhuma. O formato do rolê, de P1, com o esquema dele (F-018), vai
+ser o primeiro candidato.
