@@ -67,6 +67,8 @@ Valem para toda tarefa, de gente e de agente:
 - O CI valida o YAML de todos os workflows, e a `main` só recebe mudanças
   pelo CI (D-018).
 - Tudo é escrito em português do Brasil (D-019).
+- Toda tarefa termina com uma revisão de código em busca de bugs. As
+  conferências de segurança e os testes continuam como estão (D-030).
 
 ## Verificação
 

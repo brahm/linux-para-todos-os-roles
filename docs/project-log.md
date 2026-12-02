@@ -134,6 +134,26 @@ dele onde elas existem:
   um pull request precisa de uma base. O Brahm aprovou criar a `main` com
   o primeiro commit do kit e mandar todo o resto por pull request.
 
+### D-030: toda tarefa termina com uma revisão em busca de bugs (2026-12-02)
+
+**Decisão.** O Brahm pediu: "faça um code review em busca de bugs em cada
+tarefa, as verificações de segurança e testes devem permanecer".
+
+**Por quê.** O pedido veio sem o motivo. Ele chegou quando a fase P0
+estava para fechar, com o primeiro código do `bora` já na `main`.
+
+**O que veio depois.** A regra entrou nas regras permanentes do
+[AGENTS.md](../AGENTS.md) e nos [objetivos](goals.md). O kit já pedia a
+revisão do agente antes de cada pull request; agora ela roda no fim de
+cada tarefa, no que a tarefa mudou, e o pull request continua tendo a
+dele. A leitura de "cada tarefa" como cada item de trabalho, e não cada
+pull request, é do agente, e o Brahm pode corrigir.
+
+**Consequências.** Um pull request com várias tarefas passa por mais de
+uma revisão, o que custa tempo e tokens a mais. As conferências de
+segurança (`security-review` em cada conjunto de tarefas, auditoria no
+fim de cada fase) e os testes não mudam.
+
 ### D-029: o painel mostra o custo das sessões (2026-12-02)
 
 **Decisão.** O Brahm pediu `show_cost = true` no `config.toml` do painel.
