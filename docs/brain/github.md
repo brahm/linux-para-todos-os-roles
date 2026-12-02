@@ -24,10 +24,12 @@ algorithms: client sha1; server sha256` (L-001).
 - Os hashes de commit têm 64 letras. O `scripts/conferir-workflows.py`
   aceita SHA de 40 e de 64 nas actions.
 - A revisão automática (`review.yml`, com a `anthropics/claude-code-action`)
-  passou no pull request #1 sem revisar nada, porque o token ainda não
-  existia. O Brahm rodou em 2026-12-02 o script que guarda o token. O
-  agente não tem como ler o segredo: a prova é a revisão do pull request
-  #2 rodar de verdade (B-002).
+  funciona neste repositório. No pull request #1 ela passou sem revisar
+  nada, porque o token ainda não existia. O Brahm guardou o token em
+  2026-12-02, e no #2 ela rodou de verdade, leu os arquivos e deixou o
+  comentário (C-006). O agente não lê o segredo: o sinal de que o token
+  existe é o passo "Look for the key" seguir para a revisão em vez de
+  avisar que pulou.
 
 **As conferências exigidas.** A lista mora em
 `scripts/configurar-github.sh`, que chama o `scripts/setup-github.sh` do
