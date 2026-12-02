@@ -23,6 +23,7 @@ concurrency:
 jobs:
   montar:
     name: Montar o site e o painel
+    timeout-minutes: 10
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -45,6 +46,7 @@ jobs:
 
   publicar:
     name: Publicar no GitHub Pages
+    timeout-minutes: 10
     needs: montar
     runs-on: ubuntu-24.04
     permissions:

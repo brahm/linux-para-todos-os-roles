@@ -15,42 +15,42 @@ planejadas.
 
 ```mermaid
 flowchart TB
-    pessoa([Pessoa no terminal])
-    agente([Agente de IA local])
-    chat([Chat de IA, copiar e colar])
-    oficial[(Repositório oficial de rolês)]
-    maquina[(O sistema: pacotes, serviços e arquivos)]
+    pessoa(["Pessoa no terminal"])
+    agente(["Agente de IA local"])
+    chat(["Chat de IA, copiar e colar"])
+    oficial[("Repositório oficial de rolês")]
+    maquina[("O sistema: pacotes, serviços e arquivos")]
 
-    subgraph bora[bora, o binário em Rust]
-        cli[cli: argumentos, saída e código de saída]
-        menus[menus: escolher, revisar e confirmar]
-        inventario[inventario: olha a máquina]
-        catalogo[catalogo: baixa e confere]
-        role[role: formato e validação do rolê]
-        ajuste[ajuste: prompt e resposta da IA]
-        mcp[mcp: servidor MCP local]
-        executor[executor: aplicar, conferir e desfazer]
-        arquivos[arquivos: escrita que recusa links simbólicos]
+    subgraph bora["bora, o binário em Rust"]
+        cli["cli: argumentos, saída e código de saída"]
+        menus["menus: escolher, revisar e confirmar"]
+        inventario["inventario: olha a máquina"]
+        catalogo["catalogo: baixa e confere"]
+        role["role: formato e validação do rolê"]
+        ajuste["ajuste: prompt e resposta da IA"]
+        mcp["mcp: servidor MCP local"]
+        executor["executor: aplicar, conferir e desfazer"]
+        arquivos["arquivos: escrita que recusa links simbólicos"]
     end
 
     pessoa --> cli
     cli --> menus
     cli --> inventario
     cli --> catalogo
-    catalogo -->|HTTPS, com soma de verificação| oficial
+    catalogo -->|"HTTPS, com soma de verificação"| oficial
     catalogo --> role
-    inventario -->|a máquina serve para o rolê?| role
-    role -->|rolê validado| executor
-    role -->|rolê ainda não validado| ajuste
-    inventario -->|resumo sem dados sensíveis| ajuste
+    inventario -->|"a máquina serve para o rolê?"| role
+    role -->|"rolê validado"| executor
+    role -->|"rolê ainda não validado"| ajuste
+    inventario -->|"resumo sem dados sensíveis"| ajuste
     ajuste --> mcp
     mcp <--> agente
-    ajuste <-->|prompt e arquivo de resposta| chat
-    ajuste -->|diferença mostrada e confirmada| executor
+    ajuste <-->|"prompt e arquivo de resposta"| chat
+    ajuste -->|"diferença mostrada e confirmada"| executor
     executor --> arquivos
     executor --> maquina
     arquivos --> maquina
-    inventario -.->|só leitura| maquina
+    inventario -.->|"só leitura"| maquina
 
     classDef planejada stroke-dasharray: 5 5
     class menus,catalogo,role,ajuste,mcp,executor,arquivos planejada
