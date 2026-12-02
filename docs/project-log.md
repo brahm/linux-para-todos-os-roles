@@ -107,6 +107,13 @@ sozinha".
 - A decisão assumida D-023 foi substituída pela D-032.
 - Quatro pontos que o pedido não fechou foram assumidos pelo agente
   (D-035 a D-038) e esperam a confirmação do Brahm.
+- A auditoria de segurança do fechamento da P0 parou depois do
+  reconhecimento: os quatro agentes da busca rodaram ao mesmo tempo,
+  esgotaram o limite de cinco horas do plano do Brahm, e o trabalho
+  ficou parado por duas horas (L-005). Ela continua quando o Brahm
+  disser, com um agente por vez.
+- Ficou por fazer: trazer o Project Kit 1.18.0 para o projeto (B-003).
+  Foi para a P1.
 
 ## Decisões, com os motivos e as consequências
 
