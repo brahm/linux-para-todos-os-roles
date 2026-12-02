@@ -24,6 +24,7 @@ scripts de conferência e o painel as leem: `Current` (em vigor), `Current
 
 | Id | Data | Decisão | Status |
 | --- | --- | --- | --- |
+| D-029 | 2026-12-02 | O painel mostra quanto os tokens de cada sessão do agente custariam a preço de API (`show_cost = true` em `docs/dashboard/config.toml`). | Current |
 | D-028 | 2026-12-02 | O `bora` recomeça na versão 0.1.0 neste repositório novo. As tags `v0.1.0` a `v0.6.0` do repositório antigo não vêm para cá. | Current (assumed, not contested) |
 | D-027 | 2026-12-02 | A marca do projeto fica na pasta `marca/` deste repositório, copiada sem mudanças da pasta local do projeto. O site usa cópias das imagens, feitas na montagem. | Current (assumed, not contested) |
 | D-026 | 2026-12-02 | O repositório oficial dos rolês é este mesmo repositório: os rolês ficam numa pasta própria, e o `bora` baixa de lá a lista e cada rolê. | Current (assumed, not contested) |

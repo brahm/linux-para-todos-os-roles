@@ -14,7 +14,7 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
-* Added: O plano do projeto: os objetivos, 28 decisões, o inventário com
+* Added: O plano do projeto: os objetivos, 29 decisões, o inventário com
   63 itens em quatro trilhas, o roteiro em dez fases e o documento de
   arquitetura com o diagrama. (#1)
 * Added: O esqueleto do `bora` 0.1.0 em Rust, com os comandos `ajuda`,
@@ -30,6 +30,8 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 * Changed: As actions dos workflows passaram a ser fixadas pelo SHA do
   commit, e a `actions/checkout` foi para a 7.0.1, que sabe baixar um
   repositório SHA-256. (#1)
+* Changed: O painel passou a mostrar quanto os tokens de cada sessão do
+  agente custariam a preço de API. (#1)
 * Removed: O workflow `dashboard.yml` do Project Kit. O workflow do site
   publica o painel no lugar dele. (#1)
 * Added: As regras do projeto, o esqueleto da documentação, o registro do

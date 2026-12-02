@@ -55,3 +55,4 @@ projeto. A fixação por SHA e a `main` só pelo CI: D-010 e D-018.
 
 - [Glossário](glossary.md)
 - [Marca](marca.md)
+- [Painel](painel.md)

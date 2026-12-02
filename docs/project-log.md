@@ -45,9 +45,9 @@ sozinha".
   agora com o Project Kit desde o primeiro commit (D-017, D-020).
 - A `main` nasceu com o Project Kit 1.17.1 preenchido. Todo o resto chegou
   pelo pull request #1.
-- O plano foi escrito a partir do briefing: os [objetivos](goals.md), 28
-  [decisões](decisions.md) (20 do briefing e 8 assumidas, esperando o
-  Brahm), o [inventário](inventory/README.md) com 63 itens em quatro
+- O plano foi escrito a partir do briefing: os [objetivos](goals.md), 29
+  [decisões](decisions.md) (20 do briefing, uma do Brahm durante o
+  trabalho e 8 assumidas, esperando por ele), o [inventário](inventory/README.md) com 63 itens em quatro
   trilhas, o [roteiro](roadmap.md) em dez fases, com cerca de 41 dias de
   trabalho, e a [arquitetura](architecture.md) com o diagrama.
 - O esqueleto do `bora` 0.1.0 entrou: os comandos `ajuda`, `versao` e
@@ -59,6 +59,7 @@ sozinha".
   copiada para `marca/` (C-008, D-027).
 - O CI passou a conferir o `bora`, o YAML de todos os workflows, a fixação
   das actions por SHA e a montagem do site (C-002, C-003, C-004).
+- O Brahm pediu que o painel mostre o custo das sessões (D-029).
 - Três tropeços viraram lições: o trabalho começou sobre uma cópia antiga
   do repositório (L-001), a `actions/checkout@v5` do kit não baixa um
   repositório SHA-256 (L-002), e o instalador do kit deixou de fora os
@@ -108,6 +109,21 @@ dele onde elas existem:
 - **A `main` nasce com o kit (D-020).** O repositório novo estava vazio, e
   um pull request precisa de uma base. O Brahm aprovou criar a `main` com
   o primeiro commit do kit e mandar todo o resto por pull request.
+
+### D-029: o painel mostra o custo das sessões (2026-12-02)
+
+**Decisão.** O Brahm pediu `show_cost = true` no `config.toml` do painel.
+A seção "Como o agente trabalhou" passa a mostrar quanto os tokens de cada
+sessão custariam a preço de API.
+
+**Por quê.** O pedido veio sem o motivo. O kit esconde esse valor por
+padrão porque um plano Pro ou Max não o cobra.
+
+**O que veio depois.** O valor só aparece para as sessões registradas em
+`docs/dashboard/sessions.tsv`. O registro é feito por um gancho do Claude
+Code no fim de cada turno. Numa sessão em nuvem esse gancho não rodou, e a
+linha da primeira sessão foi gravada à mão, com `scripts/sessions.py
+record`.
 
 ### D-021: os arquivos do kit ficam em inglês (2026-12-02, assumida)
 
