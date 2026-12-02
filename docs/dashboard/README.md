@@ -11,8 +11,7 @@ português do Brasil, the language of the project owner (`language` in
 
 | Where | How it is updated |
 | --- | --- |
-| A file in the repository's site (optional) | `.github/workflows/dashboard.yml` regenerates it from `main` and publishes it with GitHub Pages |
-| A hosted page of the owner (optional, for example a claude.ai Artifact) | By the agent that ends a set of tasks, with step 3 below, always at the same address: https://brahm.github.io/linux-para-todos-os-roles/painel/ |
+| The project's site, at https://brahm.github.io/linux-para-todos-os-roles/painel/ | `.github/workflows/site.yml` regenerates it from `main` on every push and publishes it with GitHub Pages, beside the site (D-022). It is the only workflow that publishes to Pages |
 
 ## Update it when a set of tasks ends
 
@@ -24,10 +23,8 @@ last commit:
    `--record` writes today's row in [`history.tsv`](history.tsv), the
    changes of status in `changes.tsv` and the new `snapshot.tsv`; commit
    the three with the rest of the change.
-3. If the owner has a hosted page, publish `_site/dashboard.html` to it **at
-   the same address**. With a claude.ai Artifact: read the address first,
-   then publish the file with `url` set to it. Never publish without the
-   address, which would create a second page.
+3. Nothing is published by hand: the page goes out with the site when the
+   change reaches `main`. The project has no other hosted page.
 
 The same moment is when the set of tasks gets its entry in the
 [project log](../project-log.md) and its lines in

@@ -52,7 +52,7 @@ wins: it is the more specific one.
    that breaks [writing-style.md](writing-style.md) or keeps a sign of AI
    writing that `humanizer` removes, quoted with the sign it shows; a
    file or public item the change adds without the header or contract of
-   [CONTRIBUTING.md](../CONTRIBUTING.md#comments), a comment that repeats
+   [CONTRIBUTING.md](../CONTRIBUTING.md#comentários), a comment that repeats
    the code, or one the change made false. A low `documentation` finding,
    never a block.
 

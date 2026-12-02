@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors
+# SPDX-License-Identifier: 0BSD
+id	area	item	scope	status	review	phase	note
+R-001	Pronto para estudar	Especificação do rolê: o que o computador ganha, o que muda no sistema e como cada mudança é desfeita	In	Missing	-	P2	Pede uma página em docs/specs e as respostas do Brahm sobre o conteúdo do rolê
+R-002	Pronto para estudar	O rolê com as três operações, validado no Ubuntu LTS (D-023)	In	Missing	-	P2	-
+R-003	Pronto para estudar	O rolê validado no Debian estável (D-023)	In	Missing	-	P2	-
+R-004	Catálogo	A lista de rolês do repositório oficial, com a soma de verificação de cada rolê (D-026)	In	Missing	-	P2	-
+R-010	Mais rolês	Rolê para trabalhar	In	Missing	-	P9	-
+R-011	Mais rolês	Rolê para programar	In	Missing	-	P9	-
+R-012	Mais rolês	Rolê para jogar	In	Missing	-	P9	-
+R-013	Mais rolês	Rolê para rodar um serviço	In	Missing	-	P9	-
+R-014	Mais rolês	Rolê para montar um homelab	In	Missing	-	P9	-
+R-015	Mais distros	Rolês validados em outras famílias de distro, além do Ubuntu e do Debian	In	Missing	-	P9	Quais famílias, e em que ordem, é uma decisão do Brahm

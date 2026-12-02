@@ -14,7 +14,9 @@ because something was not specified.
 
 | Id | Date | What went wrong | Cause | Guard | Status |
 | --- | --- | --- | --- | --- | --- |
-| L-001 | YYYY-MM-DD | Example: an item was called done without being compared with its reference | The check was by eye and was not recorded | Rule 14 of AGENTS.md and the `review` column of the inventory | guarded |
+| L-001 | 2026-12-02 | O trabalho começou sobre uma cópia antiga do repositório, que estava no ambiente do agente, e o Brahm precisou avisar que o repositório no GitHub era novo e vazio | O ambiente trazia em cache um clone do repositório apagado, com o mesmo endereço, e ninguém comparou o clone com o GitHub antes de planejar | Regra 1 do AGENTS.md: numa sessão em nuvem, comparar o clone com o GitHub (`git ls-remote origin`) antes de qualquer plano. A nota [GitHub](brain/github.md) explica como reconhecer o caso | proposed |
+| L-002 | 2026-12-02 | As duas conferências do Project Kit falharam no primeiro commit da `main`: a `actions/checkout@v5` não baixa um repositório SHA-256 | O GitHub criou o repositório com SHA-256, e os workflows do modelo usam uma versão da action anterior à 6.0.3, a primeira que entende esse formato | As actions foram fixadas na `v7.0.1`, e o cabeçalho do `checks.yml`, o [engineering.md](engineering.md#the-technology-of-this-project) e a nota [GitHub](brain/github.md) dizem a versão mínima | proposed |
+| L-003 | 2026-12-02 | O primeiro commit feito pelo instalador do kit não passaria no REUSE: faltavam os textos das licenças 0BSD e MIT em `LICENSES/` | O instalador só baixa os textos quando a ferramenta `reuse` está instalada, e segue em frente sem avisar quando não está | Os textos entraram no primeiro commit, e o job de regras do `checks.yml` roda o REUSE em todo pull request | proposed |
 
 | Column | Meaning |
 | --- | --- |

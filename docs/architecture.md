@@ -1,33 +1,138 @@
-# Architecture
+# Arquitetura
 
-How Linux para todos os rolês is built, for a person who will change it.
+Como o Linux para todos os rolês é construído, para quem vai mexer nele.
+Esta página é o documento próprio do diagrama de arquitetura (D-016): ela
+é atualizada na mesma mudança que cria, divide ou junta uma parte.
 
-## The parts
+Estado em 2026-12-02: o `bora` tem duas partes construídas, `cli` e
+`inventario`. As outras estão planejadas, cada uma com a fase do
+[roteiro](roadmap.md) em que nasce.
 
-| Part | What it does | May depend on | Licence |
-| --- | --- | --- | --- |
-| core | ... | nothing else of the project | ... |
-| ui | ... | core | ... |
+## O diagrama
 
-## The boundaries
-
-State each rule an agent must keep, as a sentence it can check:
-
-1. Only `ui` talks to the interface toolkit.
-2. Libraries meant for reuse depend on no other part of the project.
-3. Every change to user data goes through one place, and can be undone.
-
-A change that needs to break a boundary is a decision for the owner.
-
-## How data flows
+As caixas de borda cheia existem hoje. As de borda tracejada estão
+planejadas.
 
 ```mermaid
-flowchart LR
-    input[Input] --> core[Core] --> output[Output]
+flowchart TB
+    pessoa([Pessoa no terminal])
+    agente([Agente de IA local])
+    chat([Chat de IA, copiar e colar])
+    oficial[(Repositório oficial de rolês)]
+    maquina[(O sistema: pacotes, serviços e arquivos)]
+
+    subgraph bora[bora, o binário em Rust]
+        cli[cli: argumentos, saída e código de saída]
+        menus[menus: escolher, revisar e confirmar]
+        inventario[inventario: olha a máquina]
+        catalogo[catalogo: baixa e confere]
+        role[role: formato e validação do rolê]
+        ajuste[ajuste: prompt e resposta da IA]
+        mcp[mcp: servidor MCP local]
+        executor[executor: aplicar, conferir e desfazer]
+        arquivos[arquivos: escrita que recusa links simbólicos]
+    end
+
+    pessoa --> cli
+    cli --> menus
+    cli --> inventario
+    cli --> catalogo
+    catalogo -->|HTTPS, com soma de verificação| oficial
+    catalogo --> role
+    inventario -->|a máquina serve para o rolê?| role
+    role -->|rolê validado| executor
+    role -->|rolê ainda não validado| ajuste
+    inventario -->|resumo sem dados sensíveis| ajuste
+    ajuste --> mcp
+    mcp <--> agente
+    ajuste <-->|prompt e arquivo de resposta| chat
+    ajuste -->|diferença mostrada e confirmada| executor
+    executor --> arquivos
+    executor --> maquina
+    arquivos --> maquina
+    inventario -.->|só leitura| maquina
+
+    classDef planejada stroke-dasharray: 5 5
+    class menus,catalogo,role,ajuste,mcp,executor,arquivos planejada
 ```
 
-## Extensions to standards
+## As partes
 
-Where the project extends a standard (a file format, a protocol, a
-component library), each extension is listed here or in a page of its own,
-with its definition and its fallback, in the same change that adds it.
+Cada parte do `bora` é um módulo de `src/`. A coluna "Pode depender de"
+vale para o código da parte; os testes podem usar o que precisarem.
+
+| Parte | O que faz | Pode depender de | Fase |
+| --- | --- | --- | --- |
+| `cli` | Lê os argumentos, escolhe o comando, escreve na tela e devolve o código de saída | todas as outras | P0, construída |
+| `inventario` | Olha a máquina, só lendo, e devolve o inventário como dados | nenhuma | P0, primeira fatia; completa em P4 |
+| `menus` | Menus de terminal para escolher o rolê, ler a descrição, revisar o que vai mudar e confirmar | `role`, `inventario` | P1 |
+| `role` | O formato do rolê: lê o manifesto, valida e recusa o que foge do formato | nenhuma | P1 |
+| `executor` | Roda as três operações de um rolê e mantém o registro que permite desfazer | `role`, `arquivos` | P1 |
+| `arquivos` | Toda escrita em disco feita em nome de um rolê, com a checagem de links simbólicos | nenhuma | P1 |
+| `catalogo` | Baixa a lista de rolês e o rolê pedido do repositório oficial, e confere a integridade | `role` | P2 |
+| `ajuste` | Monta o prompt, lê a resposta do modelo, valida e mostra a diferença | `role`, `inventario` | P5 |
+| `mcp` | Servidor MCP local, que leva o prompt ao agente e traz a resposta | `ajuste` | P6 |
+
+Fora do binário:
+
+| Parte | O que é | Onde |
+| --- | --- | --- |
+| Catálogo de rolês | Os rolês e a lista com a soma de verificação de cada um (D-026) | Uma pasta própria deste repositório, criada em P2 |
+| Site | Páginas estáticas, montadas por `site/montar.sh` e publicadas no GitHub Pages (D-007, D-022) | `site/` |
+| Painel | A página de progresso, gerada por `scripts/dashboard.py` e publicada em `/painel/` | `docs/dashboard/` e `scripts/` |
+| Marca | Logotipos, ícones, as instruções de uso e as ferramentas que os geram (D-009, D-027) | `marca/` |
+| CI | As conferências de todo pull request e a publicação do site (D-018) | `.github/workflows/` e `scripts/` |
+
+Tudo é 0BSD (D-011). As exceções, que são partes do Project Kit adaptadas
+de outros projetos, estão no `REUSE.toml`.
+
+## As fronteiras
+
+Cada regra é uma frase que dá para conferir no código. Uma mudança que
+precise quebrar uma delas é uma decisão do Brahm.
+
+1. Só `cli` e `menus` leem os argumentos e escrevem na tela. As outras
+   partes devolvem dados e erros.
+2. A lógica fica separada da leitura: quem interpreta um texto (o
+   `os-release`, um manifesto, a resposta de um modelo) é uma função que
+   recebe o texto e não toca em arquivo, rede nem relógio.
+3. Só o `executor` roda comandos de um rolê, e só de um rolê que passou
+   pela validação de `role`.
+4. Toda escrita feita como root dentro de uma pasta pessoal passa por
+   `arquivos`, que recusa links simbólicos em qualquer trecho do caminho
+   (D-010).
+5. Só o `catalogo` fala com a rede, e nada do que ele baixa é usado antes
+   de a soma de verificação conferir.
+6. A resposta de um modelo de IA é dado não confiável. Só `ajuste` a lê,
+   e um rolê ajustado nunca é executado sem a diferença mostrada e a
+   confirmação da pessoa (D-025).
+7. Não existe interface gráfica (D-013). Nenhuma parte pode supor que
+   existe uma janela, e nenhuma pode impedir que um dia exista: é por
+   isso que as partes devolvem dados em vez de escrever na tela.
+8. Nenhum segredo e nenhum dado sensível entra no repositório nem no
+   resumo do inventário que vai para a IA: senhas, chaves, tokens e os
+   identificadores únicos da máquina ficam de fora.
+
+## Como os dados andam
+
+1. A pessoa chama o `bora`. O `cli` interpreta o comando.
+2. O `inventario` lê a máquina e devolve os dados.
+3. O `catalogo` baixa a lista e o rolê pedido, e confere a integridade.
+4. O `role` valida o rolê e, com o inventário, diz se ele já foi validado
+   para aquela máquina.
+5. Se foi, a pessoa revisa nos `menus` o que vai mudar e confirma, e o
+   `executor` aplica. Depois ela pode conferir e desfazer.
+6. Se não foi, o `ajuste` monta o prompt. A resposta chega pelo `mcp` ou
+   por um arquivo salvo à mão, é validada e vira um rolê ajustado. A
+   pessoa vê a diferença para o original e confirma antes de o `executor`
+   rodar qualquer coisa.
+
+Hoje só os passos 1 e 2 existem, e o passo 2 lê a distro, a arquitetura,
+o kernel e a memória.
+
+## Extensões de padrões
+
+Quando o projeto estender um padrão (um formato de arquivo, um protocolo),
+a extensão é listada aqui ou numa página própria, com a definição e o
+comportamento de quem não a entende, na mesma mudança que a cria. Hoje
+não há nenhuma. O formato do rolê, de P1, vai ser o primeiro candidato.
