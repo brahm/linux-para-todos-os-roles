@@ -75,7 +75,10 @@ entenda o arquivo lendo só ele, e nunca repita o que o código já diz.
   mais, aponte para a página de `docs`.
 - Um atalho deliberado diz o limite e quando trocar:
   `shortcut: <o limite>, <quando trocar>`. A palavra fica em inglês porque
-  o script de conferência procura por ela.
+  o script de conferência procura por ela. O atalho ocupa uma linha só,
+  logo depois do sinal de comentário (`# shortcut: ...`): escrito dentro
+  de uma docstring ou quebrado em duas linhas, ele some do registro dos
+  atalhos (L-004).
 - Nada de comentário que repete o código, de código comentado ou de notas
   sobre a história de uma mudança: isso vai na mensagem do commit. Um
   comentário que a mudança torna falso é corrigido na mesma mudança.
