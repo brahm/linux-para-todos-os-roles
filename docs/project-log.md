@@ -68,6 +68,19 @@ sozinha".
   e criar a regra da `main` e guardar o token da revisão automática, que
   são passos do Brahm (B-002). Os dois voltam no fim de P0.
 
+### 2026-12-02: a revisão de bugs de todo o código
+
+- O Brahm pediu uma revisão de bugs de todo o código: o `bora`, o site, o
+  painel, os scripts e os workflows. Nenhum bug crítico ou alto apareceu.
+- Quatro bugs baixos foram corrigidos no pull request #3, cada um com um
+  teste que falhou antes quando havia como testar: as aspas do
+  `os-release`, as âncoras entre páginas do site, o cancelamento das
+  conferências da `main` e o filtro de robôs da conferência dos registros.
+- Ficou por fazer: a instalação do `ocr` pelo npm roda no mesmo job que
+  depois recebe os segredos da revisão automática, sem soma de
+  verificação. Mexer nisso muda o workflow do Project Kit e a escolha do
+  `ocr`, e é decisão do Brahm (B-003, para a fase P3).
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)
