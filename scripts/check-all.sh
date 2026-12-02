@@ -4,8 +4,8 @@
 
 # Runs every check of the CI on the working tree, in the same order, and
 # stops at the first that fails. Run it once before opening or updating a
-# pull request. Add the checks of your language (format, lint, tests,
-# documentation with warnings as errors) where the comment says.
+# pull request. The checks of the project (the bora, the workflows and
+# the site) come first, then those of the Project Kit.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -14,12 +14,29 @@ step() {
     printf '\n==> %s\n' "$1"
 }
 
-# --- The checks of the project's language go here, for example:
-# step 'Formatting';    cargo fmt --all --check
-# step 'Lint';          cargo clippy --all-targets -- --deny warnings
-# step 'Tests';         cargo test
-# step 'Documentation'; RUSTDOCFLAGS='--deny warnings' cargo doc --no-deps
+# --- As conferências do projeto: o bora, os workflows e o site.
+step 'bora: formatação'
+cargo fmt --all --check
 
+step 'bora: clippy'
+cargo clippy --all-targets --locked -- --deny warnings
+
+step 'bora: testes'
+cargo test --locked
+
+step 'bora: documentação do código'
+RUSTDOCFLAGS='--deny warnings' cargo doc --no-deps --locked
+
+step 'Workflows: YAML válido e actions fixadas por SHA'
+python3 scripts/conferir-workflows.py
+
+step 'Testes dos scripts do projeto'
+python3 -m unittest discover -s scripts/testes
+
+step 'Site: montagem e links'
+site/montar.sh
+
+# --- As conferências do Project Kit.
 step 'Backlog register'
 python3 scripts/check-backlog.py
 
