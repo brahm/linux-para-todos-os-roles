@@ -6,7 +6,12 @@
       "merge_system_rule": true
     },
     {
-      "path": "{src,tests}/**/*.rs",
+      "path": "src/**",
+      "rule": "Rust do bora. Confira as fronteiras de docs/architecture.md: só `cli` (e `menus`) lê argumentos e escreve na tela; quem interpreta texto é uma função que não toca em arquivo, rede nem relógio; só `executor` roda comandos de um rolê; toda escrita como root numa pasta pessoal passa por `arquivos`; só `catalogo` fala com a rede; a resposta de um modelo de IA é dado não confiável (D-025). Nada que a pessoa digite ou que um arquivo traga pode causar pânico: `unwrap`, `expect`, índice e fatia sobre dado de fora são achados. `unsafe` é proibido. Todo erro diz o que estava sendo feito. Comentários em português, pelo CONTRIBUTING.md.",
+      "merge_system_rule": true
+    },
+    {
+      "path": "tests/**",
       "rule": "Rust do bora. Confira as fronteiras de docs/architecture.md: só `cli` (e `menus`) lê argumentos e escreve na tela; quem interpreta texto é uma função que não toca em arquivo, rede nem relógio; só `executor` roda comandos de um rolê; toda escrita como root numa pasta pessoal passa por `arquivos`; só `catalogo` fala com a rede; a resposta de um modelo de IA é dado não confiável (D-025). Nada que a pessoa digite ou que um arquivo traga pode causar pânico: `unwrap`, `expect`, índice e fatia sobre dado de fora são achados. `unsafe` é proibido. Todo erro diz o que estava sendo feito. Comentários em português, pelo CONTRIBUTING.md.",
       "merge_system_rule": true
     },
