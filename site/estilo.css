@@ -1,0 +1,358 @@
+/*
+SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors
+SPDX-License-Identifier: 0BSD
+
+O estilo do site (S-001). As cores são as da paleta do GNOME que a marca
+usa (marca/README.md): o laranja da pegada, o escuro do texto e o fundo
+claro da imagem social. O tema escuro troca o fundo e clareia o laranja,
+como a marca faz no logotipo para fundos escuros.
+
+A letra é a Inter quando a pessoa tem a fonte instalada, e a do sistema
+quando não tem: o site não baixa fonte de lugar nenhum.
+*/
+
+:root {
+  /* Paleta do GNOME: Orange 2 a 5, Dark 3 e 4, Light 1 e 2. */
+  --laranja-2: #ffa348;
+  --laranja-3: #ff7800;
+  --laranja-4: #e66100;
+  --laranja-5: #c64600;
+  --escuro-3: #3d3846;
+  --escuro-4: #241f31;
+  --claro-1: #ffffff;
+  --claro-2: #f6f5f4;
+
+  --fundo: linear-gradient(165deg, #fff6ec 30%, #ffe6cc);
+  --fundo-liso: #fff6ec;
+  --texto: var(--escuro-4);
+  --texto-suave: #4a4458;
+  --cartao: var(--claro-1);
+  --borda: #f3d5b5;
+  /* Para texto de tamanho normal o Orange 5 é o laranja que tem contraste
+     sobre o fundo claro. O Orange 4 fica para os títulos, que são grandes. */
+  --link: var(--laranja-5);
+  --destaque: var(--laranja-4);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fundo: var(--escuro-4);
+    --fundo-liso: var(--escuro-4);
+    --texto: var(--claro-1);
+    --texto-suave: #d5d0dc;
+    --cartao: var(--escuro-3);
+    --borda: #55506a;
+    --link: var(--laranja-2);
+    --destaque: var(--laranja-2);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--fundo-liso);
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--fundo) fixed;
+  color: var(--texto);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+.topo,
+main,
+.rodape {
+  width: min(100% - 2rem, 58rem);
+  margin-inline: auto;
+}
+
+a {
+  color: var(--link);
+  text-underline-offset: 0.18em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--laranja-3);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* O atalho de teclado para pular o cabeçalho só aparece quando recebe o foco. */
+.pular {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  padding: 0.5rem 0.9rem;
+  background: var(--cartao);
+  border-radius: 0 0 8px 8px;
+  z-index: 1;
+}
+
+.pular:focus {
+  top: 0;
+}
+
+/* Cabeçalho. O respiro em volta do logotipo é maior que a metade da altura
+   da pegada, como a marca pede. */
+.topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  padding-block: 1.75rem 1rem;
+}
+
+.marca {
+  display: block;
+  flex: 0 1 22rem;
+  min-width: 11rem;
+}
+
+.marca img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  font-weight: 600;
+}
+
+nav a {
+  padding-block: 0.35rem;
+  color: var(--texto);
+  text-decoration: none;
+}
+
+nav a:hover {
+  color: var(--link);
+  text-decoration: underline;
+}
+
+/* Títulos: Inter Display em negrito, com o espaçamento um pouco fechado. */
+h1,
+h2,
+h3 {
+  font-family: "Inter Display", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+h1 {
+  margin: 0 0 1.25rem;
+  font-size: clamp(2.1rem, 6vw, 3.5rem);
+}
+
+h2 {
+  margin: 0 0 1rem;
+  font-size: clamp(1.6rem, 4vw, 2.1rem);
+}
+
+h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1.2rem;
+  color: var(--destaque);
+}
+
+.destaque {
+  color: var(--destaque);
+}
+
+section {
+  padding-block: 2.5rem;
+}
+
+section > p,
+section > ul,
+section > ol.passos,
+section > ol.fases {
+  max-width: 44rem;
+}
+
+.abre {
+  padding-block: 3rem 1rem;
+}
+
+.chamada {
+  font-size: 1.25rem;
+  color: var(--texto-suave);
+}
+
+.aviso {
+  padding: 1rem 1.25rem;
+  background: var(--cartao);
+  border: 1px solid var(--borda);
+  border-left: 6px solid var(--laranja-3);
+  border-radius: 10px;
+}
+
+.botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block: 1.75rem 0;
+}
+
+/* O texto do botão é escuro sobre o laranja: branco sobre o Orange 3 não
+   tem contraste para um texto deste tamanho. */
+.botao {
+  display: inline-block;
+  padding: 0.7rem 1.3rem;
+  background: var(--laranja-3);
+  color: var(--escuro-4);
+  border: 2px solid var(--laranja-3);
+  border-radius: 999px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.botao:hover {
+  background: var(--laranja-2);
+  border-color: var(--laranja-2);
+}
+
+.botao.discreto {
+  background: transparent;
+  color: var(--texto);
+  border-color: currentColor;
+}
+
+.botao.discreto:hover {
+  color: var(--link);
+}
+
+.trilha {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 2rem;
+  fill: var(--laranja-3);
+  opacity: 0.22;
+}
+
+/* As três operações de um rolê, lado a lado quando a tela dá. */
+.cartoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: cartao;
+}
+
+.cartoes li {
+  padding: 1.25rem;
+  background: var(--cartao);
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  counter-increment: cartao;
+}
+
+.cartoes li::before {
+  content: counter(cartao);
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin-bottom: 0.75rem;
+  background: var(--laranja-3);
+  color: var(--escuro-4);
+  border-radius: 50%;
+  font-weight: 700;
+}
+
+.cartoes p {
+  margin: 0;
+}
+
+.passos li,
+.fases li,
+section > ul li {
+  margin-bottom: 0.5rem;
+}
+
+#bora h2 img {
+  display: block;
+  width: 10.5rem;
+  height: auto;
+}
+
+code {
+  font-family: ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", Menlo, monospace;
+  font-size: 0.95em;
+}
+
+/* O terminal é escuro nos dois temas, como um terminal de verdade. */
+.terminal {
+  max-width: 44rem;
+  margin-block: 1.25rem;
+  padding: 1.1rem 1.25rem;
+  overflow-x: auto;
+  background: var(--escuro-4);
+  color: var(--claro-2);
+  border: 1px solid var(--escuro-3);
+  border-radius: 12px;
+  line-height: 1.45;
+}
+
+.terminal .pronto {
+  color: var(--laranja-2);
+  user-select: none;
+}
+
+.rodape {
+  margin-top: 2rem;
+  padding-block: 1.5rem 2.5rem;
+  border-top: 1px solid var(--borda);
+  color: var(--texto-suave);
+  font-size: 0.95rem;
+}
+
+.rodape a {
+  margin-left: 0.75rem;
+}
+
+/* A página de erro: um recado só, no meio da tela. */
+.perdido {
+  padding-block: 4rem;
+  text-align: center;
+}
+
+.perdido img {
+  width: 6rem;
+  height: auto;
+}
+
+.perdido p {
+  margin-inline: auto;
+}
+
+.perdido .botoes {
+  justify-content: center;
+}
