@@ -19,6 +19,11 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
   no Arch, o `bora` ganha um script de instalação e a autoatualização, e
   o site completo vai ter animações e troca de tema. A estimativa foi de
   41 para 49 dias. (#2)
+* Changed: Toda tarefa passa a terminar com uma revisão de código em
+  busca de bugs, e não só o pull request. (#2)
+* Fixed: Os dois atalhos deliberados do código não apareciam no registro
+  dos atalhos nem no painel. Agora aparecem, e um teste avisa quando um
+  atalho novo ficar de fora. (#2)
 * Changed: O site e o painel estão no ar, em
   https://brahm.github.io/linux-para-todos-os-roles/, e a `main` passou a
   receber mudanças só por pull request, com as cinco conferências do CI

@@ -413,10 +413,12 @@ Brahm que não precisava ter sido feita (L-001).
 
 ## Em que pé o projeto está, e o que vem depois
 
-Em 2026-12-02, depois do primeiro merge: a fase P0 está em andamento, com
-11 dos 12 itens prontos. O que falta é ver a revisão automática rodar com
-o token do Brahm (C-006, B-002). A próxima fase é a P1, o motor de rolês,
-que começa pela especificação do formato de um rolê (F-010).
+Em 2026-12-02, depois dos ajustes do Brahm no roteiro: a fase P0 tem os
+12 itens prontos e o backlog em zero. Para ela fechar falta a auditoria
+de segurança do fechamento, que parou depois do reconhecimento e espera
+o Brahm dizer quando continuar. A próxima fase é a P1, o motor de rolês,
+que começa pela especificação do formato e do esquema de um rolê (F-010,
+F-018).
 
 ## Como manter este diário
 

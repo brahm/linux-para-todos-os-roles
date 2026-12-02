@@ -77,7 +77,7 @@ vale para o código da parte; os testes podem usar o que precisarem.
 | `menus` | Menus de terminal para escolher o rolê, ler a descrição, revisar o que vai mudar e confirmar | `role`, `inventario` | P1 |
 | `role` | O formato do rolê: lê o manifesto, valida pelo esquema e recusa o que foge dele (D-031) | nenhuma | P1 |
 | `executor` | Roda as três operações de um rolê e mantém o registro que permite desfazer | `role`, `arquivos` | P1 |
-| `arquivos` | Toda escrita em disco feita em nome de um rolê, com a checagem de links simbólicos | nenhuma | P1 |
+| `arquivos` | Toda escrita em disco feita em nome de um rolê ou da atualização do `bora`, com a checagem de links simbólicos | nenhuma | P1 |
 | `catalogo` | Baixa a lista de rolês e o rolê pedido do repositório oficial, e a versão nova do `bora` para a `atualizacao`, e confere a integridade | `role` | P2 |
 | `atualizacao` | Verifica se existe versão nova do `bora` e, a pedido, troca o binário por ela, depois de conferir a soma de verificação e a atestação de origem (D-033, D-036, D-038) | `catalogo`, `arquivos` | P2 |
 | `ajuste` | Monta o prompt, lê a resposta do modelo, valida e mostra a diferença | `role`, `inventario` | P5 |
