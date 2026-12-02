@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors
 # SPDX-License-Identifier: 0BSD
 id	area	item	scope	status	review	phase	note
-S-001	Base	Site mínimo no GitHub Pages: a página inicial, com a marca, montada e publicada pelo GitHub Actions (D-007)	In	Done	A publicação só dá para conferir depois do primeiro merge na main, com o Pages ligado em GitHub Actions	P0	site/index.html e site/montar.sh; a página usa a paleta, o logotipo e as regras de marca/README.md (D-009)
-S-002	Painel	Painel do projeto em /painel/, gerado pelo Project Kit (D-007)	In	Done	A publicação só dá para conferir depois do primeiro merge na main, com o Pages ligado em GitHub Actions	P0	site/montar.sh gera o painel com scripts/dashboard.py
+S-001	Base	Site mínimo no GitHub Pages: a página inicial, com a marca, montada e publicada pelo GitHub Actions (D-007)	In	Done	-	P0	site/index.html e site/montar.sh; a página usa a paleta, o logotipo e as regras de marca/README.md (D-009). Conferido no ar em 2026-12-02, depois do primeiro merge: a página responde no endereço do Pages
+S-002	Painel	Painel do projeto em /painel/, gerado pelo Project Kit (D-007)	In	Done	-	P0	site/montar.sh gera o painel com scripts/dashboard.py. Conferido no ar em 2026-12-02: /painel/ responde com as fases e os números do dia
 S-010	Catálogo	Catálogo de rolês no site (D-007)	In	Missing	-	P2	-
 S-011	Catálogo	Página do rolê Pronto para estudar: o que faz, como faz e por que foi planejado assim (D-008)	In	Missing	-	P2	-
 S-012	Manual	Manual de uso: instalar o bora e aplicar, conferir e desfazer um rolê (D-007)	In	Missing	-	P2	-

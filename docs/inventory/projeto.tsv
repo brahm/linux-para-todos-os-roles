@@ -5,7 +5,7 @@ C-001	Registros	Project Kit instalado: decisões, roteiro, inventário, diário 
 C-002	CI	Formatação, clippy e testes do bora em todo pull request	In	Done	-	P0	.github/workflows/checks.yml
 C-003	CI	O CI valida o YAML de todos os workflows (D-018)	In	Done	-	P0	scripts/conferir-workflows.py, com teste
 C-004	Segurança	Actions fixadas por SHA, com uma conferência que barra a que não estiver (D-010)	In	Done	-	P0	scripts/conferir-workflows.py, com teste
-C-005	CI	A main só recebe mudanças por pull request com as conferências passando (D-018)	In	Partial	-	P0	O CI está pronto; falta a regra da main no GitHub, que o Brahm cria com scripts/setup-github.sh
+C-005	CI	A main só recebe mudanças por pull request com as conferências passando (D-018)	In	Done	-	P0	O Brahm criou a regra da main em 2026-12-02 com scripts/configurar-github.sh: pull request obrigatório e as cinco conferências exigidas
 C-006	CI	Revisão automática de cada pull request por um modelo que não escreveu a mudança	In	Partial	-	P0	O workflow está no repositório; falta o token do plano do Brahm, que scripts/setup-github.sh guarda
 C-007	Registros	Diagrama de arquitetura em documento próprio, linkado no README (D-016)	In	Done	-	P0	docs/architecture.md
 C-008	Marca	A marca do projeto no repositório: instruções, logotipos, ícones e as ferramentas que os geram (D-009, D-027)	In	Done	-	P0	marca/README.md; a cópia foi conferida por tamanho e por sha256 contra a pasta do projeto na defiant

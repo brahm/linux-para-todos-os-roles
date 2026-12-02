@@ -68,6 +68,30 @@ sozinha".
   e criar a regra da `main` e guardar o token da revisão automática, que
   são passos do Brahm (B-002). Os dois voltam no fim de P0.
 
+### 2026-12-02: o primeiro merge, a regra da `main` e o site no ar
+
+- O Brahm revisou e aprovou o pull request #1, e ele entrou na `main`. As
+  conferências rodaram na `main` e passaram.
+- O Brahm ligou o Pages em "GitHub Actions". A primeira publicação
+  passou, e o site e o painel respondem em
+  `https://brahm.github.io/linux-para-todos-os-roles/` (S-001, S-002,
+  B-001).
+- O Brahm clonou o repositório e rodou o `scripts/configurar-github.sh`.
+  A regra da `main` está ativa: pull request obrigatório, as cinco
+  conferências exigidas, nada de apagar a branch nem de reescrever o
+  histórico (C-005).
+- A regra pede a revisão do dono do código para mudanças em `.github/` e
+  nos arquivos da revisão. Como os pull requests do agente saem na conta
+  do Brahm, e o GitHub não deixa o autor aprovar o próprio pull request,
+  esses pull requests devem depender da exceção de administrador da
+  regra. Isso é o que a regra mostra; o agente não conseguiu ler o
+  registro do GitHub que confirmaria. A nota [GitHub](brain/github.md)
+  guarda o detalhe.
+- Ficou por fazer: ver a revisão automática rodar com o token (C-006,
+  B-002). O Brahm rodou o script que o guarda, e o agente não lê
+  segredos, então a conferência é o resultado do workflow `Review` no
+  pull request #2, o que traz estes registros.
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)
@@ -245,10 +269,10 @@ Brahm que não precisava ter sido feita (L-001).
 
 ## Em que pé o projeto está, e o que vem depois
 
-Em 2026-12-02: a fase P0 está em andamento, com 8 dos 12 itens prontos. Os
-quatro que faltam esperam o primeiro merge na `main` e dois passos do
-Brahm (B-001, B-002). A próxima fase é a P1, o motor de rolês, que começa
-pela especificação do formato de um rolê (F-010).
+Em 2026-12-02, depois do primeiro merge: a fase P0 está em andamento, com
+11 dos 12 itens prontos. O que falta é ver a revisão automática rodar com
+o token do Brahm (C-006, B-002). A próxima fase é a P1, o motor de rolês,
+que começa pela especificação do formato de um rolê (F-010).
 
 ## Como manter este diário
 

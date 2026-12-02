@@ -14,6 +14,10 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
+* Changed: O site e o painel estão no ar, em
+  https://brahm.github.io/linux-para-todos-os-roles/, e a `main` passou a
+  receber mudanças só por pull request, com as cinco conferências do CI
+  passando. (#2)
 * Added: O plano do projeto: os objetivos, 29 decisões, o inventário com
   63 itens em quatro trilhas, o roteiro em dez fases e o documento de
   arquitetura com o diagrama. (#1)
