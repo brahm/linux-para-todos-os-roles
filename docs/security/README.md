@@ -19,6 +19,11 @@ The profile of each moment is a decision of the project: change it in
 [decisions.md](../decisions.md) and in this table. `deep` costs several
 times `standard` in tokens; a subscription plan reaches its limits sooner.
 
+In this project the agents of a full audit run one at a time, and the
+owner is told before a full audit starts. Four hunters at once used up
+the 5-hour limit of the owner's plan on 2026-12-02, with the `quick`
+profile, and the work stopped for two hours (L-005).
+
 ## What counts as a finding
 
 By the skill, a security finding names the lower-trust actor, what it
