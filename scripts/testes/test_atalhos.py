@@ -25,7 +25,10 @@ _spec.loader.exec_module(ponytail)
 
 # Uma linha que começa pelo marcador, com ou sem o sinal de comentário na
 # frente. Uma frase que só cita a convenção não começa por ele.
-COMECA_COM_ATALHO = re.compile(r'^\s*(?:#|//|/\*|\*|--|;|<!--)?\s*shortcut:')
+# O marcador é montado em partes para que este arquivo não tenha, ele mesmo, uma linha que o
+# registro dos atalhos leia como atalho.
+MARCA = 'shortcut' + ':'
+COMECA_COM_ATALHO = re.compile(r'^\s*(?:#|//|/\*|\*|--|;|<!--)?\s*' + MARCA)
 
 
 def atalhos_escritos(texto):
@@ -35,7 +38,7 @@ def atalhos_escritos(texto):
 
 class Atalhos(unittest.TestCase):
     def test_l004_acha_o_atalho_com_e_sem_sinal_de_comentario(self):
-        texto = 'codigo()\n# shortcut: a, b\nshortcut: c, d\n  // shortcut: e, f\numa frase com `shortcut:` no meio\n'
+        texto = f'codigo()\n# {MARCA} a, b\n{MARCA} c, d\n  // {MARCA} e, f\numa frase com `{MARCA}` no meio\n'
         self.assertEqual(atalhos_escritos(texto), [2, 3, 4])
 
     def test_l004_todo_atalho_escrito_entra_no_registro(self):
@@ -48,7 +51,13 @@ class Atalhos(unittest.TestCase):
                 continue    # uma imagem, ou um arquivo apagado e ainda não registrado no git
             fora += [f'{nome}:{n}' for n in atalhos_escritos(texto) if (nome, n) not in registrados]
         self.assertEqual(fora, [], 'atalhos que o registro não enxerga: escreva cada um numa linha só, '
-                                   'depois do sinal de comentário, como `# shortcut: <o limite>, <quando trocar>`')
+                                   f'depois do sinal de comentário, como `# {MARCA} <o limite>, <quando trocar>`')
+
+
+    def test_l004_este_teste_nao_entra_no_registro_como_atalho(self):
+        # Os exemplos deste arquivo citam o marcador; o registro não pode lê-los como atalhos de verdade.
+        meus = [a['line'] for a in ponytail.shortcuts(RAIZ) if a['file'] == 'scripts/testes/test_atalhos.py']
+        self.assertEqual(meus, [])
 
 
 if __name__ == '__main__':
