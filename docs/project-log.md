@@ -127,6 +127,24 @@ sozinha".
   verificação. Mexer nisso muda o workflow do Project Kit e a escolha do
   `ocr`, e é decisão do Brahm (B-003, para a fase P3).
 
+### 2026-12-02: a fase P0 fecha, com a auditoria de segurança
+
+- A auditoria de segurança do fechamento rodou com o perfil `quick`, no
+  repositório inteiro, um agente por vez depois da pausa do limite do
+  plano (L-005): 20 agentes no total, 20 unidades de cobertura cobertas.
+- Nenhuma vulnerabilidade confirmada. Nove pistas dependem de um fato
+  que o código não mostra, quase todas de saber se alguém além do Brahm
+  tem escrita no repositório (achados 1 a 9 do registro de segurança). Duas foram descartadas.
+- As pistas viraram linhas do backlog: B-005, B-006, B-008 e B-009 para
+  a P1, B-007 para a P3, e o achado 1 é a B-003, que já estava na P3.
+- Lido pela API: as cinco conferências exigidas da regra da `main` não
+  dizem de onde vêm (achado 7), e a exceção de administrador vale para a
+  regra inteira (achado 6).
+- O relatório completo fica fora do repositório, como a página de
+  [segurança](security/README.md) manda, e foi entregue ao Brahm.
+- A fase P0 foi marcada como concluída. Levou um dia, como estimado, e a
+  estimativa total não muda.
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)
@@ -432,12 +450,12 @@ Brahm que não precisava ter sido feita (L-001).
 
 ## Em que pé o projeto está, e o que vem depois
 
-Em 2026-12-02, depois dos ajustes do Brahm no roteiro: a fase P0 tem os
-12 itens prontos e nada no backlog para ela. Para ela fechar falta a auditoria
-de segurança do fechamento, que parou depois do reconhecimento e espera
-o Brahm dizer quando continuar. A próxima fase é a P1, o motor de rolês,
-que começa pela especificação do formato e do esquema de um rolê (F-010,
-F-018).
+Em 2026-12-02, a fase P0 está concluída: os 12 itens prontos, a auditoria
+do repositório e a de segurança feitas, e nada no backlog para ela. Levou
+um dia, como estimado. A próxima fase é a P1, o motor de rolês, que começa
+pela especificação do formato e do esquema de um rolê (F-010, F-018) e
+leva cinco linhas do backlog: a atualização do Project Kit (B-004) e
+quatro pontos da auditoria de segurança (B-005, B-006, B-008, B-009).
 
 ## Como manter este diário
 

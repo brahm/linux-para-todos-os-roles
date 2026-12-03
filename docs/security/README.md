@@ -104,6 +104,10 @@ finding, from an audit or a review:
 | `closed` | The day and the pull request that closed it, or `-` |
 | `fingerprint` | A short hash of the skill's fingerprint, so that the next audit recognises it |
 
+In this project the `S-` prefix also names rows of the site track of the
+inventory, so the records cite a finding as "achado N do registro de
+segurança" and never by its `S-` id (L-006).
+
 `python3 scripts/security.py record <output-dir>` writes both after a full
 audit; `python3 scripts/security.py add` registers one finding of a
 review. Change `backlog`, `status` and `closed` by hand.

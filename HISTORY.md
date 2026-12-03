@@ -14,6 +14,9 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
+* Added: A primeira auditoria de segurança, no fechamento da fase P0:
+  nenhuma vulnerabilidade confirmada e nove pontos a conferir, cada um
+  com a sua linha no backlog. (#2)
 * Changed: O roteiro, a pedido do Brahm: o esquema do rolê entra na fase
   do motor, o primeiro rolê é validado no Ubuntu, no Debian, no Fedora e
   no Arch, o `bora` ganha um script de instalação e a autoatualização, e
