@@ -24,3 +24,4 @@ date	kind	id	from	to
 2026-12-02	backlog	B-008	new	open
 2026-12-02	backlog	B-009	new	open
 2026-12-02	phase	P0	in-progress	done
+2026-12-02	backlog	B-009	open	done

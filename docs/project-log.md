@@ -145,6 +145,21 @@ sozinha".
 - A fase P0 foi marcada como concluída. Levou um dia, como estimado, e a
   estimativa total não muda.
 
+### 2026-12-03: o Brahm responde as pistas da auditoria
+
+- O Brahm confirmou que só ele tem escrita no repositório, e que o
+  ambiente `github-pages` só aceita publicação da `main`.
+- Com isso caíram os achados 2, 3, 4, 5, 7 e 9 do registro de segurança.
+  Os quatro primeiros e o 7 dependiam de outra pessoa com escrita, e o 9
+  da configuração do ambiente. As correções da B-005 e da B-007 ficam como
+  endurecimento, para quando entrar um segundo colaborador. A B-009 está
+  feita.
+- Continuam a conferir os achados 1 (o pacote npm da revisão, B-003), 6
+  (a exceção de administrador e a credencial das sessões de agente,
+  B-006) e 8 (as regras de permissão do agente, B-008).
+- O Brahm confirmou as decisões que estavam assumidas: D-021, D-022, D-024
+  a D-028 e D-035 a D-038. Elas passam a valer como as dele.
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)
@@ -454,8 +469,9 @@ Em 2026-12-02, a fase P0 está concluída: os 12 itens prontos, a auditoria
 do repositório e a de segurança feitas, e nada no backlog para ela. Levou
 um dia, como estimado. A próxima fase é a P1, o motor de rolês, que começa
 pela especificação do formato e do esquema de um rolê (F-010, F-018) e
-leva cinco linhas do backlog: a atualização do Project Kit (B-004) e
-quatro pontos da auditoria de segurança (B-005, B-006, B-008, B-009).
+leva quatro linhas do backlog: a atualização do Project Kit (B-004) e
+três pontos da auditoria de segurança (B-005, B-006, B-008). A B-009
+ficou pronta em 2026-12-03, com a resposta do Brahm.
 
 ## Como manter este diário
 

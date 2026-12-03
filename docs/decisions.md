@@ -24,23 +24,23 @@ scripts de conferência e o painel as leem: `Current` (em vigor), `Current
 
 | Id | Data | Decisão | Status |
 | --- | --- | --- | --- |
-| D-038 | 2026-12-02 | A autoatualização é uma parte nova do `bora`, `atualizacao`, que baixa pela parte `catalogo` e escreve pela parte `arquivos`. A rede continua com uma parte só (fronteira 5 da arquitetura). | Current (assumed, not contested) |
-| D-037 | 2026-12-02 | P1 entrega o esquema do rolê. Criar um rolê novo com o `bora` entra em P5, junto com o ajuste, porque os dois usam o esquema e a mesma validação. | Current (assumed, not contested) |
-| D-036 | 2026-12-02 | O script de instalação e a autoatualização só instalam o binário depois de conferir a soma de verificação e a atestação de origem da versão. São construídos e testados em P2, com uma versão de teste, e conferidos com a versão publicada em P3. | Current (assumed, not contested) |
-| D-035 | 2026-12-02 | O MVP continua valendo para computadores x86_64, como a D-023 dizia. | Current (assumed, not contested) |
+| D-038 | 2026-12-02 | A autoatualização é uma parte nova do `bora`, `atualizacao`, que baixa pela parte `catalogo` e escreve pela parte `arquivos`. A rede continua com uma parte só (fronteira 5 da arquitetura). | Current |
+| D-037 | 2026-12-02 | P1 entrega o esquema do rolê. Criar um rolê novo com o `bora` entra em P5, junto com o ajuste, porque os dois usam o esquema e a mesma validação. | Current |
+| D-036 | 2026-12-02 | O script de instalação e a autoatualização só instalam o binário depois de conferir a soma de verificação e a atestação de origem da versão. São construídos e testados em P2, com uma versão de teste, e conferidos com a versão publicada em P3. | Current |
+| D-035 | 2026-12-02 | O MVP continua valendo para computadores x86_64, como a D-023 dizia. | Current |
 | D-034 | 2026-12-02 | O site completo, em P8, tem animações e tema claro e escuro automático, com um ícone SVG no menu que troca o tema, e lembra a escolha da pessoa. | Current |
 | D-033 | 2026-12-02 | O `bora` é instalado por um script baixado com o curl, e tem um parâmetro que verifica se existe versão nova e se atualiza sozinho. Os dois entram em P2. | Current |
 | D-032 | 2026-12-02 | O MVP "Pronto para estudar" é validado em quatro distros: o Ubuntu LTS mais novo, o Debian estável, o Fedora mais novo e o Arch Linux. | Current |
 | D-031 | 2026-12-02 | A fase P1 define o esquema de um rolê, para que os rolês sejam criados e adaptados pelo próprio `bora`. | Current |
 | D-030 | 2026-12-02 | Toda tarefa termina com uma revisão de código em busca de bugs, no que a tarefa mudou. As conferências de segurança e os testes continuam como estão. | Current |
 | D-029 | 2026-12-02 | O painel mostra quanto os tokens de cada sessão do agente custariam a preço de API (`show_cost = true` em `docs/dashboard/config.toml`). | Current |
-| D-028 | 2026-12-02 | O `bora` recomeça na versão 0.1.0 neste repositório novo. As tags `v0.1.0` a `v0.6.0` do repositório antigo não vêm para cá. | Current (assumed, not contested) |
-| D-027 | 2026-12-02 | A marca do projeto fica na pasta `marca/` deste repositório, copiada sem mudanças da pasta local do projeto. O site usa cópias das imagens, feitas na montagem. | Current (assumed, not contested) |
-| D-026 | 2026-12-02 | O repositório oficial dos rolês é este mesmo repositório: os rolês ficam numa pasta própria, e o `bora` baixa de lá a lista e cada rolê. | Current (assumed, not contested) |
-| D-025 | 2026-12-02 | A resposta de um modelo de IA é dado não confiável. O `bora` valida a resposta contra o formato pedido e nunca executa um rolê ajustado sem antes mostrar a diferença para o rolê original e receber a confirmação da pessoa. | Current (assumed, not contested) |
-| D-024 | 2026-12-02 | O roteiro tem duas fases `Security audit`: uma antes da primeira versão pública do `bora` e outra antes de liberar numa versão o ajuste com IA e o MCP. | Current (assumed, not contested) |
-| D-022 | 2026-12-02 | O site mora na pasta `site/` e a documentação do projeto em `docs/`. Um único workflow monta o site, gera o painel em `/painel/` e publica tudo; o `dashboard.yml` do kit sai. | Current (assumed, not contested) |
-| D-021 | 2026-12-02 | As páginas, as skills e os scripts que vêm do Project Kit ficam em inglês, como o kit os entrega. Tudo o que é do projeto é escrito em português do Brasil. | Current (assumed, not contested) |
+| D-028 | 2026-12-02 | O `bora` recomeça na versão 0.1.0 neste repositório novo. As tags `v0.1.0` a `v0.6.0` do repositório antigo não vêm para cá. | Current |
+| D-027 | 2026-12-02 | A marca do projeto fica na pasta `marca/` deste repositório, copiada sem mudanças da pasta local do projeto. O site usa cópias das imagens, feitas na montagem. | Current |
+| D-026 | 2026-12-02 | O repositório oficial dos rolês é este mesmo repositório: os rolês ficam numa pasta própria, e o `bora` baixa de lá a lista e cada rolê. | Current |
+| D-025 | 2026-12-02 | A resposta de um modelo de IA é dado não confiável. O `bora` valida a resposta contra o formato pedido e nunca executa um rolê ajustado sem antes mostrar a diferença para o rolê original e receber a confirmação da pessoa. | Current |
+| D-024 | 2026-12-02 | O roteiro tem duas fases `Security audit`: uma antes da primeira versão pública do `bora` e outra antes de liberar numa versão o ajuste com IA e o MCP. | Current |
+| D-022 | 2026-12-02 | O site mora na pasta `site/` e a documentação do projeto em `docs/`. Um único workflow monta o site, gera o painel em `/painel/` e publica tudo; o `dashboard.yml` do kit sai. | Current |
+| D-021 | 2026-12-02 | As páginas, as skills e os scripts que vêm do Project Kit ficam em inglês, como o kit os entrega. Tudo o que é do projeto é escrito em português do Brasil. | Current |
 | D-020 | 2026-12-02 | A `main` nasce com o primeiro commit do Project Kit. Todo o resto chega por pull request. | Current |
 | D-019 | 2026-12-02 | Tudo é escrito em português do Brasil. | Current |
 | D-018 | 2026-12-02 | O CI valida o YAML de todos os workflows, e a `main` só recebe mudanças pelo CI. | Current |

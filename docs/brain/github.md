@@ -3,9 +3,15 @@
 > O repositório `brahm/linux-para-todos-os-roles` foi criado em 2026-12-02 e usa SHA-256; por isso a `actions/checkout` precisa ser a 6.0.3 ou mais nova, e um clone antigo, em SHA-1, não conversa com ele.
 
 Tags: github, ci, pages, serviço-de-fora
-Updated: 2026-12-02
+Updated: 2026-12-03
 
 ## What we know
+
+**Só o Brahm tem escrita.** Em 2026-12-03 ele confirmou que é a única
+pessoa com acesso de escrita ao repositório, e que o ambiente
+`github-pages` só aceita publicação da `main`. As pistas de segurança que
+dependiam de outra pessoa com escrita caíram para endurecimento; a
+resposta muda quando entrar um segundo colaborador (B-005, B-007).
 
 **O repositório é novo.** O Brahm apagou o repositório antigo e criou
 outro com o mesmo nome em 2026-12-02. O antigo tinha o `bora` até a versão
