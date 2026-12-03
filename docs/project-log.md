@@ -68,6 +68,52 @@ sozinha".
   e criar a regra da `main` e guardar o token da revisão automática, que
   são passos do Brahm (B-002). Os dois voltam no fim de P0.
 
+### 2026-12-02: o primeiro merge, a regra da `main` e o site no ar
+
+- O Brahm revisou e aprovou o pull request #1, e ele entrou na `main`. As
+  conferências rodaram na `main` e passaram.
+- O Brahm ligou o Pages em "GitHub Actions". A primeira publicação
+  passou, e o site e o painel respondem em
+  `https://brahm.github.io/linux-para-todos-os-roles/` (S-001, S-002,
+  B-001).
+- O Brahm clonou o repositório e rodou o `scripts/configurar-github.sh`.
+  A regra da `main` está ativa: pull request obrigatório, as cinco
+  conferências exigidas, nada de apagar a branch nem de reescrever o
+  histórico (C-005).
+- A regra pede a revisão do dono do código para mudanças em `.github/` e
+  nos arquivos da revisão. Como os pull requests do agente saem na conta
+  do Brahm, e o GitHub não deixa o autor aprovar o próprio pull request,
+  esses pull requests devem depender da exceção de administrador da
+  regra. Isso é o que a regra mostra; o agente não conseguiu ler o
+  registro do GitHub que confirmaria. A nota [GitHub](brain/github.md)
+  guarda o detalhe.
+- Ficou por fazer: ver a revisão automática rodar com o token (C-006,
+  B-002). O Brahm rodou o script que o guarda, e o agente não lê
+  segredos, então a conferência é o resultado do workflow `Review` no
+  pull request #2, o que traz estes registros.
+
+### 2026-12-02: o Brahm ajusta o roteiro
+
+- O Brahm leu o roteiro e pediu quatro mudanças: o esquema do rolê em P1
+  (D-031), o MVP em quatro distros (D-032), o script de instalação e a
+  autoatualização em P2 (D-033), e animações e troca de tema no site de
+  P8 (D-034).
+- O inventário ganhou nove linhas: F-018, F-024, F-025, F-026, F-054,
+  R-005, R-006, S-024 e S-025. Foi de 63 para 72 itens, 71 deles no
+  escopo.
+- A arquitetura ganhou uma parte planejada, a `atualizacao`, e o script
+  de instalação fora do binário.
+- A estimativa foi de 41 para 49 dias, entre 36 e 72.
+- A decisão assumida D-023 foi substituída pela D-032.
+- Quatro pontos que o pedido não fechou foram assumidos pelo agente
+  (D-035 a D-038) e esperam a confirmação do Brahm.
+- A auditoria de segurança do fechamento da P0 parou depois do
+  reconhecimento: os quatro agentes da busca rodaram ao mesmo tempo,
+  esgotaram o limite de cinco horas do plano do Brahm, e o trabalho
+  ficou parado por duas horas (L-005). Ela continua quando o Brahm
+  disser, com um agente por vez.
+- Ficou por fazer: trazer o Project Kit 1.18.0 para o projeto (B-004).
+  Foi para a P1.
 ### 2026-12-02: a revisão de bugs de todo o código
 
 - O Brahm pediu uma revisão de bugs de todo o código: o `bora`, o site, o
@@ -80,6 +126,39 @@ sozinha".
   depois recebe os segredos da revisão automática, sem soma de
   verificação. Mexer nisso muda o workflow do Project Kit e a escolha do
   `ocr`, e é decisão do Brahm (B-003, para a fase P3).
+
+### 2026-12-02: a fase P0 fecha, com a auditoria de segurança
+
+- A auditoria de segurança do fechamento rodou com o perfil `quick`, no
+  repositório inteiro, um agente por vez depois da pausa do limite do
+  plano (L-005): 20 agentes no total, 20 unidades de cobertura cobertas.
+- Nenhuma vulnerabilidade confirmada. Nove pistas dependem de um fato
+  que o código não mostra, quase todas de saber se alguém além do Brahm
+  tem escrita no repositório (achados 1 a 9 do registro de segurança). Duas foram descartadas.
+- As pistas viraram linhas do backlog: B-005, B-006, B-008 e B-009 para
+  a P1, B-007 para a P3, e o achado 1 é a B-003, que já estava na P3.
+- Lido pela API: as cinco conferências exigidas da regra da `main` não
+  dizem de onde vêm (achado 7), e a exceção de administrador vale para a
+  regra inteira (achado 6).
+- O relatório completo fica fora do repositório, como a página de
+  [segurança](security/README.md) manda, e foi entregue ao Brahm.
+- A fase P0 foi marcada como concluída. Levou um dia, como estimado, e a
+  estimativa total não muda.
+
+### 2026-12-03: o Brahm responde as pistas da auditoria
+
+- O Brahm confirmou que só ele tem escrita no repositório, e que o
+  ambiente `github-pages` só aceita publicação da `main`.
+- Com isso caíram os achados 2, 3, 4, 5, 7 e 9 do registro de segurança.
+  Os quatro primeiros e o 7 dependiam de outra pessoa com escrita, e o 9
+  da configuração do ambiente. As correções da B-005 e da B-007 ficam como
+  endurecimento, para quando entrar um segundo colaborador. A B-009 está
+  feita.
+- Continuam a conferir os achados 1 (o pacote npm da revisão, B-003), 6
+  (a exceção de administrador e a credencial das sessões de agente,
+  B-006) e 8 (as regras de permissão do agente, B-008).
+- O Brahm confirmou as decisões que estavam assumidas: D-021, D-022, D-024
+  a D-028 e D-035 a D-038. Elas passam a valer como as dele.
 
 ## Decisões, com os motivos e as consequências
 
@@ -122,6 +201,129 @@ dele onde elas existem:
 - **A `main` nasce com o kit (D-020).** O repositório novo estava vazio, e
   um pull request precisa de uma base. O Brahm aprovou criar a `main` com
   o primeiro commit do kit e mandar todo o resto por pull request.
+
+### D-031 a D-034: os ajustes do Brahm no roteiro (2026-12-02)
+
+**Decisão.** O Brahm leu o roteiro e escreveu, fase por fase:
+
+- P1: "adicionar a esta fase as definições do esquema de um rolê para que
+  eles sejam criados e ou adaptados pelo próprio bora" (D-031).
+- P2: "Pronto para estudar, no Ubuntu LTS mais novo, no Debian estável,
+  Fedora mais novo e Arch Linux" (D-032), com "script de instalação
+  usando curl e parâmetro para verificar atualizações e se auto
+  atualizar" (D-033).
+- P8: "site completo, com animações e versão clara e escura automática,
+  mas que lembre da opção do usuário ao selecionar o respectivo ícone SVG
+  presente no menu para indicar a versão do tema" (D-034).
+
+As outras fases ficaram como estavam.
+
+**Por quê.** Os pedidos vieram sem os motivos.
+
+**O que veio depois.** Nove linhas novas no inventário. P1 passou a ter 9
+linhas e 5 dias, P2 tem 18 e 10, P5 tem 5 e 6, P8 tem 6 e 6. A D-032
+substituiu a D-023. A arquitetura ganhou a parte `atualizacao` e o script
+de instalação. O texto do roteiro na página inicial do site acompanhou.
+
+**Consequências.** A estimativa foi de 41 para 49 dias. O formato do rolê
+precisa servir para o apt, o dnf e o pacman desde a primeira versão, o
+que pesa na especificação de P1. O CI de P2 testa o rolê em quatro
+distros. Em P8 o site ganha o primeiro script, e a política de segurança
+de conteúdo das páginas muda para aceitar esse arquivo. O parâmetro de
+atualização foi lido como um parâmetro do `bora`, e não do script de
+instalação: essa leitura é do agente, e o Brahm pode corrigir.
+
+### D-035: o MVP continua em x86_64 (2026-12-02, assumida)
+
+**Decisão.** As quatro distros do MVP são validadas em computadores
+x86_64.
+
+**Por quê.** A D-023, que foi substituída, dizia x86_64, e o pedido do
+Brahm trocou as distros sem falar da arquitetura. Manter o que já valia
+é a leitura que muda menos.
+
+**O que veio depois.** A página de [verificação](verification.md) cita as
+duas decisões, a D-032 para as distros e esta para a arquitetura.
+
+**Consequências.** Um computador ARM fica fora do MVP. Entra por uma
+decisão nova, e o achado 2 da [auditoria de
+2026-12-02](audits/2026-12-02.md) precisa estar resolvido antes disso.
+
+### D-036: instalar e atualizar só com a origem conferida (2026-12-02, assumida)
+
+**Decisão.** O script de instalação e a autoatualização só instalam o
+binário depois de conferir a soma de verificação e a atestação de origem
+da versão. Os dois são construídos e testados em P2, com uma versão de
+teste, e conferidos com a versão publicada em P3.
+
+**Por quê.** O Brahm pediu os dois em P2, e a primeira versão pública só
+sai em P3, depois da auditoria (D-024). Um instalador que baixa e roda um
+binário sem conferir de onde ele veio desfaz a atestação de origem que o
+briefing pede (D-010).
+
+**O que veio depois.** As linhas F-024 e F-026 dizem o que conferem, e a
+F-030 lembra de testar os dois com a versão publicada. A fronteira 5 da
+arquitetura passou a citar a atestação.
+
+**Consequências.** Em P2 o projeto precisa publicar uma versão de teste
+com atestação, ou simular uma, para testar os dois. Como isso vai ser
+feito é assunto da especificação de P2. Conferir a atestação exige uma
+ferramenta na máquina de quem instala, e qual ferramenta é outra pergunta
+da mesma especificação.
+
+### D-037: criar um rolê com o `bora` entra em P5 (2026-12-02, assumida)
+
+**Decisão.** P1 entrega o esquema do rolê. Criar um rolê novo com o
+`bora` entra em P5, junto com o ajuste.
+
+**Por quê.** O Brahm pediu o esquema em P1 "para que" os rolês sejam
+criados e adaptados pelo `bora`, e não disse em que fase a criação
+entra. Criar e ajustar usam o mesmo esquema e a mesma validação, e
+adaptar já é o assunto de P5.
+
+**O que veio depois.** A linha F-054, em P5, e o item 5 do alvo em
+[goals.md](goals.md).
+
+**Consequências.** O primeiro rolê, em P2, é escrito à mão pelo esquema.
+Se o Brahm quiser a criação antes disso, a F-054 muda de fase e P1 ou P2
+crescem.
+
+### D-038: a autoatualização é uma parte nova, `atualizacao` (2026-12-02, assumida)
+
+**Decisão.** A autoatualização é uma parte nova do `bora`, a
+`atualizacao`, que baixa pela parte `catalogo` e escreve pela parte
+`arquivos`.
+
+**Por quê.** A fronteira 5 da arquitetura diz que só o `catalogo` fala
+com a rede. Pôr a atualização dentro dele juntaria dois trabalhos numa
+parte só, e deixá-la baixar por conta própria quebraria a fronteira, o
+que seria uma decisão do Brahm.
+
+**O que veio depois.** A caixa tracejada no diagrama de
+[architecture.md](architecture.md) e a linha da tabela de partes.
+
+**Consequências.** O `catalogo` passa a baixar dois tipos de coisa, rolês
+e versões do `bora`, e a especificação de P2 precisa separar bem os dois.
+
+### D-030: toda tarefa termina com uma revisão em busca de bugs (2026-12-02)
+
+**Decisão.** O Brahm pediu: "faça um code review em busca de bugs em cada
+tarefa, as verificações de segurança e testes devem permanecer".
+
+**Por quê.** O pedido veio sem o motivo. Ele chegou quando a fase P0
+estava para fechar, com o primeiro código do `bora` já na `main`.
+
+**O que veio depois.** A regra entrou nas regras permanentes do
+[AGENTS.md](../AGENTS.md) e nos [objetivos](goals.md). O kit já pedia a
+revisão do agente antes de cada pull request; agora ela roda no fim de
+cada tarefa, no que a tarefa mudou, e o pull request continua tendo a
+dele. A leitura de "cada tarefa" como cada item de trabalho, e não cada
+pull request, é do agente, e o Brahm pode corrigir.
+
+**Consequências.** Um pull request com várias tarefas passa por mais de
+uma revisão, o que custa tempo e tokens a mais. As conferências de
+segurança (`security-review` em cada conjunto de tarefas, auditoria no
+fim de cada fase) e os testes não mudam.
 
 ### D-029: o painel mostra o custo das sessões (2026-12-02)
 
@@ -168,7 +370,7 @@ dos registros do kit.
 **O que veio depois.** O painel passou a ser publicado a cada commit da
 `main`, e não só quando as fontes dele mudam.
 
-### D-023: o MVP é validado primeiro no Ubuntu LTS e no Debian estável (2026-12-02, assumida)
+### D-023: o MVP é validado primeiro no Ubuntu LTS e no Debian estável (2026-12-02, assumida, substituída pela D-032)
 
 **Decisão.** O primeiro rolê é validado nessas duas distros, em x86_64.
 As outras entram em P9.
@@ -248,7 +450,12 @@ Brahm escolher outro número de partida antes da primeira versão pública
 
 ## O que mudou de direção, e o que custou
 
-Nenhuma decisão foi substituída até 2026-12-02.
+A D-023, assumida pelo agente, dizia que o MVP seria validado primeiro no
+Ubuntu LTS e no Debian estável, com as outras distros em P9. O Brahm a
+substituiu no mesmo dia pela D-032, com quatro distros. O custo foi
+pequeno, porque nenhum rolê existia: duas linhas novas no inventário, a
+P2 mais longa, e um formato de rolê que já nasce para três gerenciadores
+de pacotes. A parte da D-023 sobre x86_64 continua valendo pela D-035.
 
 O recomeço do projeto num repositório novo aconteceu antes deste diário, e
 por isso não tem uma decisão anterior para substituir. O custo conhecido
@@ -258,10 +465,13 @@ Brahm que não precisava ter sido feita (L-001).
 
 ## Em que pé o projeto está, e o que vem depois
 
-Em 2026-12-02: a fase P0 está em andamento, com 8 dos 12 itens prontos. Os
-quatro que faltam esperam o primeiro merge na `main` e dois passos do
-Brahm (B-001, B-002). A próxima fase é a P1, o motor de rolês, que começa
-pela especificação do formato de um rolê (F-010).
+Em 2026-12-02, a fase P0 está concluída: os 12 itens prontos, a auditoria
+do repositório e a de segurança feitas, e nada no backlog para ela. Levou
+um dia, como estimado. A próxima fase é a P1, o motor de rolês, que começa
+pela especificação do formato e do esquema de um rolê (F-010, F-018) e
+leva quatro linhas do backlog: a atualização do Project Kit (B-004) e
+três pontos da auditoria de segurança (B-005, B-006, B-008). A B-009
+ficou pronta em 2026-12-03, com a resposta do Brahm.
 
 ## Como manter este diário
 

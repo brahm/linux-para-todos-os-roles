@@ -17,11 +17,10 @@ action.yml de .github/actions. Para cada um:
 
 Sai com 0 quando está tudo certo e com 1 quando acha um problema, depois de
 listar todos. Roda no CI e no scripts/check-all.sh. Precisa do PyYAML.
-
-shortcut: confere a sintaxe do YAML e a forma mínima, e não o esquema
-inteiro do GitHub Actions; trocar pelo actionlint quando um erro de
-esquema passar por aqui e só aparecer no GitHub.
 """
+
+# O atalho fica numa linha só para o registro dos atalhos enxergá-lo (L-004).
+# shortcut: confere a sintaxe do YAML e a forma mínima e não o esquema inteiro do GitHub Actions, trocar pelo actionlint quando um erro de esquema passar por aqui e só aparecer no GitHub
 
 import pathlib
 import re

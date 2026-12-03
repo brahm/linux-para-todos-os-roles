@@ -12,8 +12,8 @@ numa página de [specs](specs/README.md) antes do código.
 | Referência | Usada para | Onde roda |
 | --- | --- | --- |
 | A especificação do item, em `docs/specs` | O comportamento do `bora` e de cada rolê | CI, pelos testes que citam o critério |
-| Uma máquina de verdade da distro validada: Ubuntu LTS e Debian estável, em x86_64 (D-023) | As três operações de um rolê: aplicar, conferir e desfazer | Contêiner no CI a cada pull request e máquina virtual antes de uma versão (C-010, C-011, a partir de P2) |
-| Os arquivos que o próprio Linux documenta: `os-release(5)`, `proc(5)` | O que o inventário lê | CI, com cópias desses arquivos tiradas do Ubuntu e do Debian |
+| Uma máquina de verdade de cada distro validada: o Ubuntu LTS mais novo, o Debian estável, o Fedora mais novo e o Arch Linux (D-032), em x86_64 (D-035) | As três operações de um rolê: aplicar, conferir e desfazer | Contêiner no CI a cada pull request e máquina virtual antes de uma versão (C-010, C-011, a partir de P2) |
+| Os arquivos que o próprio Linux documenta: `os-release(5)`, `proc(5)` | O que o inventário lê | CI, com cópias desses arquivos tiradas do Ubuntu e do Debian; as do Fedora e do Arch entram em P2 (R-005, R-006) |
 | As instruções da marca, em [`marca/README.md`](../marca/README.md) (D-009) | As cores, o logotipo e as regras de uso no site | À vista, comparando a página com as instruções |
 | As regras do GitHub Actions para workflows | O YAML de todo workflow e as actions fixadas por SHA (D-010, D-018) | CI, por `scripts/conferir-workflows.py` |
 
@@ -31,7 +31,8 @@ cópia nunca entra.
 Para um rolê, o caso de referência é uma máquina limpa da distro: o teste
 aplica o rolê, confere, desfaz, e compara o estado final com o inicial.
 Um rolê só conta como validado para uma distro depois de passar por isso
-naquela distro.
+naquela distro. A versão exata de cada uma é anotada na linha do
+inventário quando o rolê é validado.
 
 ## Documentos de paridade
 

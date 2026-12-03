@@ -10,14 +10,18 @@ F-013	Executor	Conferir um rolê aplicado e mostrar o resultado de cada conferê
 F-014	Executor	Desfazer a aplicação mais recente a partir do registro	In	Missing	-	P1	-
 F-015	Segurança	Toda escrita como root dentro de uma pasta pessoal recusa links simbólicos (D-010)	In	Missing	-	P1	Fronteira 4 de docs/architecture.md
 F-016	Menus	Menus de terminal para escolher o rolê, ler a descrição, revisar o que vai mudar e confirmar (D-013)	In	Missing	-	P1	-
-F-017	Inventário	O inventário básico diz se a máquina atende ao que o rolê pede: distro, versão, arquitetura, memória e disco	In	Missing	-	P1	-
+F-017	Inventário	O inventário básico diz se a máquina atende ao que o rolê pede: distro, versão, arquitetura, memória e disco	In	Missing	-	P1	Hoje a arquitetura lida é a do binário, e não a da máquina: achado 2 de docs/audits/2026-12-02.md
+F-018	Rolê	Esquema do rolê: a definição de cada campo do manifesto, com a versão do formato, que o bora usa para validar, criar e adaptar um rolê (D-031)	In	Missing	-	P1	Pede uma página em docs/specs, junto com F-010. O formato precisa descrever as operações para apt, dnf e pacman (D-032)
 F-020	Catálogo	Baixar a lista de rolês do repositório oficial (D-004)	In	Missing	-	P2	-
 F-021	Catálogo	Listar os rolês com a descrição resumida e mostrar a descrição completa de um deles (D-004)	In	Missing	-	P2	-
 F-022	Catálogo	Baixar o rolê pedido e conferir a integridade antes de qualquer uso (D-004)	In	Missing	-	P2	Fronteira 5 de docs/architecture.md
 F-023	Catálogo	Dizer se o rolê foi validado para a distro e a máquina do inventário (D-005)	In	Missing	-	P2	-
-F-030	Distribuição	Versão 0.1.0 publicada: binário, somas de verificação e atestação de origem (D-010)	In	Missing	-	P3	A publicação é um passo do Brahm (D-012)
+F-024	Distribuição	Script de instalação do bora, baixado com o curl (D-033)	In	Missing	-	P2	Confere a soma de verificação e a atestação antes de instalar (D-036). Conferido com a versão publicada em P3
+F-025	Distribuição	Parâmetro do bora que verifica se existe versão nova (D-033)	In	Missing	-	P2	-
+F-026	Distribuição	O bora se atualiza sozinho para a versão nova, depois de conferir a soma de verificação e a atestação (D-033, D-036)	In	Missing	-	P2	Parte atualizacao, que baixa pelo catalogo (D-038)
+F-030	Distribuição	Versão 0.1.0 publicada: binário, somas de verificação e atestação de origem (D-010)	In	Missing	-	P3	A publicação é um passo do Brahm (D-012). O script de instalação e a autoatualização são conferidos com esta versão (D-036)
 F-040	Inventário	Inventário das especificações técnicas: processador, memória, discos e placa de vídeo (D-003)	In	Missing	-	P4	-
-F-041	Inventário	Inventário da distro e da configuração do sistema (D-003)	In	Missing	-	P4	-
+F-041	Inventário	Inventário da distro e da configuração do sistema (D-003)	In	Missing	-	P4	Um os-release que não é UTF-8 derruba o inventário: achado 3 de docs/audits/2026-12-02.md
 F-042	Inventário	Inventário dos pacotes instalados (D-003)	In	Missing	-	P4	-
 F-043	Inventário	Inventário dos serviços instalados e do estado de cada um (D-003)	In	Missing	-	P4	-
 F-044	Inventário	Inventário da configuração de rede (D-003)	In	Missing	-	P4	-
@@ -27,6 +31,7 @@ F-050	Ajuste com IA	Gerar o prompt de ajuste: o contexto do inventário, o rolê
 F-051	Ajuste com IA	Ler a resposta do modelo e validá-la contra o formato, como dado não confiável (D-025)	In	Missing	-	P5	-
 F-052	Ajuste com IA	Caminho manual: mostrar o prompt para copiar e ler a resposta de um arquivo (D-006)	In	Missing	-	P5	-
 F-053	Ajuste com IA	Ajustar o rolê localmente, mostrar a diferença para o original e pedir a confirmação antes de executar (D-025)	In	Missing	-	P5	-
+F-054	Rolê	Criar um rolê novo com o bora, a partir do esquema (D-031)	In	Missing	-	P5	A fase é assumida (D-037)
 F-060	MCP	Servidor MCP local do bora (D-006)	In	Missing	-	P6	-
 F-061	MCP	Enviar o prompt ao agente local configurado e receber o ajuste, sem copiar e colar (D-006)	In	Missing	-	P6	-
 F-062	MCP	Configuração para cada agente: Claude Code, Claude Desktop, ChatGPT, OpenCode, Pi e Hermes Agent (D-006)	In	Missing	-	P6	-

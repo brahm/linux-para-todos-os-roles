@@ -14,6 +14,23 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
+* Added: A primeira auditoria de segurança, no fechamento da fase P0:
+  nenhuma vulnerabilidade confirmada e nove pontos a conferir, cada um
+  com a sua linha no backlog. (#2)
+* Changed: O roteiro, a pedido do Brahm: o esquema do rolê entra na fase
+  do motor, o primeiro rolê é validado no Ubuntu, no Debian, no Fedora e
+  no Arch, o `bora` ganha um script de instalação e a autoatualização, e
+  o site completo vai ter animações e troca de tema. A estimativa foi de
+  41 para 49 dias. (#2)
+* Changed: Toda tarefa passa a terminar com uma revisão de código em
+  busca de bugs, e não só o pull request. (#2)
+* Fixed: Os dois atalhos deliberados do código não apareciam no registro
+  dos atalhos nem no painel. Agora aparecem, e um teste avisa quando um
+  atalho novo ficar de fora. (#2)
+* Changed: O site e o painel estão no ar, em
+  https://brahm.github.io/linux-para-todos-os-roles/, e a `main` passou a
+  receber mudanças só por pull request, com as cinco conferências do CI
+  passando. (#2)
 * Fixed: O `bora inventario` deixa a barra invertida no nome da distro
   quando ela vem antes de uma letra comum, como o shell faz. (#3)
 * Fixed: A montagem do site confere também as âncoras dos links para

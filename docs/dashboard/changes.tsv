@@ -1,4 +1,27 @@
 # SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors
 # SPDX-License-Identifier: 0BSD
 date	kind	id	from	to
+2026-12-02	backlog	B-001	open	done
+2026-12-02	item	C-005	partial	done
+2026-12-02	item	S-001	review	done
+2026-12-02	item	S-002	review	done
+2026-12-02	backlog	B-002	open	done
+2026-12-02	item	C-006	partial	done
+2026-12-02	item	F-018	new	missing
+2026-12-02	item	F-024	new	missing
+2026-12-02	item	F-025	new	missing
+2026-12-02	item	F-026	new	missing
+2026-12-02	item	F-054	new	missing
+2026-12-02	item	R-005	new	missing
+2026-12-02	item	R-006	new	missing
+2026-12-02	item	S-024	new	missing
+2026-12-02	item	S-025	new	missing
 2026-12-02	backlog	B-003	new	open
+2026-12-02	backlog	B-004	new	open
+2026-12-02	backlog	B-005	new	open
+2026-12-02	backlog	B-006	new	open
+2026-12-02	backlog	B-007	new	open
+2026-12-02	backlog	B-008	new	open
+2026-12-02	backlog	B-009	new	open
+2026-12-02	phase	P0	in-progress	done
+2026-12-02	backlog	B-009	open	done

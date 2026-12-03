@@ -31,6 +31,10 @@ alvo estão em [docs/goals.md](docs/goals.md).
   pessoal sem checar links simbólicos, agentes de IA rodam numa caixa de
   areia, e as versões saem com atestação de origem. A resposta de um
   modelo de IA é dado não confiável (D-025).
+- **Toda tarefa termina com uma revisão de código em busca de bugs**
+  (D-030): a skill `open-code-review` no que a tarefa mudou, antes de
+  passar para a tarefa seguinte, e não só uma vez por pull request. As
+  conferências de segurança e os testes continuam como estão.
 - **Tudo é escrito em português do Brasil** (D-019): código, comentários,
   documentação, commits, o site e os relatórios. As páginas, as skills e
   os scripts que vêm do Project Kit ficam em inglês, como o kit os
