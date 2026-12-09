@@ -521,7 +521,7 @@ fn validar_passo(onde: &str, passo: &Passo, erro: &mut impl FnMut(String)) {
                 for nome in lista {
                     if !e_nome_de_pacote(nome) {
                         erro(format!(
-                            "{onde}.{gerenciador}: \"{nome}\" não é um nome de pacote (letras minúsculas, números e @._+-, começando por letra ou número)"
+                            "{onde}.{gerenciador}: \"{nome}\" não é um nome de pacote (letras, números e @._+-, começando por letra ou número)"
                         ));
                     }
                 }
@@ -629,7 +629,8 @@ fn e_palavra(texto: &str, sinais: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || sinais.as_bytes().contains(&b))
 }
 
-/// O nome de um pacote no apt, no dnf ou no pacman. Começar por letra ou
+/// O nome de um pacote no apt, no dnf ou no pacman. Maiúsculas valem,
+/// porque o Fedora tem pacotes como `NetworkManager-tui`. Começar por letra ou
 /// número impede que o nome vire uma opção do gerenciador, e terminar sem
 /// hífen impede que o `apt-get install` leia "pacote-" como "remova o
 /// pacote".
@@ -639,10 +640,10 @@ pub fn e_nome_de_pacote(nome: &str) -> bool {
         && nome
             .bytes()
             .next()
-            .is_some_and(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+            .is_some_and(|b| b.is_ascii_alphanumeric())
         && nome
             .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"@._+-".contains(&b))
+            .all(|b| b.is_ascii_alphanumeric() || b"@._+-".contains(&b))
 }
 
 /// As regras do caminho de um passo `arquivo`: absoluto ou na pasta
@@ -862,13 +863,15 @@ desfazer = ["systemctl", "disable", "--now", "systemd-timesyncd"]
             "0ad",
             "gtk+3.0",
             "a@b",
+            "NetworkManager-tui",
+            "SDL2-devel",
         ] {
             assert!(e_nome_de_pacote(certo), "{certo}");
         }
         for errado in [
             "",
             "-y",
-            "Vim",
+            "-Vim",
             "vim;rm",
             "vim tmux",
             "../x",
