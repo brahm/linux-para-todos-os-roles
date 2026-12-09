@@ -405,6 +405,18 @@ pub(crate) mod testes {
     /// Uma pasta temporária só deste teste, apagada no fim.
     pub(crate) struct Pasta(pub PathBuf);
 
+    /// Separa os testes que soltam uma trava e a pegam de novo dos que
+    /// criam processos. Entre o fork e o exec, o filho guarda uma cópia de
+    /// todo descritor aberto, a trava também, e a trava solta pelo teste
+    /// continua presa até o exec. No `bora` isso não acontece, porque ele
+    /// roda numa linha só; nos testes, que rodam em paralelo, acontecia.
+    pub(crate) fn sem_processos_em_paralelo() -> std::sync::MutexGuard<'static, ()> {
+        static VEZ: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        // Um teste que falhou segurando a vez não deve derrubar os outros.
+        VEZ.lock()
+            .unwrap_or_else(|envenenada| envenenada.into_inner())
+    }
+
     impl Pasta {
         pub(crate) fn nova(nome: &str) -> Self {
             let caminho = std::env::temp_dir().join(format!("bora-{nome}-{}", std::process::id()));
@@ -551,6 +563,7 @@ pub(crate) mod testes {
 
     #[test]
     fn f015_a_trava_impede_um_segundo_bora() {
+        let _vez = sem_processos_em_paralelo();
         let pasta = Pasta::nova("arquivos-trava");
         let caminho = pasta.0.join("trava");
         let primeira = travar(&caminho).unwrap();

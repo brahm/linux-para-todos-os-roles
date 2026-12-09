@@ -14,6 +14,8 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
+* Fixed: Um teste do motor falhava às vezes, quando rodava junto com um
+  teste que cria processos. (#8)
 * Fixed: Num shell de root sem sudo, o `bora conferir` rodava os
   comandos do rolê como root, sem revisão. Agora eles rodam como
   `nobody`. (#7)

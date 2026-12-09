@@ -1016,7 +1016,7 @@ fn agora() -> u64 {
 #[cfg(test)]
 mod testes {
     use super::*;
-    use crate::arquivos::testes::Pasta;
+    use crate::arquivos::testes::{Pasta, sem_processos_em_paralelo};
     use std::collections::BTreeSet;
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
 
@@ -1453,12 +1453,15 @@ desfazer = ["desliga", "servico"]
         assert!(!ficou_pela_metade(&contexto, "teste"));
         // Outro bora com a trava: nada foi gravado, e a aplicação
         // pendente é a anterior, que deu certo.
+        let vez = sem_processos_em_paralelo();
         let trava = travar(&contexto).unwrap();
         aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap_err();
         drop(trava);
         assert!(!ficou_pela_metade(&contexto, "teste"));
         sistema.quebrados.insert("liga".to_string());
-        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap_err();
+        let erro = aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap_err();
+        drop(vez);
+        assert!(matches!(erro, ErroDoExecutor::Comando { .. }), "{erro:?}");
         assert!(ficou_pela_metade(&contexto, "teste"));
         assert!(!ficou_pela_metade(&contexto, "outro"));
     }
@@ -1680,6 +1683,7 @@ desfazer = ["desliga", "servico"]
     fn f013_o_sistema_real_consulta_na_conta_pedida() {
         // Sem root só dá para pedir a própria conta; o teste confere que a
         // troca roda e chega ao programa (F-013 AC-10).
+        let _vez = sem_processos_em_paralelo();
         let eu = std::fs::metadata("/proc/self").unwrap();
         let mut sistema = SistemaReal {
             consultar_como: Some(Conta {

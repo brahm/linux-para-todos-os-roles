@@ -258,6 +258,17 @@ suportada e o uso do `bora` e dos rolês, e o painel em dia.
   numa máquina de verdade até a validação do primeiro rolê (P2), e o
   manual diz isso.
 
+### 2026-12-09: um teste que falhava às vezes na `main`
+
+Depois do merge do #7, o CI da `main` falhou num teste que tinha passado
+no pull request (#8). A causa estava nos testes, que rodam em paralelo.
+Um teste novo do #7 cria processos com outra conta, e entre o fork e o
+exec o filho guarda uma cópia da trava do registro. O teste que solta a
+trava e aplica de novo achava a trava ainda presa. Rodando os três testes
+juntos, falhavam 10 em 300 vezes. Os testes que criam processos e os que
+pegam a trava de novo agora esperam a vez uns dos outros, e falharam 0
+em 500. O `bora` não é afetado, porque roda numa linha só.
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)
