@@ -5,17 +5,18 @@
 #
 #   1. the secret CLAUDE_CODE_OAUTH_TOKEN, the token of the owner's Claude
 #      Pro or Max plan, made by `claude setup-token`;
-#   2. a ruleset on the default branch: changes arrive by pull request, the
-#      checks `Review` and those of checks.yml must pass, and a change to
-#      the files of .github/CODEOWNERS waits for the owner.
+#   2. two rulesets on the default branch: changes arrive by pull request,
+#      the checks `Review` and those of checks.yml must pass, from GitHub
+#      Actions and with no bypass, and a change to the files of
+#      .github/CODEOWNERS waits for the owner.
 #
 # Usage: scripts/setup-github.sh [--repo owner/name] [--check NAME]...
 #            [--replace-token] [--no-token] [--no-rules] [--dir DIR] [--dry-run]
 #
 # Run it on your computer, at the root of the project, with the GitHub CLI
 # (gh) signed in. It can be run again at any time: a secret that exists is
-# kept unless --replace-token is given, and the ruleset, named
-# "agent-kit: main", is updated in place. Each --check names a required
+# kept unless --replace-token is given, and the rulesets, named
+# "agent-kit: main" and "agent-kit: main checks", are updated in place. Each --check names a required
 # check, in place of the default ones. --dir names the project when the
 # script runs from elsewhere (the kit's install.sh does).
 #
@@ -33,6 +34,7 @@ set -euo pipefail
 
 DIR=$(dirname "$0")/.. REPO= CHECKS= REPLACE=0 TOKEN_STEP=1 RULES_STEP=1 DRY=0
 RULESET_NAME='agent-kit: main'
+CHECKS_RULESET_NAME='agent-kit: main checks'
 while [ $# -gt 0 ]; do
     case "$1" in
         --repo) REPO=$2; shift 2 ;;
@@ -129,10 +131,9 @@ rules_step() {
         fi
     fi
     [ -f .github/CODEOWNERS ] || say 'Note: there is no .github/CODEOWNERS here, so no file waits for the owner (docs/kit.md).'
-    local body
-    body=$(CHECKS=$CHECKS NAME=$RULESET_NAME python3 - <<'PY'
+    local body checks_body
+    body=$(NAME=$RULESET_NAME python3 - <<'PY'
 import json, os
-checks = [c.strip() for c in os.environ['CHECKS'].splitlines() if c.strip()]
 print(json.dumps({
     'name': os.environ['NAME'],
     'target': 'branch',
@@ -150,29 +151,55 @@ print(json.dumps({
             'dismiss_stale_reviews_on_push': False,
             'require_last_push_approval': False,
             'required_review_thread_resolution': False}},
-        {'type': 'required_status_checks', 'parameters': {
-            'strict_required_status_checks_policy': False,
-            'required_status_checks': [{'context': c} for c in checks]}},
     ],
 }))
 PY
 )
-    local id action=created
-    id=$(gh api "repos/$REPO/rulesets?includes_parents=false" --jq ".[] | select(.name == \"$RULESET_NAME\") | .id" 2>/dev/null | head -n 1 || true)
+    # The checks live in a ruleset of their own, with no bypass: the
+    # owner's bypass of the first one, meant for a review that waits for a
+    # Code Owner, must not also skip a failing check. Each check must come
+    # from GitHub Actions (integration 15368), so that no other app or
+    # token can post a passing status of the same name.
+    checks_body=$(CHECKS=$CHECKS NAME=$CHECKS_RULESET_NAME python3 - <<'PY'
+import json, os
+checks = [c.strip() for c in os.environ['CHECKS'].splitlines() if c.strip()]
+print(json.dumps({
+    'name': os.environ['NAME'],
+    'target': 'branch',
+    'enforcement': 'active',
+    'conditions': {'ref_name': {'include': ['~DEFAULT_BRANCH'], 'exclude': []}},
+    'bypass_actors': [],
+    'rules': [
+        {'type': 'required_status_checks', 'parameters': {
+            'strict_required_status_checks_policy': False,
+            'required_status_checks': [{'context': c, 'integration_id': 15368} for c in checks]}},
+    ],
+}))
+PY
+)
+    save_ruleset "$RULESET_NAME" "$body" || return 0
+    save_ruleset "$CHECKS_RULESET_NAME" "$checks_body" || return 0
+    say "Rulesets saved. Changes to the default branch need a pull request whose checks,"
+    say "  from GitHub Actions, pass (${CHECKS//$'\n'/; }), with no bypass;"
+    say "  a change to the files of CODEOWNERS waits for the owner."
+}
+
+# Creates or updates, in place, the ruleset of this name. Returns 1 when
+# GitHub refused it, after saying why.
+save_ruleset() {
+    local name=$1 body=$2 id action=created out
+    id=$(gh api "repos/$REPO/rulesets?includes_parents=false" --jq ".[] | select(.name == \"$name\") | .id" 2>/dev/null | head -n 1 || true)
     [ -z "$id" ] || action=updated
     if [ "$DRY" = 1 ]; then
-        say "would: save ($action) the ruleset \"$RULESET_NAME\" requiring: ${CHECKS//$'\n'/; }"
-        return
+        say "would: save ($action) the ruleset \"$name\""
+        return 0
     fi
-    local out
     if [ -n "$id" ]; then
-        out=$(printf '%s' "$body" | gh api -X PUT "repos/$REPO/rulesets/$id" --input - 2>&1 >/dev/null) || rules_failed "$out"
+        out=$(printf '%s' "$body" | gh api -X PUT "repos/$REPO/rulesets/$id" --input - 2>&1 >/dev/null) || { rules_failed "$out"; return 1; }
     else
-        out=$(printf '%s' "$body" | gh api -X POST "repos/$REPO/rulesets" --input - 2>&1 >/dev/null) || rules_failed "$out"
+        out=$(printf '%s' "$body" | gh api -X POST "repos/$REPO/rulesets" --input - 2>&1 >/dev/null) || { rules_failed "$out"; return 1; }
     fi
-    [ -n "${RULES_FAILED:-}" ] && return
-    say "Ruleset \"$RULESET_NAME\": $action. Changes to the default branch need a pull request"
-    say "  whose checks pass (${CHECKS//$'\n'/; }); a change to the files of CODEOWNERS waits for the owner."
+    say "Ruleset \"$name\": $action."
 }
 rules_failed() {
     RULES_FAILED=1

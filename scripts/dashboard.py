@@ -609,12 +609,16 @@ def area(values, colour, ends, aria, h=200):
 
 
 def card_kpi(label, value, note='', colour='var(--c1)', values=(), delta='', cls=''):
-    """A big number in its own card: label, value, note, and the trend under it."""
+    """A big number in its own card: label, value, note, and the trend under it.
+
+    The note is plain text and is escaped here, so that no caller has to: a
+    date read from history.tsv reaches it (B-005). The value may hold markup
+    (`<small>`), so the callers escape what they put in it."""
     d = ''
     if delta:
         d = f'<span class="delta {"down" if delta.startswith("-") else "up"}">{esc(delta)}</span>'
     return (f'<div class="card kpi" style="--k:{colour}"><div class="label">{label}</div>'
-            f'<div class="value{cls}">{value}{d}</div>' + (f'<div class="note">{note}</div>' if note else '')
+            f'<div class="value{cls}">{value}{d}</div>' + (f'<div class="note">{esc(note)}</div>' if note else '')
             + spark(list(values), colour) + '</div>')
 
 
@@ -1087,7 +1091,7 @@ def render(cfg, t, items, phases, backlog, prs, prs_source, history, changes, fc
     w(card_kpi(t['k-done'], f'{n_done} <small>/ {n_scope}</small>', since('done', n_done), 'var(--c2)', series('done')))
     w(card_kpi(t['k-phase'], f'{done_phases} <small>/ {len(phases)}</small>', '', 'var(--c1)'))
     w(card_kpi(t['k-backlog'], len(open_items), since('backlog_open', len(open_items)), 'var(--c5)', series('backlog_open')))
-    w(card_kpi(t['k-forecast'], t.day(fc['now']['likely']), esc(slip_text), 'var(--c4)', days_left, cls=' small'))
+    w(card_kpi(t['k-forecast'], t.day(fc['now']['likely']), slip_text, 'var(--c4)', days_left, cls=' small'))
     if security:
         w(security_kpi(t, security))
     w('</section>')
