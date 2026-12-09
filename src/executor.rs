@@ -224,6 +224,9 @@ pub enum ErroDoExecutor {
     },
     /// A máquina não tem o que o passo pede.
     SemGerenciador { passo: usize },
+    /// Outros pacotes dependem dos que o desfazer removeria, e removê-los
+    /// levaria junto o que a pessoa instalou depois.
+    Dependem { pacotes: Vec<String> },
     /// O registro não pôde ser lido ou gravado.
     Registro(String),
 }
@@ -242,6 +245,11 @@ impl fmt::Display for ErroDoExecutor {
             Self::SemGerenciador { passo } => write!(
                 f,
                 "o passo {passo} instala pacotes, e o rolê não diz os pacotes para esta distro"
+            ),
+            Self::Dependem { pacotes } => write!(
+                f,
+                "outros pacotes dependem de {}, e o bora não os remove para não levar junto o que foi instalado depois do rolê",
+                pacotes.join(", ")
             ),
             Self::Registro(texto) => write!(f, "o registro do bora: {texto}"),
         }
@@ -504,7 +512,14 @@ fn conferir_passo(
 /// desfeita. `None` quando não há nenhuma.
 pub fn pendente(contexto: &Contexto) -> Result<Option<(u32, Registro)>, ErroDoExecutor> {
     for numero in numeros(contexto)?.into_iter().rev() {
-        let registro = carregar(&pasta_da(contexto, numero))?;
+        let pasta = pasta_da(contexto, numero);
+        // Uma pasta sem registro é de um aplicar que caiu antes de gravar
+        // o primeiro: nada mudou, e ela não pode travar o desfazer das
+        // anteriores.
+        if arquivos::ler(&pasta.join("registro.json"), LIMITE_DA_COPIA)?.is_none() {
+            continue;
+        }
+        let registro = carregar(&pasta)?;
         if registro.estado != Estado::Desfeito {
             return Ok(Some((numero, registro)));
         }
@@ -720,6 +735,24 @@ fn remover(
     gerenciador: Gerenciador,
     nomes: &[String],
 ) -> Result<(), ErroDoExecutor> {
+    // O apt-get e o dnf removem junto, sem perguntar, quem depende dos
+    // pacotes. Um ensaio antes recusa esse caso; o pacman -Rs já recusa.
+    let ensaio: Option<&[&str]> = match gerenciador {
+        Gerenciador::Apt => Some(&["dpkg", "--dry-run", "--remove"]),
+        Gerenciador::Dnf => Some(&["rpm", "-e", "--test"]),
+        Gerenciador::Pacman => None,
+    };
+    if let Some(ensaio) = ensaio {
+        let ensaio = com_nomes(ensaio, nomes);
+        let saida = sistema
+            .mudar(&ensaio, &[])
+            .map_err(|causa| programa(&ensaio, causa))?;
+        if !saida.sucesso {
+            return Err(ErroDoExecutor::Dependem {
+                pacotes: nomes.to_vec(),
+            });
+        }
+    }
     let (argv, ambiente): (&[&str], &[(&str, &str)]) = match gerenciador {
         Gerenciador::Apt => (&["apt-get", "remove", "-y"], AMBIENTE_DO_APT),
         Gerenciador::Dnf => (&["dnf", "remove", "-y"], &[]),
@@ -860,6 +893,8 @@ mod testes {
         ligados: BTreeSet<String>,
         /// Programas que terminam com erro.
         quebrados: BTreeSet<String>,
+        /// Pacotes de que outro pacote depende: o ensaio de remoção falha.
+        presos: BTreeSet<String>,
         mudancas: Vec<String>,
     }
 
@@ -892,6 +927,14 @@ mod testes {
             }
             match (argv[0].as_str(), argv.get(1).map(String::as_str)) {
                 ("apt-get", Some("update")) => {}
+                ("dpkg", Some("--dry-run")) => {
+                    let presos = argv[3..].iter().any(|nome| self.presos.contains(nome));
+                    return Ok(Saida {
+                        sucesso: !presos,
+                        codigo: Some(i32::from(presos)),
+                        texto: String::new(),
+                    });
+                }
                 ("apt-get", Some("install")) => {
                     assert_eq!(ambiente, AMBIENTE_DO_APT);
                     self.pacotes.extend(argv[3..].iter().cloned());
@@ -1092,7 +1135,11 @@ desfazer = ["desliga", "servico"]
         assert_eq!(desfeito.falhas, Vec::<String>::new());
         assert_eq!(
             sistema.mudancas,
-            ["desliga servico", "apt-get remove -y vim"]
+            [
+                "desliga servico",
+                "dpkg --dry-run --remove vim",
+                "apt-get remove -y vim"
+            ]
         );
         // O git já estava antes e continua.
         assert_eq!(sistema.pacotes, BTreeSet::from(["git".to_string()]));
@@ -1289,6 +1336,33 @@ desfazer = ["desliga", "servico"]
             registro: PathBuf::from("/nao-usado"),
         };
         assert_eq!(contexto.dono_de(Path::new("/etc/x")), None);
+    }
+
+    #[test]
+    fn f014_pacote_de_que_outro_depende_nao_e_removido() {
+        let (_pasta, contexto, mut sistema) = maquina("executor-dependem");
+        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
+        sistema.presos.insert("vim".to_string());
+        let desfeito = desfazer(&contexto, &mut sistema, &mut calado())
+            .unwrap()
+            .unwrap();
+        assert_eq!(desfeito.falhas.len(), 1);
+        assert!(desfeito.falhas[0].contains("outros pacotes dependem de vim"));
+        assert!(sistema.pacotes.contains("vim"));
+        assert!(
+            !sistema
+                .mudancas
+                .iter()
+                .any(|m| m.starts_with("apt-get remove"))
+        );
+    }
+
+    #[test]
+    fn f014_pasta_sem_registro_nao_trava_o_desfazer() {
+        let (_pasta, contexto, mut sistema) = maquina("executor-pasta-vazia");
+        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
+        std::fs::create_dir(contexto.aplicacoes().join("000002")).unwrap();
+        assert_eq!(pendente(&contexto).unwrap().unwrap().0, 1);
     }
 
     #[test]

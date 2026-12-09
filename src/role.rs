@@ -589,11 +589,18 @@ fn texto_livre(campo: &str, texto: &str, limite: usize, erro: &mut impl FnMut(St
 }
 
 /// Os caracteres que nunca vão para a tela: os de controle, que podem
-/// mandar comandos ao terminal, e os que invertem a direção do texto e
-/// escondem o que ele diz. O texto do rolê vem de fora (D-025).
+/// mandar comandos ao terminal, e os invisíveis, de separação de linha e
+/// de inversão da direção do texto, que escondem o que ele diz. O texto do rolê vem de fora (D-025).
 pub fn e_caractere_proibido(letra: char) -> bool {
     letra.is_control()
-        || matches!(letra, '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+        || matches!(
+            letra,
+            '\u{061C}'
+                | '\u{200B}'..='\u{200F}'
+                | '\u{2028}'..='\u{202E}'
+                | '\u{2066}'..='\u{2069}'
+                | '\u{FEFF}'
+        )
 }
 
 /// `a-z`, `0-9` e hífens no meio, com o tamanho dado.
@@ -621,9 +628,12 @@ fn e_palavra(texto: &str, sinais: &str) -> bool {
 }
 
 /// O nome de um pacote no apt, no dnf ou no pacman. Começar por letra ou
-/// número impede que o nome vire uma opção do gerenciador.
+/// número impede que o nome vire uma opção do gerenciador, e terminar sem
+/// hífen impede que o `apt-get install` leia "pacote-" como "remova o
+/// pacote".
 pub fn e_nome_de_pacote(nome: &str) -> bool {
     nome.len() <= 128
+        && !nome.ends_with('-')
         && nome
             .bytes()
             .next()
@@ -843,7 +853,17 @@ desfazer = ["systemctl", "disable", "--now", "systemd-timesyncd"]
         ] {
             assert!(e_nome_de_pacote(certo), "{certo}");
         }
-        for errado in ["", "-y", "Vim", "vim;rm", "vim tmux", "../x", "@x", ".x"] {
+        for errado in [
+            "",
+            "-y",
+            "Vim",
+            "vim;rm",
+            "vim tmux",
+            "../x",
+            "@x",
+            ".x",
+            "openssh-server-",
+        ] {
             assert!(!e_nome_de_pacote(errado), "{errado:?}");
         }
     }

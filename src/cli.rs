@@ -184,6 +184,11 @@ pub fn executar_em(args: impl IntoIterator<Item = String>, terminal: &mut Termin
             return SAIDA_DE_USO;
         }
     };
+    // Uma saída fechada antes da hora só é normal num comando que só lê.
+    let so_le = matches!(
+        comando,
+        Comando::Ajuda | Comando::Versao | Comando::Esquema | Comando::Inventario
+    );
     let resultado = match comando {
         Comando::Ajuda => write!(terminal.saida, "{}", ajuda()).map(|()| 0),
         Comando::Versao => writeln!(terminal.saida, "bora {VERSAO}").map(|()| 0),
@@ -208,7 +213,9 @@ pub fn executar_em(args: impl IntoIterator<Item = String>, terminal: &mut Termin
         Ok(codigo) => codigo,
         // `bora ajuda | head -1` fecha a saída antes da hora. Isso não é um
         // erro do bora, e com `println!` viraria um pânico.
-        Err(erro) if erro.kind() == io::ErrorKind::BrokenPipe => 0,
+        // Em aplicar ou desfazer, ela pode ter cortado a revisão ou o fim:
+        // o código de saída diz que não deu certo.
+        Err(erro) if so_le && erro.kind() == io::ErrorKind::BrokenPipe => 0,
         Err(erro) => {
             terminal.avisar(&format!("não consegui escrever na tela: {erro}"));
             FALHOU
@@ -496,7 +503,10 @@ fn menu(terminal: &mut Terminal, pasta: &Path) -> io::Result<u8> {
             Err(_) => menus::limpar(&format!(
                 "{} (recusado: escolha para ver o motivo)",
                 caminho.display()
-            )),
+            ))
+            // O nome da pasta vem de fora: nada de quebra de linha que
+            // imite outra opção.
+            .replace('\n', "?"),
         })
         .collect();
     let mut ultimo = 0;

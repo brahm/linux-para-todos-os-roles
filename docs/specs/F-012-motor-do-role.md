@@ -78,7 +78,10 @@ confirmação, para scripts e testes.
   desfeita, mostra o que vai fazer e pede confirmação. Sem aplicação, diz
   isso e sai com 0.
 - AC-12. Os passos são desfeitos do último para o primeiro: remove só os
-  pacotes que o passo instalou e que ainda estão lá; devolve o arquivo
+  pacotes que o passo instalou e que ainda estão lá, e só depois de um
+  ensaio (`dpkg --dry-run --remove`, `rpm -e --test`) mostrar que nenhum
+  outro pacote depende deles, porque o apt e o dnf levariam junto o que
+  a pessoa instalou depois; devolve o arquivo
   antigo com as permissões e o dono, ou apaga o que foi criado; roda o
   comando de desfazer.
 - AC-13. Um arquivo que mudou depois do rolê fica como está, com um aviso
@@ -86,7 +89,8 @@ confirmação, para scripts e testes.
   trabalho de alguém.
 - AC-14. Um passo que falha não para os outros. Ele fica no registro, a
   mensagem diz qual e por quê, e um novo `desfazer` tenta de novo.
-- AC-15. Desfazer duas vezes desfaz as duas últimas aplicações, da mais
+- AC-15. Uma pasta de aplicação sem registro, de um `bora` que caiu antes
+  de gravar o primeiro, é pulada. Desfazer duas vezes desfaz as duas últimas aplicações, da mais
   nova para a mais velha.
 
 ### A pasta pessoal (F-015)

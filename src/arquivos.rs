@@ -192,7 +192,11 @@ pub fn escrever(
     .map_err(|e| sistema("criar o temporário de", caminho, e))?;
     let resultado = gravar(fd, conteudo, modo, dono, caminho).and_then(|()| {
         rustix::fs::renameat(&pasta, temporario.as_str(), &pasta, nome)
-            .map_err(|e| sistema("pôr no lugar", caminho, e))
+            .map_err(|e| sistema("pôr no lugar", caminho, e))?;
+        // Sem gravar a pasta, uma queda de energia pode desfazer o rename,
+        // e o registro voltaria a uma versão sem o passo que já mudou a
+        // máquina (F-012).
+        rustix::fs::fsync(&pasta).map_err(|e| sistema("gravar a pasta de", caminho, e))
     });
     if resultado.is_err() {
         // O temporário não pode ficar para trás; se nem isso der, o erro
