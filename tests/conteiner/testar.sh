@@ -4,10 +4,9 @@
 #
 # Aplica, confere e desfaz de verdade um rolê de teste dentro de um
 # contêiner descartável de uma distro do MVP (C-010, D-032), como root.
-# Roda o bora já compilado, montado em /bora, e o repositório em /repo:
-#
-#   docker run --rm -v "$PWD:/repo:ro" -v "$PWD/target/release:/bora:ro" \
-#       debian:13 /repo/tests/conteiner/testar.sh
+# Roda o bora já compilado, montado em /bora, e o repositório em /repo;
+# o tests/conteiner/todas.sh monta os dois e chama este script em cada
+# imagem.
 #
 # Nunca rode este script fora de um contêiner: ele instala e remove
 # pacotes e escreve em /etc.

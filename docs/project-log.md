@@ -293,7 +293,11 @@ O primeiro (#9):
   expressão regular e instalaria o `tree`, é recusado. Na sessão, os dois
   Ubuntu passaram; as outras imagens não alcançam os espelhos da distro
   daqui e são conferidas pelo CI. O Pronto para estudar entra no mesmo
-  job quando existir (R-002 a R-006).
+  job quando existir (R-002 a R-006). O job é um só, e não uma matriz,
+  para a regra da `main` exigir um nome só: `scripts/configurar-github.sh`
+  já o lista, e a regra passa a exigi-lo quando o Brahm rodar o script de
+  novo. Na máquina, `BORA_CONTEINER=1 scripts/check-all.sh` roda os
+  mesmos testes.
 - Ficou para depois: o atalho do `pacman -S` sem sincronizar continua.
   A imagem do Arch roda `pacman -Syu` antes do teste; a escolha para uma
   máquina de verdade sai com a validação do rolê no Arch (R-006).

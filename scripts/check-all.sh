@@ -36,6 +36,17 @@ python3 -m unittest discover -s scripts/testes
 step 'Site: montagem e links'
 site/montar.sh
 
+# Os testes em contêiner baixam imagens, instalam pacotes de verdade e
+# levam minutos: só rodam quando pedidos, com BORA_CONTEINER=1 e o docker
+# na máquina. O CI sempre os roda.
+if [ "${BORA_CONTEINER:-}" = 1 ]; then
+    step 'Contêiner: as distros do MVP'
+    cargo build --release --locked
+    tests/conteiner/todas.sh
+else
+    printf '\n(sem BORA_CONTEINER=1: pulando os testes em contêiner; o CI os roda)\n'
+fi
+
 # --- As conferências do Project Kit.
 step 'Backlog register'
 python3 scripts/check-backlog.py

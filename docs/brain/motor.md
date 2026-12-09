@@ -22,6 +22,12 @@ Updated: 2026-12-09
   `bora aplicar --sim PASTA`, `bora conferir PASTA`, `bora desfazer --sim`.
   `SUDO_UID=<uid>` simula o sudo de uma conta comum, para ver o dono dos
   arquivos na pasta pessoal.
+- **Testar nas cinco imagens.** `cargo build --release` e
+  `tests/conteiner/todas.sh [IMAGEM...]` aplicam, conferem e desfazem o
+  rolê de `tests/conteiner/roles/conteiner` num contêiner de cada distro
+  do MVP. Os rolês desses testes ficam fora de `tests/fixtures/roles`,
+  que o teste do menu lista inteira. Na sessão na nuvem, só as imagens do
+  Ubuntu alcançam os espelhos da distro; as outras ficam para o CI.
 - **Quem é a pessoa.** Com root, o `bora` usa o `SUDO_UID` e pergunta a
   conta ao `getent passwd`, que enxerga contas de rede. Sem `SUDO_UID`,
   as consultas e o `conferir` do rolê rodam como `nobody` (S-010), e o
