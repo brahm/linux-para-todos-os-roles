@@ -1366,6 +1366,28 @@ desfazer = ["desliga", "servico"]
     }
 
     #[test]
+    fn f013_o_sistema_real_consulta_na_conta_pedida() {
+        // Sem root só dá para pedir a própria conta; o teste confere que a
+        // troca roda e chega ao programa (F-013 AC-10).
+        let eu = std::fs::metadata("/proc/self").unwrap();
+        let mut sistema = SistemaReal {
+            consultar_como: Some(Dono {
+                uid: eu.uid(),
+                gid: eu.gid(),
+            }),
+        };
+        let argv = ["id", "-u"].map(String::from);
+        let saida = sistema.consultar(&argv).unwrap();
+        assert!(saida.sucesso);
+        assert_eq!(saida.texto.trim(), eu.uid().to_string());
+        let argv = ["id", "-g"].map(String::from);
+        assert_eq!(
+            sistema.consultar(&argv).unwrap().texto.trim(),
+            eu.gid().to_string()
+        );
+    }
+
+    #[test]
     fn f012_registro_quebrado_vira_erro_e_nao_panico() {
         let (_pasta, contexto, mut sistema) = maquina("executor-registro-quebrado");
         aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();

@@ -450,7 +450,7 @@ pub fn validar(manifesto: &Manifesto) -> Vec<String> {
 
     if !e_identificador(&manifesto.id, 40) {
         erro(format!(
-            "id \"{}\": use de 1 a 40 letras minúsculas sem acento, números e hífens, sem hífen nas pontas",
+            "id \"{}\": use de 1 a 40 letras minúsculas sem acento, números e hífens, sem hífen nas pontas nem dois seguidos",
             manifesto.id
         ));
     }
@@ -603,12 +603,14 @@ pub fn e_caractere_proibido(letra: char) -> bool {
         )
 }
 
-/// `a-z`, `0-9` e hífens no meio, com o tamanho dado.
+/// `a-z`, `0-9` e hífens soltos no meio, com o tamanho dado: o mesmo que
+/// o padrão do esquema, `^[a-z0-9]+(-[a-z0-9]+)*$`.
 fn e_identificador(texto: &str, limite: usize) -> bool {
     !texto.is_empty()
         && texto.len() <= limite
         && !texto.starts_with('-')
         && !texto.ends_with('-')
+        && !texto.contains("--")
         && texto
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
@@ -817,6 +819,16 @@ desfazer = ["systemctl", "disable", "--now", "systemd-timesyncd"]
         // A descrição completa aceita quebra de linha, mas não NUL.
         let texto = EXEMPLO.replace("e liga um serviço.", "e liga \\u0000 um serviço.");
         assert!(problemas(&texto)[0].starts_with("descricao"));
+    }
+
+    #[test]
+    fn f018_o_id_segue_o_padrao_do_esquema() {
+        for certo in ["a", "pronto-para-estudar", "p2"] {
+            assert!(e_identificador(certo, 40), "{certo}");
+        }
+        for errado in ["", "-a", "a-", "a--b", "A", "a_b"] {
+            assert!(!e_identificador(errado, 40), "{errado:?}");
+        }
     }
 
     #[test]

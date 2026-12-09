@@ -92,7 +92,7 @@ revisão antes de aplicar mostra isso por inteiro.
 | Campo | Regra |
 | --- | --- |
 | `formato` | `1` |
-| `id` | De 1 a 40 caracteres: `a-z`, `0-9` e hífen, sem hífen nas pontas |
+| `id` | De 1 a 40 caracteres: `a-z`, `0-9` e hífen, sem hífen nas pontas nem dois seguidos |
 | `nome` | Uma linha de até 60 caracteres |
 | `resumo` | Uma linha de até 120 caracteres |
 | `descricao` | Até 10 000 caracteres, várias linhas |
