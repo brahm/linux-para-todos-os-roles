@@ -86,7 +86,9 @@ confirmação, para scripts e testes.
   mostrar que nenhum outro pacote depende deles, porque o apt e o dnf
   levariam junto o que a pessoa instalou depois. Se algum depende, os
   pacotes ficam instalados, com um aviso, e a pendência vai para o
-  registro (D-044); devolve o arquivo
+  registro (D-044). Só a recusa por dependência, lida na saída do ensaio
+  em `LC_ALL=C`, conta: outra falha (uma trava do dpkg) deixa o passo no
+  registro para tentar de novo; devolve o arquivo
   antigo com as permissões e o dono, ou apaga o que foi criado; roda o
   comando de desfazer.
 - AC-13. Um arquivo que mudou depois do rolê fica como está, com um aviso

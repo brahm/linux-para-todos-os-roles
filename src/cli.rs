@@ -499,6 +499,13 @@ fn desfazer(terminal: &mut Terminal, sim: bool) -> io::Result<u8> {
         &mut sistema(&contexto),
         &mut mostrar(terminal.saida),
     );
+    // O que ficou de propósito (D-044) já saiu como aviso no meio do
+    // andamento; o resumo repete no fim, onde a pessoa lê, com ou sem falhas.
+    if let Ok(Some(desfeito)) = &resultado {
+        for pendencia in &desfeito.pendencias {
+            writeln!(terminal.saida, "\nFicou para trás: {pendencia}.")?;
+        }
+    }
     match resultado {
         Ok(Some(desfeito)) if desfeito.falhas.is_empty() => {
             writeln!(
@@ -506,11 +513,6 @@ fn desfazer(terminal: &mut Terminal, sim: bool) -> io::Result<u8> {
                 "\nPronto: a aplicação {} do rolê \"{}\" foi desfeita.",
                 desfeito.numero, desfeito.role_nome
             )?;
-            // O que ficou de propósito (D-044) já saiu como aviso no meio do
-            // andamento; o resumo repete no fim, onde a pessoa lê.
-            for pendencia in &desfeito.pendencias {
-                writeln!(terminal.saida, "Ficou para trás: {pendencia}.")?;
-            }
             Ok(0)
         }
         Ok(Some(desfeito)) => {

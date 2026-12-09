@@ -46,6 +46,11 @@ pub trait Sistema {
     /// dele ir para o terminal. Para o que muda a máquina e pode demorar,
     /// como instalar pacotes. `ambiente` soma variáveis às que já existem.
     fn mudar(&mut self, argv: &[String], ambiente: &[(&str, &str)]) -> io::Result<Saida>;
+
+    /// Roda um ensaio do gerenciador de pacotes, que não muda nada, na
+    /// conta do `bora` e com `LC_ALL=C`, e devolve a saída padrão e a de
+    /// erro juntas: é nelas que o gerenciador diz por que recusou.
+    fn ensaiar(&mut self, argv: &[String]) -> io::Result<Saida>;
 }
 
 /// Como um programa terminou.
@@ -54,7 +59,8 @@ pub struct Saida {
     pub sucesso: bool,
     /// O código de saída; `None` quando um sinal matou o programa.
     pub codigo: Option<i32>,
-    /// A saída padrão, só em [`Sistema::consultar`].
+    /// A saída padrão em [`Sistema::consultar`]; a padrão e a de erro em
+    /// [`Sistema::ensaiar`]; vazia em [`Sistema::mudar`].
     pub texto: String,
 }
 
@@ -103,6 +109,21 @@ impl Sistema for SistemaReal {
             sucesso: status.success(),
             codigo: status.code(),
             texto: String::new(),
+        })
+    }
+
+    fn ensaiar(&mut self, argv: &[String]) -> io::Result<Saida> {
+        let saida = comando(argv)?
+            .env("LC_ALL", "C")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .output()?;
+        let mut texto = String::from_utf8_lossy(&saida.stdout).into_owned();
+        texto.push_str(&String::from_utf8_lossy(&saida.stderr));
+        Ok(Saida {
+            sucesso: saida.status.success(),
+            codigo: saida.status.code(),
+            texto,
         })
     }
 }
@@ -845,12 +866,18 @@ fn remover(
     };
     let ensaio = com_nomes(ensaio, nomes);
     let saida = sistema
-        .mudar(&ensaio, &[])
+        .ensaiar(&ensaio)
         .map_err(|causa| programa(&ensaio, causa))?;
     if !saida.sucesso {
-        return Err(ErroDoExecutor::Dependem {
-            pacotes: nomes.to_vec(),
-        });
+        // Só a recusa por dependência vira pendência (D-044). Uma trava do
+        // dpkg ou um banco em uso é uma falha comum: o passo fica no
+        // registro, e um novo desfazer tenta de novo.
+        if e_recusa_por_dependencia(&saida.texto) {
+            return Err(ErroDoExecutor::Dependem {
+                pacotes: nomes.to_vec(),
+            });
+        }
+        exigir(Ok(saida), &ensaio)?;
     }
     let (argv, ambiente): (&[&str], &[(&str, &str)]) = match gerenciador {
         Gerenciador::Apt => (&["apt-get", "remove", "-y"], AMBIENTE_DO_APT),
@@ -860,6 +887,15 @@ fn remover(
     };
     let argv = com_nomes(argv, nomes);
     exigir(sistema.mudar(&argv, ambiente), &argv)
+}
+
+/// Diz se a saída de um ensaio de remoção, em `LC_ALL=C`, é a recusa
+/// porque outro pacote depende: "dependency problems" no dpkg, "is needed
+/// by" no rpm, "breaks dependency" no pacman.
+fn e_recusa_por_dependencia(texto: &str) -> bool {
+    ["dependency problems", "is needed by", "breaks dependency"]
+        .iter()
+        .any(|marca| texto.contains(marca))
 }
 
 fn com_nomes(comando: &[&str], nomes: &[String]) -> Vec<String> {
@@ -1026,14 +1062,6 @@ mod testes {
             }
             match (argv[0].as_str(), argv.get(1).map(String::as_str)) {
                 ("apt-get", Some("update")) => {}
-                ("dpkg", Some("--dry-run")) => {
-                    let presos = argv[3..].iter().any(|nome| self.presos.contains(nome));
-                    return Ok(Saida {
-                        sucesso: !presos,
-                        codigo: Some(i32::from(presos)),
-                        texto: String::new(),
-                    });
-                }
                 ("apt-get", Some("install")) => {
                     assert_eq!(ambiente, AMBIENTE_DO_APT);
                     self.pacotes.extend(argv[3..].iter().cloned());
@@ -1055,6 +1083,26 @@ mod testes {
                 sucesso: true,
                 codigo: Some(0),
                 texto: String::new(),
+            })
+        }
+
+        /// O `dpkg --dry-run --remove`: recusa com o texto do dpkg quando um
+        /// pacote está preso, e com o de uma trava quando o dpkg está
+        /// entre os quebrados.
+        fn ensaiar(&mut self, argv: &[String]) -> io::Result<Saida> {
+            self.mudancas.push(argv.join(" "));
+            assert_eq!(&argv[..3], ["dpkg", "--dry-run", "--remove"]);
+            let texto = if self.quebrados.contains("dpkg") {
+                "dpkg: error: dpkg frontend lock was locked by another process\n".to_string()
+            } else if argv[3..].iter().any(|nome| self.presos.contains(nome)) {
+                "dpkg: dependency problems prevent removal of vim:\n".to_string()
+            } else {
+                String::new()
+            };
+            Ok(Saida {
+                sucesso: texto.is_empty(),
+                codigo: Some(if texto.is_empty() { 0 } else { 1 }),
+                texto,
             })
         }
     }
@@ -1467,6 +1515,41 @@ desfazer = ["desliga", "servico"]
     }
 
     #[test]
+    fn f014_ensaio_que_falha_por_outro_motivo_deixa_o_passo_no_registro() {
+        // Uma trava do dpkg ou um banco do rpm em uso não é "alguém
+        // depende": o passo fica no registro para tentar de novo, sem
+        // pendência com motivo falso.
+        let (_pasta, contexto, mut sistema) = maquina("executor-ensaio-quebrado");
+        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
+        sistema.quebrados.insert("dpkg".to_string());
+        let desfeito = desfazer(&contexto, None, &mut sistema, &mut calado())
+            .unwrap()
+            .unwrap();
+        assert_eq!(desfeito.falhas.len(), 1, "{:?}", desfeito.falhas);
+        assert!(desfeito.pendencias.is_empty(), "{:?}", desfeito.pendencias);
+        assert!(sistema.pacotes.contains("vim"));
+        let (_, registro) = pendente(&contexto).unwrap().unwrap();
+        assert_eq!(registro.estado, Estado::Interrompido);
+    }
+
+    #[test]
+    fn f014_so_a_recusa_por_dependencia_vira_pendencia() {
+        assert!(e_recusa_por_dependencia(
+            "dpkg: dependency problems prevent removal of vim:"
+        ));
+        assert!(e_recusa_por_dependencia(
+            "error: Failed dependencies:\n\tvim is needed by (installed) foo"
+        ));
+        assert!(e_recusa_por_dependencia(
+            ":: removing vim breaks dependency 'vim' required by foo"
+        ));
+        assert!(!e_recusa_por_dependencia(
+            "dpkg: error: dpkg frontend lock was locked by another process"
+        ));
+        assert!(!e_recusa_por_dependencia(""));
+    }
+
+    #[test]
     fn f014_desfazer_comeca_pela_aplicacao_mais_recente() {
         let (_pasta, contexto, mut sistema) = maquina("executor-pilha");
         assert_eq!(
@@ -1640,6 +1723,10 @@ desfazer = ["desliga", "servico"]
         fn mudar(&mut self, argv: &[String], _: &[(&str, &str)]) -> io::Result<Saida> {
             self.consultar(argv)
         }
+
+        fn ensaiar(&mut self, argv: &[String]) -> io::Result<Saida> {
+            self.consultar(argv)
+        }
     }
 
     /// Responde ao dpkg-query sempre com o mesmo texto.
@@ -1655,6 +1742,10 @@ desfazer = ["desliga", "servico"]
         }
 
         fn mudar(&mut self, argv: &[String], _: &[(&str, &str)]) -> io::Result<Saida> {
+            self.consultar(argv)
+        }
+
+        fn ensaiar(&mut self, argv: &[String]) -> io::Result<Saida> {
             self.consultar(argv)
         }
     }
