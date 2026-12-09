@@ -20,9 +20,9 @@ projeto quer ser está em [docs/goals.md](docs/goals.md).
 ## Status
 
 Em 2026-12-09 os nove itens do motor de rolês, a fase P1 do
-[roteiro](docs/roadmap.md), estão feitos. O `bora` 0.1.0 lê um rolê de uma pasta, confere se a máquina
-serve, mostra o que vai mudar, aplica, confere e desfaz, e tem um menu de
-terminal para escolher o rolê. Ele foi testado de verdade só no Ubuntu
+[roteiro](docs/roadmap.md), estão feitos. O `bora` 0.1.0 lê um rolê de
+uma pasta, confere se a máquina serve, mostra o que vai mudar, aplica,
+confere e desfaz, e tem um menu de terminal para escolher o rolê. Ele foi testado de verdade só no Ubuntu
 24.04; o Debian, o Fedora e o Arch estão no código e nos testes
 automáticos, e a validação numa máquina de cada um vem na P2, com o
 primeiro rolê de verdade, o catálogo oficial e o script de instalação.
