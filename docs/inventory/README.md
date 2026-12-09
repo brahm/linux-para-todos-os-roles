@@ -24,4 +24,9 @@ and `review` is `-`. When you finish an item, set `status` to `Done` and
 `review` to `-`, and **leave its phase** in `phase`, so that the phase
 shows its own progress.
 
-Out-of-scope rows are never deleted: taking one back is a decision.
+Out-of-scope rows are never deleted: taking one back is a decision. A
+row that enters the scope or leaves it gets its line in the
+[scope ledger](../dashboard/README.md#the-scope-and-its-changes) in the
+same change, and `scripts/check-all.sh` fails while it is missing:
+
+    python3 scripts/dashboard.py --scope "what changed and why"

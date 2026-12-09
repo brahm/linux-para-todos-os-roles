@@ -100,7 +100,7 @@ jobs:
                checklist of docs/review.md, reading the context it needs (callers of every changed function, the
                functions it calls, the tests, the specs of docs/specs and the decisions of docs/decisions.md it
                cites, and "Security and privacy" in docs/engineering.md). You have no shell and change nothing:
-               read files, and search them. Steps 4 to 6 of the skill are not yours.
+               read files, and search them. Steps 4 to 8 of the skill are not yours.
             2. Coverage is mandatory: every file of the plan goes in coverage.reviewed, or in coverage.skipped with
                a concrete reason.
             3. Report only what you verified in the code, each with a concrete case, its path and the lines in the

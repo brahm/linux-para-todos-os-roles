@@ -13,11 +13,17 @@ written plan.
 1. **Start from the state**: the output of `python3 scripts/status.py`.
    Read `docs/goals.md` only if the task touches the target. Run
    `python3 scripts/brain.py find` with the words of the task: what the
-   project learned about it before is in the notes it lists.
+   project learned about it before is in the notes it lists. When the
+   task touches code you have not read, ask the code graph first
+   (`scripts/code-graph.sh explain NAME`, `path A B`, `query WORDS`):
+   it names the functions involved and who calls them, so you open only
+   those files. Without `uv` it says so: read the code directly.
 2. **Find each piece of work in the inventory** (`grep` the id or the
    words in `docs/inventory/*.tsv`): its id, scope, status and phase.
    Work without a row gets a new row (next free id, `scope` In, `status`
-   Missing, the phase it belongs to). Work that is `Out: ...` is not
+   Missing, the phase it belongs to) and its line in the scope ledger
+   (`python3 scripts/dashboard.py --scope "what entered and why"`).
+   Work that is `Out: ...` is not
    done: tell the owner and stop that part. A `TODO` or a note met in
    the code is not a piece of the task unless the task names it; its row
    in `docs/backlog/deferred.tsv` says whether it is still open.

@@ -41,4 +41,10 @@ have wanted something else and would notice the difference.
    `docs/engineering.md`, the specifications, inventory rows and backlog
    rows that the decision changes; a dropped backlog row gets `closed_by`
    = the decision id.
-5. **Report**: name the decision id and every page you changed.
+5. **A change of scope gets its price.** When the decision adds a row to
+   the inventory, takes one out or swaps one, record it once the rows are
+   changed: `python3 scripts/dashboard.py --scope "what changed and why"
+   --decision D-nnn --days N`, where N is the working days it adds to the
+   plan, negative when it saves them. The dashboard shows it to the owner
+   as a line of the scope ledger; `scripts/check-all.sh` fails without it.
+6. **Report**: name the decision id and every page you changed.

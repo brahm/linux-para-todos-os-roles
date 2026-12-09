@@ -4,7 +4,7 @@ description: Use when the brief of a new project is vague (start-project runs it
 ---
 
 <!-- Adapted from the grilling skill of mattpocock/skills by Matt Pocock
-     (https://github.com/mattpocock/skills), MIT licence. The kit runs it at
+     (https://github.com/mattpocock/skills), MIT licence (LICENSE.txt). The kit runs it at
      a moment of its process and limits it to what belongs to the owner. -->
 
 # Interview the owner until the plan is clear

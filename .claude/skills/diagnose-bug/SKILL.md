@@ -4,7 +4,7 @@ description: Use by itself when the owner reports that something is broken, thro
 ---
 
 <!-- Adapted from the diagnosing-bugs skill of mattpocock/skills by Matt Pocock
-     (https://github.com/mattpocock/skills), MIT licence. The kit runs it at a
+     (https://github.com/mattpocock/skills), MIT licence (LICENSE.txt). The kit runs it at a
      moment of its process; DIAGNOSIS.md beside this file is the method in full. -->
 
 # Diagnose a bug before fixing it
@@ -16,7 +16,8 @@ phase only with the reason written in the report.
 
 1. **Look for what is known**: `python3 scripts/brain.py find` with the
    words of the symptom, `docs/lessons.md`, and the backlog. A cause found
-   before is in a note.
+   before is in a note. `scripts/code-graph.sh path` and `explain` show
+   how the entry point reaches the code that fails.
 2. **Build a loop that goes red on this bug**: one command you have run
    (a failing test, a script, a request, a command with a fixture) that
    shows the owner's exact symptom, gives the same verdict every run and

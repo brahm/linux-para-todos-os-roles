@@ -4,7 +4,7 @@ description: Use by itself when the work reaches steps only the owner can take -
 ---
 
 <!-- Adapted from the wizard skill of mattpocock/skills by Matt Pocock
-     (https://github.com/mattpocock/skills), MIT licence. The kit runs it at a
+     (https://github.com/mattpocock/skills), MIT licence (LICENSE.txt). The kit runs it at a
      moment of its process; template.sh beside this file is its library. -->
 
 # Walk the owner through what only they can do

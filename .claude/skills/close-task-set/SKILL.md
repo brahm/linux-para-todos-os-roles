@@ -31,7 +31,9 @@ whole life of the project.
    truth, and what this work taught is written (`update-brain`).
 7. **Dashboard**: run
    `python3 scripts/dashboard.py --record --artifact _site/dashboard.html`,
-   commit `docs/dashboard/history.tsv`, `changes.tsv` and `snapshot.tsv`.
+   commit what it wrote in `docs/dashboard/`. If it stops because the
+   scope changed, record the change first with the `--scope` command it
+   names.
    If the owner has a hosted page (see `docs/dashboard/README.md`),
    republish the file **at the same address**; never create a second page.
 8. **Project log** (`docs/project-log.md`): a dated timeline entry: what
@@ -50,7 +52,15 @@ whole life of the project.
     (`python3 scripts/review.py record --ci <PR>`). Fix what is critical,
     high or medium, or answer in the pull request why a finding is wrong;
     a low one not taken that is worth keeping goes to `defer-work`.
-12. **Report** with `report-to-owner`, with the verdict of both reviews.
+12. **Main moved?** When another pull request was merged while yours was
+    open (yours shows a conflict, or its records lag), merge the main
+    branch into yours with git: the records join by themselves
+    (`.gitattributes`). Read what joined in HISTORY.md and the project
+    log. An id the checks find twice is a row both changed (keep the
+    right one) or a number both took (give yours the next free one, and
+    change where you cited it). Then run `--record` and
+    `scripts/check-all.sh` again and push.
+13. **Report** with `report-to-owner`, with the verdict of both reviews.
 
 The prose of steps 6, 8 and 9, the commit messages and the pull request
 description go through `humanizer` before they are committed or sent.

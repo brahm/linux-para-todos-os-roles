@@ -3,15 +3,22 @@
     "allow": [
       "Bash(python3 scripts/status.py *)",
       "Bash(python3 scripts/brain.py *)",
-      "Bash(python3 scripts/dashboard.py *)",
+      "Bash(python3 scripts/dashboard.py --record)",
+      "Bash(python3 scripts/dashboard.py --check)",
       "Bash(python3 scripts/check-backlog.py *)",
       "Bash(python3 scripts/check-docs.py *)",
       "Bash(python3 scripts/check-records.py *)",
       "Bash(scripts/check-all.sh *)",
+      "Bash(scripts/code-graph.sh *)",
       "Bash(python3 scripts/ponytail.py *)",
       "Bash(python3 scripts/sessions.py *)",
-      "Bash(python3 scripts/review.py *)",
-      "Bash(python3 scripts/security.py *)"
+      "Bash(python3 scripts/review.py prepare)",
+      "Bash(python3 scripts/review.py record *)",
+      "Bash(python3 scripts/review.py gate *)",
+      "Bash(python3 scripts/security.py check)",
+      "Bash(python3 scripts/security.py check *)",
+      "Bash(python3 scripts/security.py status)",
+      "Bash(python3 scripts/security.py add *)"
     ]
   },
   "hooks": {

@@ -8,3 +8,6 @@ __pycache__/
 .claude/settings.local.json
 # O que o Cargo compila.
 /target/
+
+# The code graph (scripts/code-graph.sh): rebuilt by each session, never committed.
+graphify-out/
