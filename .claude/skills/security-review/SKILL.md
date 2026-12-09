@@ -4,7 +4,7 @@ description: Use before the last commit of every set of tasks (close-task-set ru
 ---
 
 <!-- Adapted from security-audit by Cloudflare, Inc. (https://github.com/cloudflare/security-audit-skill),
-     MIT licence: see ../security-audit/LICENSE.txt. The guidance mode of that skill,
+     MIT licence: see LICENSE.txt. The guidance mode of that skill,
      run at a moment of the kit's process instead of on a request. -->
 
 # Review the security of a change

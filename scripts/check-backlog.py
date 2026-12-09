@@ -32,7 +32,7 @@ MARKER = re.compile(r'\b(TODO|FIXME|XXX|HACK)\b(?:\((B-\d{3,})\))?')
 # Paths whose markers are not checked: prose, which names the markers
 # without being one, and this script. Add the code of others kept in the
 # repository (a vendored library, generated files) as glob patterns.
-NOT_SCANNED = ['*.md', '*.mdc', 'scripts/check-backlog.py']
+NOT_SCANNED = ['*.md', '*.mdc', 'graphify-out/*', 'scripts/check-backlog.py']
 
 
 def check(rows, phase=None):

@@ -10,9 +10,12 @@ transcript. This script reads the transcript of Claude Code or Codex and
 writes one row per session in docs/dashboard/sessions.tsv, replaced at the
 end of every turn: the agent time, turns, tokens, the cost the same tokens
 would have at API prices, how much of the new code called code that
-already existed (reuse), and the last test run. No prompt or reply text is
-kept: the task is the git branch. Any failure leaves the file as it was
-and never stops the agent.
+already existed (reuse), the last test run, and where the tokens went:
+building (the steps that wrote files), checking (the steps that ran the
+tests) and fixing (the edits made while the last test run was failing);
+what is left of the total went into reading and planning. No prompt or
+reply text is kept: the task is the git branch. Any failure leaves the
+file as it was and never stops the agent.
 
 The measures follow the band of ponytail by Dietrich Gebert
 (https://github.com/DietrichGebert/ponytail, MIT licence).
@@ -29,8 +32,9 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PATH = ROOT / 'docs' / 'dashboard' / 'sessions.tsv'
+SPLIT = ['build', 'check', 'fix']        # tokens by kind of work; the rest of `tokens` is reading and planning
 COLUMNS = ['session', 'agent', 'started', 'task', 'model', 'turns', 'agent_minutes', 'tokens',
-           'output_tokens', 'cost_usd', 'reused', 'new', 'tests']
+           'output_tokens', 'cost_usd', 'reused', 'new', 'tests'] + SPLIT
 # REUSE-IgnoreStart
 HEADER = ('# SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors\n'
           '# SPDX-License-Identifier: 0BSD\n')
@@ -103,6 +107,8 @@ class Session:
         self.started = None
         self.added = []          # (file, added text) of every edit, in order
         self.tests = 'none'
+        self.failing = False     # the last test run failed: the edits that follow are fixes
+        self.split = None        # tokens by kind of work (SPLIT), for an agent whose log tells them apart
         self._last, self._waiting = None, False
 
     def at(self, stamp, starts_turn=False):
@@ -134,10 +140,11 @@ class Session:
         def num(pattern):
             m = re.search(pattern, output)
             return m.group(1) if m else ''
+        self.failing = failed
         if failed:
-            self.tests = f'fail {num(r"(\d+) (?:failed|failing)")}'.strip()
+            self.tests = ('fail ' + num(r'(\d+) (?:failed|failing)')).strip()
         else:
-            self.tests = f'pass {num(r"(\d+) (?:passed|passing)") or num(r"Ran (\d+) tests?")}'.strip()
+            self.tests = ('pass ' + (num(r'(\d+) (?:passed|passing)') or num(r'Ran (\d+) tests?'))).strip()
 
     def reuse(self, known):
         """(reused, new): names the session's code called that existed, and names it defined."""
@@ -157,6 +164,16 @@ class Session:
 def claude(records, session, subagents=()):
     """Reads Claude Code records: usage once per message, subagents included."""
     seen, calls, models = set(), {}, {}
+    work = {}                # message id -> [its tokens, the kinds of work its tool calls did]
+
+    def kind_of(block, failing=False):
+        """The kind of work of a tool call, or None for one that only reads."""
+        name = block.get('name')
+        if name == 'Bash' and TEST_CMD.search(str((block.get('input') or {}).get('command', ''))):
+            return 'check'
+        if name in ('Edit', 'MultiEdit', 'Write'):
+            return 'fix' if failing else 'build'
+        return None
     for r in records:
         kind, msg = r.get('type'), r.get('message') or {}
         content = msg.get('content')
@@ -173,14 +190,16 @@ def claude(records, session, subagents=()):
                     session.test_run(bool(b.get('is_error')), out)
         elif kind == 'assistant' and msg.get('model') not in (None, '<synthetic>'):
             session.at(r.get('timestamp'))
+            entry = work.setdefault(msg.get('id'), [0, set()])
             if msg.get('id') not in seen:
                 seen.add(msg.get('id'))
                 models[msg['model']] = models.get(msg['model'], 0) + 1
-                usage(session, msg['model'], msg.get('usage') or {})
+                entry[0] = usage(session, msg['model'], msg.get('usage') or {})
             for b in content if isinstance(content, list) else []:
                 if not isinstance(b, dict) or b.get('type') != 'tool_use':
                     continue
                 name, args = b.get('name'), b.get('input') or {}
+                entry[1].add(kind_of(b, session.failing))
                 if name == 'Bash' and TEST_CMD.search(str(args.get('command', ''))):
                     calls[b.get('id')] = ('test',)
                 elif name in ('Edit', 'MultiEdit', 'Write'):
@@ -189,24 +208,40 @@ def claude(records, session, subagents=()):
                         session.edit(file, e.get('old_string', ''), e.get('new_string', e.get('content', '')))
     for r in subagents:
         msg = r.get('message') or {}
-        if r.get('type') == 'assistant' and msg.get('id') not in seen and msg.get('model'):
+        if r.get('type') != 'assistant' or not msg.get('model'):
+            continue
+        entry = work.setdefault(msg.get('id'), [0, set()])
+        if msg.get('id') not in seen:
             seen.add(msg.get('id'))
-            usage(session, msg['model'], msg.get('usage') or {})
+            entry[0] = usage(session, msg['model'], msg.get('usage') or {})
+        content = msg.get('content')
+        for b in content if isinstance(content, list) else []:
+            if isinstance(b, dict) and b.get('type') == 'tool_use':
+                entry[1].add(kind_of(b))     # its edits count as building: its test runs are not followed
     session.model = max(models, key=models.get) if models else ''
+    # A message is one step of the agent: its tokens go to the costliest kind of work it did.
+    session.split = dict.fromkeys(SPLIT, 0)
+    for tokens, kinds in work.values():
+        kind = next((k for k in ('fix', 'build', 'check') if k in kinds), None)
+        if kind:
+            session.split[kind] += tokens
 
 
 def usage(session, model, u):
+    """Adds the tokens and the price of one message to the session. Returns its tokens."""
     cache = u.get('cache_creation') or {}
     w5 = cache.get('ephemeral_5m_input_tokens', u.get('cache_creation_input_tokens', 0)) or 0
     w1 = cache.get('ephemeral_1h_input_tokens', 0) or 0
     inp, read, out = u.get('input_tokens', 0) or 0, u.get('cache_read_input_tokens', 0) or 0, u.get('output_tokens', 0) or 0
-    session.tokens += inp + read + w5 + w1 + out
+    total = inp + read + w5 + w1 + out
+    session.tokens += total
     session.output += out
     price = PRICES.get(re.sub(r'(\[.*\]|-\d{8})$', '', model))
     if price is None or u.get('speed') == 'fast':
         session.priced = False
     else:
         session.cost += (inp * price[0] + w5 * price[1] + w1 * price[2] + read * price[3] + out * price[4]) / 1e6
+    return total
 
 
 def codex(records, session):
@@ -333,6 +368,7 @@ def row_for(hook):
         'agent_minutes': f'{session.busy.total_seconds() / 60:.1f}', 'tokens': session.tokens,
         'output_tokens': session.output, 'cost_usd': f'{session.cost:.2f}' if session.priced else '-',
         'reused': reused, 'new': new, 'tests': session.tests,
+        **(session.split or dict.fromkeys(SPLIT, '-')),      # `-`: the log of this agent does not tell them apart
     }
 
 

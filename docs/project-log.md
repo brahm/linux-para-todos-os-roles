@@ -183,6 +183,32 @@ sozinha".
   que voltaram para a P1 e mexem nos scripts do Project Kit, vão num pull
   request próprio, antes de a fase fechar.
 
+### 2026-12-09: o Project Kit vai para a 1.23.2, e três pontos da auditoria fecham
+
+Um pull request separado do motor (#5) fecha três linhas do backlog da P1
+e traz o kit da 1.17.1 para a 1.23.2 (B-004), pela skill
+`update-from-template`. Cada arquivo do kit foi juntado em três vias: a
+versão 1.17.1 do template, a do projeto e a nova. O que o projeto tinha
+ajustado ficou: os nomes, a licença 0BSD, o painel publicado pelo
+`site.yml` (D-022) e não pelo `dashboard.yml`, que o projeto não usa.
+
+- B-005: o painel novo da 1.19.0 escapa todo texto lido do repositório.
+  O teste de `scripts/testes/test_painel.py` gera o painel com um item
+  hostil no inventário e falha se a marcação passar.
+- B-008: as regras de permissão do agente liberam só as formas de
+  `dashboard.py`, `review.py` e `security.py` que não escolhem um caminho
+  de saída. As outras pedem aprovação. O achado 8 do registro de segurança ficou corrigido.
+- B-006: `scripts/configurar-github.sh` cria duas regras na `main`. A
+  primeira continua com a exceção de administrador para o pull request;
+  a segunda só exige as cinco conferências, cada uma presa ao GitHub
+  Actions, e não tem exceção. A linha continua aberta até o Brahm rodar o
+  script depois do merge, e o achado 6 junto com ela.
+
+O painel passa a usar as fontes do sistema (`web_fonts = false`), porque
+a marca pede a Inter ou a fonte do sistema (D-009) e assim a página não
+chama o Google Fonts. As lições L-001 a L-006 continuam propostas ao
+template: o `brahm/project-kit` só pode ser lido desta sessão.
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)
@@ -575,6 +601,10 @@ pela especificação do formato e do esquema de um rolê (F-010, F-018) e
 leva quatro linhas do backlog: a atualização do Project Kit (B-004) e
 três pontos da auditoria de segurança (B-005, B-006, B-008). A B-009
 ficou pronta em 2026-12-03, com a resposta do Brahm.
+
+Em 2026-12-09, os nove itens da P1 estão prontos no #4, e o #5 fecha a
+B-004, a B-005 e a B-008. A fase fecha quando a B-006 fechar, com o Brahm
+rodando `scripts/configurar-github.sh` depois do merge.
 
 ## Como manter este diário
 

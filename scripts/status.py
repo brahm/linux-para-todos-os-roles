@@ -170,6 +170,9 @@ def digest():
     if pending:
         out.append(f'{len(pending)} changes of status are not recorded yet: run '
                    '`python3 scripts/dashboard.py --record` when the set of tasks closes (close-task-set).')
+    lag = dk.scope_lag(dk.load_scope(scope, today), scope)
+    if lag:
+        out.append(lag[0].upper() + lag[1:] + '.')
 
     branch = git('rev-parse', '--abbrev-ref', 'HEAD').strip()
     if branch:

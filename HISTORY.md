@@ -14,6 +14,16 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
+* Changed: O Project Kit foi da versão 1.17.1 para a 1.23.2: painel
+  novo, registro do escopo, revisão cruzada opcional, mapa do código e
+  ganchos para Pi e OpenCode. (#5)
+* Fixed: O painel escapa todo texto lido do repositório, com um teste
+  que gera a página com um item hostil. (#5)
+* Changed: O agente só roda sem perguntar as formas de `dashboard.py`,
+  `review.py` e `security.py` que não escolhem onde gravar. (#5)
+* Changed: `scripts/configurar-github.sh` põe as conferências exigidas
+  numa regra própria da `main`, sem exceção, cada uma presa ao GitHub
+  Actions. (#5)
 * Added: O motor de rolês. O `bora` lê um rolê de uma pasta, confere se
   a máquina serve, mostra o que vai mudar, aplica com um registro do que
   fez, confere cada passo e desfaz a aplicação mais recente. Toda escrita

@@ -3,7 +3,8 @@ name: ponytail-audit
 description: Use when a phase is about to close (close-phase runs it), when the kit is adopted in a project under way (start-project runs it), and whenever the owner asks for an audit. Audits the whole repository - bugs, real load, risky code without tests, slow paths, what to delete, merge or split - ranked, and turns what must be fixed into backlog rows.
 ---
 
-<!-- Adapted from ponytail by Dietrich Gebert (https://github.com/DietrichGebert/ponytail), MIT licence.
+<!-- Adapted from ponytail by Dietrich Gebert (https://github.com/DietrichGebert/ponytail), MIT licence:
+     see LICENSE.txt.
      The kit runs it at a moment of its process instead of on a command. -->
 
 # Audit the repository

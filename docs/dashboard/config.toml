@@ -7,8 +7,8 @@ repo = "brahm/linux-para-todos-os-roles"                            # owner/name
 site = "https://brahm.github.io/linux-para-todos-os-roles/"    # link in the footer, or ""
 timezone = "America/Sao_Paulo"
 language = "pt-BR"              # "en" or "pt-BR"; add others in LABELS
-scheme = "vivid"                             # colours of the accents: "vivid" or "neutral"
-show_cost = true                             # true shows what the agent's tokens would cost at API prices
+web_fonts = false                            # false uses the fonts of the system (the brand asks for Inter or the system font, D-009); true loads Figtree and JetBrains Mono from Google Fonts
+show_cost = true                             # what the agent's tokens would cost at API prices; false hides it
 
 # One file of docs/inventory per track: file stem = label on the page.
 [tracks]

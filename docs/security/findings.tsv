@@ -8,5 +8,5 @@ S-004	needs_validation	-	Access control	.github/workflows	2026-12-02	audit 2026-
 S-005	needs_validation	-	Injection	scripts	2026-12-02	audit 2026-12-02	B-005	rejected	2026-12-03 #2	4aeaa0182564
 S-006	needs_validation	-	Access control	scripts	2026-12-02	audit 2026-12-02	B-006	open	-	8641d56cf87c
 S-007	needs_validation	-	Access control	scripts	2026-12-02	audit 2026-12-02	B-006	rejected	2026-12-03 #2	13d0e70a7b2f
-S-008	needs_validation	-	Tool-argument injection into a downstream sink	.claude	2026-12-02	audit 2026-12-02	B-008	open	-	ef4341820ff7
+S-008	needs_validation	-	Tool-argument injection into a downstream sink	.claude	2026-12-02	audit 2026-12-02	B-008	fixed	2026-12-09 #5	ef4341820ff7
 S-009	needs_validation	-	Automation identity overreach	.github/workflows	2026-12-02	audit 2026-12-02	B-009	rejected	2026-12-03 #2	2d7550e76031

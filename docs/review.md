@@ -127,4 +127,6 @@ both feed the dashboard (`docs/dashboard/reviews.tsv`):
 ```
 
 `outcome` (`fixed`, `deferred`, `dismissed`, `open`) is written by the
-agent after its fixes, in a local review only.
+agent after its fixes, in a local review only. A finding taken from the
+cross review ([kit.md](kit.md#the-cross-review)) also says who found it:
+`"reviewer": "codex"` or `"reviewer": "claude"`.

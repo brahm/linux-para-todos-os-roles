@@ -24,7 +24,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 # A marker is a comment, so prose that names the convention is not one.
 SHORTCUT = re.compile(r'(?:#|//|/\*|--|;|<!--)\s?(?:shortcut|ponytail):\s*(.*?)\s*(?:\*/|-->)?\s*$')
 # Prose, and the scripts that name the marker in their own source.
-NOT_SCANNED = ['*.md', '*.mdc', 'scripts/ponytail.py', 'scripts/check-backlog.py']
+NOT_SCANNED = ['*.md', '*.mdc', 'graphify-out/*', 'scripts/ponytail.py', 'scripts/check-backlog.py']
 BEGIN, END = '<!-- ponytail begin -->', '<!-- ponytail end -->'
 
 

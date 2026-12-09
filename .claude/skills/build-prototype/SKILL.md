@@ -4,7 +4,7 @@ description: Use to propose a prototype, with its estimate of time and tokens, a
 ---
 
 <!-- Adapted from the prototype skill of mattpocock/skills by Matt Pocock
-     (https://github.com/mattpocock/skills), MIT licence. The kit proposes
+     (https://github.com/mattpocock/skills), MIT licence (LICENSE.txt). The kit proposes
      it at moments of its process and records the verdict as a decision. -->
 
 # Answer a question of design with a throwaway prototype

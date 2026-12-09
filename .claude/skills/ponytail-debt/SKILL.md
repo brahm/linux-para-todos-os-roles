@@ -3,7 +3,8 @@ name: ponytail-debt
 description: Use when you take a deliberate shortcut in code, when a phase closes (close-phase runs it), and whenever the owner asks what was simplified or deferred. Marks the shortcut with a `shortcut:` comment that names its limit and when to upgrade, and keeps the ledger of them so that "later" does not become "never".
 ---
 
-<!-- Adapted from ponytail by Dietrich Gebert (https://github.com/DietrichGebert/ponytail), MIT licence.
+<!-- Adapted from ponytail by Dietrich Gebert (https://github.com/DietrichGebert/ponytail), MIT licence:
+     see LICENSE.txt.
      The kit runs it at a moment of its process instead of on a command. -->
 
 # The ledger of shortcuts
