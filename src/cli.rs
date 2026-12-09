@@ -441,6 +441,7 @@ fn desfazer(terminal: &mut Terminal, sim: bool) -> io::Result<u8> {
     }
     let resultado = executor::desfazer(
         &contexto,
+        Some(numero),
         &mut sistema(&contexto),
         &mut mostrar(terminal.saida),
     );

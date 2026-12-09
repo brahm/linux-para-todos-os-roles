@@ -76,7 +76,9 @@ confirmação, para scripts e testes.
 
 - AC-11. Desfazer exige root, pega a aplicação mais recente que não foi
   desfeita, mostra o que vai fazer e pede confirmação. Sem aplicação, diz
-  isso e sai com 0.
+  isso e sai com 0. Se outro `bora` gravou uma aplicação nova entre a
+  revisão e a trava, nada é desfeito e a mensagem pede para revisar de
+  novo.
 - AC-12. Os passos são desfeitos do último para o primeiro: remove só os
   pacotes que o passo instalou e que ainda estão lá, e só depois de um
   ensaio (`dpkg --dry-run --remove`, `rpm -e --test`) mostrar que nenhum

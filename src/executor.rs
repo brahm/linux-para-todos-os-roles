@@ -574,12 +574,15 @@ pub struct Desfeito {
 
 /// Desfaz a aplicação mais recente que ainda não foi desfeita, do último
 /// passo para o primeiro (F-014). `Ok(None)` quando não há o que desfazer.
+/// Com `revisada`, recusa sem mudar nada se a aplicação da vez não é a que
+/// a pessoa revisou e confirmou.
 ///
 /// Um passo que falha não para os outros. Um arquivo que mudou depois do
 /// rolê fica como está, com um aviso, porque apagá-lo perderia o trabalho
 /// de alguém.
 pub fn desfazer(
     contexto: &Contexto,
+    revisada: Option<u32>,
     sistema: &mut dyn Sistema,
     avisar: &mut dyn FnMut(Evento),
 ) -> Result<Option<Desfeito>, ErroDoExecutor> {
@@ -587,6 +590,13 @@ pub fn desfazer(
     let Some((numero, mut registro)) = pendente(contexto)? else {
         return Ok(None);
     };
+    // Entre a revisão e a trava, outro bora pode ter aplicado um rolê: a
+    // pessoa confirmou desfazer a aplicação que viu, e não outra.
+    if revisada.is_some_and(|revisada| revisada != numero) {
+        return Err(ErroDoExecutor::Registro(format!(
+            "a aplicação mais recente mudou para a {numero} depois da revisão; nada foi desfeito, rode de novo para revisar"
+        )));
+    }
     let pasta = pasta_da(contexto, numero);
     let total = registro.passos.len();
     let mut sobraram = Vec::new();
@@ -1129,7 +1139,7 @@ desfazer = ["desliga", "servico"]
         );
         sistema.mudancas.clear();
 
-        let desfeito = desfazer(&contexto, &mut sistema, &mut calado())
+        let desfeito = desfazer(&contexto, None, &mut sistema, &mut calado())
             .unwrap()
             .unwrap();
         assert_eq!(desfeito.falhas, Vec::<String>::new());
@@ -1160,7 +1170,7 @@ desfazer = ["desliga", "servico"]
         // Desfeita, a aplicação sai da fila.
         assert_eq!(pendente(&contexto).unwrap(), None);
         assert_eq!(
-            desfazer(&contexto, &mut sistema, &mut calado()).unwrap(),
+            desfazer(&contexto, None, &mut sistema, &mut calado()).unwrap(),
             None
         );
     }
@@ -1173,7 +1183,7 @@ desfazer = ["desliga", "servico"]
         std::fs::write(&config, "editado à mão\n").unwrap();
 
         let mut avisos = Vec::new();
-        let desfeito = desfazer(&contexto, &mut sistema, &mut |e| {
+        let desfeito = desfazer(&contexto, None, &mut sistema, &mut |e| {
             if let Evento::Aviso(texto) = e {
                 avisos.push(texto);
             }
@@ -1201,7 +1211,7 @@ desfazer = ["desliga", "servico"]
         assert_eq!(registro.passos.len(), 4);
 
         sistema.quebrados.clear();
-        let desfeito = desfazer(&contexto, &mut sistema, &mut calado())
+        let desfeito = desfazer(&contexto, None, &mut sistema, &mut calado())
             .unwrap()
             .unwrap();
         assert!(desfeito.falhas.is_empty());
@@ -1217,7 +1227,7 @@ desfazer = ["desliga", "servico"]
         let (_pasta, contexto, mut sistema) = maquina("executor-desfazer-falha");
         aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
         sistema.quebrados.insert("desliga".to_string());
-        let desfeito = desfazer(&contexto, &mut sistema, &mut calado())
+        let desfeito = desfazer(&contexto, None, &mut sistema, &mut calado())
             .unwrap()
             .unwrap();
         assert_eq!(desfeito.falhas.len(), 1);
@@ -1229,7 +1239,7 @@ desfazer = ["desliga", "servico"]
         assert_eq!(registro.estado, Estado::Interrompido);
         assert_eq!(registro.passos.len(), 1);
         sistema.quebrados.clear();
-        let desfeito = desfazer(&contexto, &mut sistema, &mut calado())
+        let desfeito = desfazer(&contexto, None, &mut sistema, &mut calado())
             .unwrap()
             .unwrap();
         assert!(desfeito.falhas.is_empty());
@@ -1248,7 +1258,7 @@ desfazer = ["desliga", "servico"]
             2
         );
         assert_eq!(
-            desfazer(&contexto, &mut sistema, &mut calado())
+            desfazer(&contexto, None, &mut sistema, &mut calado())
                 .unwrap()
                 .unwrap()
                 .numero,
@@ -1258,7 +1268,7 @@ desfazer = ["desliga", "servico"]
         // primeira é que remove o vim.
         assert!(sistema.pacotes.contains("vim"));
         assert_eq!(
-            desfazer(&contexto, &mut sistema, &mut calado())
+            desfazer(&contexto, None, &mut sistema, &mut calado())
                 .unwrap()
                 .unwrap()
                 .numero,
@@ -1343,7 +1353,7 @@ desfazer = ["desliga", "servico"]
         let (_pasta, contexto, mut sistema) = maquina("executor-dependem");
         aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
         sistema.presos.insert("vim".to_string());
-        let desfeito = desfazer(&contexto, &mut sistema, &mut calado())
+        let desfeito = desfazer(&contexto, None, &mut sistema, &mut calado())
             .unwrap()
             .unwrap();
         assert_eq!(desfeito.falhas.len(), 1);
@@ -1354,6 +1364,23 @@ desfazer = ["desliga", "servico"]
                 .mudancas
                 .iter()
                 .any(|m| m.starts_with("apt-get remove"))
+        );
+    }
+
+    #[test]
+    fn f014_desfazer_recusa_quando_a_aplicacao_nao_e_a_revisada() {
+        let (_pasta, contexto, mut sistema) = maquina("executor-revisada");
+        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
+        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
+        let erro = desfazer(&contexto, Some(1), &mut sistema, &mut calado()).unwrap_err();
+        assert!(erro.to_string().contains("mudou para a 2"), "{erro}");
+        assert_eq!(pendente(&contexto).unwrap().unwrap().0, 2);
+        assert_eq!(
+            desfazer(&contexto, Some(2), &mut sistema, &mut calado())
+                .unwrap()
+                .unwrap()
+                .numero,
+            2
         );
     }
 
