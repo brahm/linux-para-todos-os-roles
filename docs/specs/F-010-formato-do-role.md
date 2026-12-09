@@ -101,7 +101,7 @@ revisão antes de aplicar mostra isso por inteiro.
 | `requisitos.memoria_mib`, `disco_mib` | Inteiros; zero ou ausentes quando não importam |
 | `passos` | De 1 a 200 |
 | `descricao` de um passo | Uma linha de até 120 caracteres |
-| `pacotes` | Ao menos um gerenciador com nomes; até 200 por gerenciador; cada nome em minúsculas, números e `@._+-`, começando por letra ou número, para nunca virar uma opção do gerenciador, e sem hífen no fim, que o apt lê como "remova" |
+| `pacotes` | Ao menos um gerenciador com nomes; até 200 por gerenciador; cada nome em letras, números e `@._+-` (maiúsculas valem, como em `NetworkManager-tui` do Fedora), começando por letra ou número, para nunca virar uma opção do gerenciador, e sem hífen no fim, que o apt lê como "remova" |
 | `caminho` | Absoluto ou começando por `~/`; com nome de arquivo; sem trecho vazio, `.` ou `..`; até 4096 bytes |
 | `conteudo` | Até 1 MiB |
 | `modo` | Até `0o777`, sem setuid, setgid nem sticky; `0o644` quando ausente |
