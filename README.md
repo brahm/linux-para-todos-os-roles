@@ -19,11 +19,11 @@ projeto quer ser está em [docs/goals.md](docs/goals.md).
 
 ## Status
 
-Em 2026-12-02 o projeto está no começo, na fase P0 do
-[roteiro](docs/roadmap.md). O `bora` 0.1.0 compila, tem testes e mostra a
-primeira fatia do inventário da máquina: a distro, a arquitetura, o kernel
-e a memória. Ele ainda não aplica nenhum rolê, e não existe uma versão
-publicada para baixar.
+Em 2026-12-09 o projeto está na fase P1 do [roteiro](docs/roadmap.md), o
+motor de rolês. O `bora` 0.1.0 lê um rolê de uma pasta, confere se a
+máquina serve, aplica, confere e desfaz, e tem menus de terminal para
+escolher e confirmar. Ainda não existe um rolê de verdade nem o catálogo,
+que chegam na P2, e não existe uma versão publicada para baixar.
 
 O [painel do projeto](https://brahm.github.io/linux-para-todos-os-roles/painel/)
 mostra o progresso de cada fase, e o [histórico](HISTORY.md) lista as

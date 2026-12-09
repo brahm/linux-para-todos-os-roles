@@ -160,6 +160,28 @@ sozinha".
 - O Brahm confirmou as decisões que estavam assumidas: D-021, D-022, D-024
   a D-028 e D-035 a D-038. Elas passam a valer como as dele.
 
+### 2026-12-09: a fase P1 começa com o motor de rolês
+
+- O `bora` ganhou o motor: o formato do rolê em TOML, com o esquema em
+  JSON Schema gerado do código (F-010, F-011, F-018); aplicar, conferir e
+  desfazer, com o registro em `/var/lib/bora` (F-012 a F-014); a escrita
+  que recusa link simbólico em qualquer trecho do caminho (F-015); os
+  menus de terminal (F-016); e o inventário básico, agora com a
+  arquitetura da máquina, o `ID_LIKE` e o disco livre (F-017). O achado 2
+  da auditoria de 2026-12-02 (a arquitetura era a do binário) foi
+  corrigido junto.
+- Comandos novos: `menu`, `aplicar`, `conferir`, `desfazer` e `esquema`.
+- As especificações estão em [specs](specs/README.md): o
+  [formato](specs/F-010-formato-do-role.md) e o
+  [motor](specs/F-012-motor-do-role.md).
+- Conferido à mão num Ubuntu 24.04: um rolê de teste foi aplicado,
+  conferido e desfeito de verdade, com um pacote, um arquivo na pasta
+  pessoal e um comando, e um link na pasta pessoal foi recusado.
+- Decisões assumidas: D-039 a D-042, abaixo, esperando o Brahm.
+- Ficou para depois: as linhas B-004, B-005, B-006 e B-008 do backlog,
+  que voltaram para a P1 e mexem nos scripts do Project Kit, vão num pull
+  request próprio, antes de a fase fechar.
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)
@@ -304,6 +326,86 @@ que seria uma decisão do Brahm.
 
 **Consequências.** O `catalogo` passa a baixar dois tipos de coisa, rolês
 e versões do `bora`, e a especificação de P2 precisa separar bem os dois.
+
+### D-039: o manifesto em TOML e o esquema gerado do código (2026-12-09, assumida)
+
+**Decisão.** O manifesto do rolê é um arquivo TOML. O esquema é JSON
+Schema, gerado dos mesmos tipos em Rust que leem o manifesto. Para isso o
+`bora` ganha as primeiras dependências: serde, toml, schemars,
+serde_json e rustix.
+
+**Por quê.** O Brahm pediu um esquema que o próprio `bora` lê (D-031) e
+não disse o formato. O TOML é o formato de configuração do mundo Rust,
+aceita comentário e texto de várias linhas, e uma pessoa escreve à mão
+sem tropeçar em indentação. O JSON Schema é o padrão que os modelos de IA
+e o MCP já entendem, o que a P5 e a P6 vão usar. Gerar o esquema dos
+tipos deixa uma fonte só: o esquema e a validação não têm como divergir,
+e um teste confere a cópia publicada. Escrever um leitor de TOML ou um
+gerador de esquema à mão seria mais código e mais risco do que as
+dependências, todas mantidas e com licença MIT ou Apache-2.0. O rustix
+dá, sem `unsafe`, as chamadas do sistema que a proteção contra links
+simbólicos precisa (abrir cada trecho a partir da pasta anterior, com
+`O_NOFOLLOW`).
+
+**O que veio depois.** `src/role.rs`, [a especificação do
+formato](specs/F-010-formato-do-role.md) e
+[o esquema](specs/esquema-do-role.json). O `Cargo.toml` diz o motivo de
+cada dependência.
+
+**Consequências.** O `bora` passa de zero para cerca de trinta pacotes no
+`Cargo.lock`, quase todos do serde e do toml. Cada atualização deles é
+uma mudança própria, com os testes. Um formato novo do manifesto muda o
+`formato` e precisa ler o anterior.
+
+### D-040: passos de três tipos, que sabem desfazer (2026-12-09, assumida)
+
+**Decisão.** Um rolê é feito de passos de três tipos: pacotes, arquivo e
+comando. Cada tipo sabe aplicar, conferir e desfazer. O comando é uma
+lista com o programa e os argumentos, nunca uma linha de shell, e traz o
+próprio comando de conferir e o de desfazer.
+
+**Por quê.** D-002 pede três operações, e o desfazer é o que mais pode dar
+errado. Com pacotes e arquivos o `bora` sabe sozinho o que desfazer:
+remove só o que instalou e devolve o arquivo que guardou. O comando cobre
+o resto (ligar um serviço, por exemplo) sem um tipo novo para cada caso.
+Sem shell, o que a pessoa revisa é exatamente o que roda.
+
+**O que veio depois.** `src/executor.rs` e
+[a especificação do motor](specs/F-012-motor-do-role.md).
+
+**Consequências.** Um tipo novo, como um serviço do systemd, entra quando o
+terceiro rolê precisar do mesmo comando. O passo de comando confia no
+autor do rolê para o desfazer certo.
+
+### D-041: rolê não validado para a distro é recusado até a P5 (2026-12-09, assumida)
+
+**Decisão.** Até o ajuste com IA existir, o `bora` recusa aplicar um rolê
+numa distro que não está na lista das validadas.
+
+**Por quê.** A arquitetura manda o rolê não validado para o ajuste (D-005),
+que só chega na P5. Aplicar mesmo assim seria rodar como root um roteiro
+que ninguém testou naquela distro.
+
+**Consequências.** Na P1 e na P2, quem usa outra distro recebe a
+mensagem com as distros validadas. A P5 troca a recusa pelo ajuste.
+
+### D-042: links, registro e arquivos mudados (2026-12-09, assumida)
+
+**Decisão.** O `bora` recusa link simbólico em toda leitura e escrita que
+faz em nome de um rolê, e não só dentro da pasta pessoal (D-010). O
+registro das aplicações fica em `/var/lib/bora`, só para o root. O
+desfazer deixa como está um arquivo que mudou depois do rolê, e avisa onde
+ficou a cópia do original.
+
+**Por quê.** Uma regra só é mais fácil de conferir do que duas, e nenhum
+caminho de sistema que um rolê escreve precisa passar por um link.
+`/var/lib` é onde o Linux guarda o estado de um programa, e o registro
+guarda cópias de arquivos da pessoa, por isso fica fechado. Apagar um
+arquivo que alguém editou depois perderia o trabalho dela.
+
+**Consequências.** Uma distro com um link num trecho do sistema, como o
+`/home` do Fedora Silverblue, é recusada; o código marca isso como atalho
+deliberado. O registro cresce uma pasta por aplicação.
 
 ### D-030: toda tarefa termina com uma revisão em busca de bugs (2026-12-02)
 

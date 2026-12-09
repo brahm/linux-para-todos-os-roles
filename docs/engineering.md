@@ -191,8 +191,11 @@ Os costumes do código:
 - Nada do que a pessoa digite, e nada do que um arquivo traga, pode causar
   um pânico. `unwrap` e `expect` só aparecem em testes.
 - `unsafe` é proibido no pacote inteiro (`Cargo.toml`).
-- Nenhuma dependência por enquanto: o esqueleto usa só a biblioteca
-  padrão. Cada dependência nova chega com o motivo no pull request.
+- As dependências são poucas e cada uma tem o motivo ao lado, no
+  `Cargo.toml`: serde e toml leem o manifesto, schemars gera o esquema,
+  serde_json grava o registro e rustix faz as chamadas do sistema sem
+  `unsafe` (D-039). Cada dependência nova chega com o motivo no pull
+  request.
 - Os nomes, os comentários e as mensagens são em português do Brasil. Os
   identificadores não levam acento (`versao`, `inventario`), e os comandos
   aceitam o nome com e sem acento.

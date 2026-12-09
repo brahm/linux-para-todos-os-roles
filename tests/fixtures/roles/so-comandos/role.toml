@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors
+# SPDX-License-Identifier: 0BSD
+
+# Um rolê dos testes do binário: dois passos de comando, um aplicado e
+# outro não, para o `bora conferir` mostrar os dois resultados sem mudar
+# nada na máquina do teste.
+formato = 1
+id = "so-comandos"
+nome = "Só comandos"
+resumo = "Um passo que confere certo e outro que confere errado"
+descricao = "Usado pelos testes de tests/cli.rs."
+distros = [{ id = "ubuntu" }, { id = "debian" }, { id = "fedora" }, { id = "arch" }]
+requisitos = { arquiteturas = ["x86_64"] }
+
+[[passos]]
+tipo = "comando"
+descricao = "Um passo que já está aplicado"
+aplicar = ["true"]
+conferir = ["true"]
+desfazer = ["true"]
+
+[[passos]]
+tipo = "comando"
+descricao = "Um passo que não está aplicado"
+aplicar = ["true"]
+conferir = ["false"]
+desfazer = ["true"]

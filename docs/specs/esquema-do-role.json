@@ -1,0 +1,258 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Rolê do Linux para todos os rolês",
+  "description": "Um rolê: um roteiro reversível que deixa a máquina pronta para um uso\n(D-002). Cada passo sabe aplicar, conferir e desfazer o que muda.",
+  "type": "object",
+  "properties": {
+    "descricao": {
+      "description": "A descrição completa: o que o rolê faz, como e por quê. Pode ter\nvárias linhas, até 10 000 caracteres.",
+      "type": "string",
+      "maxLength": 10000,
+      "minLength": 1
+    },
+    "distros": {
+      "description": "As distros em que o rolê foi validado (aplicado, conferido e\ndesfeito numa máquina limpa). Em outra distro o `bora` recusa o\nrolê até o ajuste com IA existir (D-041).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/DistroValidada"
+      },
+      "maxItems": 50,
+      "minItems": 1
+    },
+    "formato": {
+      "description": "A versão do formato deste manifesto. Hoje só existe a 1.",
+      "type": "integer",
+      "format": "uint32",
+      "maximum": 1,
+      "minimum": 1
+    },
+    "id": {
+      "description": "O identificador do rolê: letras minúsculas sem acento, números e\nhífens, até 40 caracteres, como `pronto-para-estudar`.",
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "nome": {
+      "description": "O nome para mostrar, numa linha de até 60 caracteres.",
+      "type": "string",
+      "maxLength": 60,
+      "minLength": 1
+    },
+    "passos": {
+      "description": "Os passos, na ordem em que são aplicados. O desfazer roda na ordem\ncontrária.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Passo"
+      },
+      "maxItems": 200,
+      "minItems": 1
+    },
+    "requisitos": {
+      "description": "O que a máquina precisa ter para receber o rolê.",
+      "$ref": "#/$defs/Requisitos"
+    },
+    "resumo": {
+      "description": "A descrição resumida, numa linha de até 120 caracteres.",
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "formato",
+    "id",
+    "nome",
+    "resumo",
+    "descricao",
+    "distros",
+    "requisitos",
+    "passos"
+  ],
+  "$defs": {
+    "DistroValidada": {
+      "description": "Uma distro em que o rolê foi validado, como o `os-release` a descreve.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "O `ID` do `os-release`, como `ubuntu`, `debian`, `fedora` ou `arch`.",
+          "type": "string"
+        },
+        "versao": {
+          "description": "O `VERSION_ID` do `os-release`, como `24.04`. Fica de fora nas\ndistros de lançamento contínuo, como o Arch, e então vale qualquer\nversão.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ]
+    },
+    "Passo": {
+      "description": "Um passo do rolê. O campo `tipo` diz qual é, e cada tipo sabe aplicar,\nconferir e desfazer o que faz (D-040).",
+      "oneOf": [
+        {
+          "description": "Instala pacotes. Desfazer remove só os que este passo instalou.",
+          "type": "object",
+          "properties": {
+            "apt": {
+              "description": "Os nomes no apt (Debian e Ubuntu).",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "descricao": {
+              "description": "O que o passo faz, numa linha, para a revisão antes de aplicar.",
+              "type": "string"
+            },
+            "dnf": {
+              "description": "Os nomes no dnf (Fedora).",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "pacman": {
+              "description": "Os nomes no pacman (Arch Linux).",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "tipo": {
+              "type": "string",
+              "const": "pacotes"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "tipo",
+            "descricao"
+          ]
+        },
+        {
+          "description": "Escreve um arquivo. Desfazer devolve o arquivo que existia antes, ou\napaga o que o passo criou.",
+          "type": "object",
+          "properties": {
+            "caminho": {
+              "description": "O caminho absoluto, ou começando por `~/` para a pasta pessoal de\nquem chamou o `bora` com sudo. Sem `.` nem `..`.",
+              "type": "string"
+            },
+            "conteudo": {
+              "description": "O conteúdo inteiro do arquivo, até 1 MiB.",
+              "type": "string"
+            },
+            "descricao": {
+              "description": "O que o passo faz, numa linha, para a revisão antes de aplicar.",
+              "type": "string"
+            },
+            "modo": {
+              "description": "As permissões, em octal: `0o644` se ficar de fora. Nada acima de\n`0o777`.",
+              "type": "integer",
+              "format": "uint32",
+              "default": 420,
+              "maximum": 511,
+              "minimum": 0
+            },
+            "tipo": {
+              "type": "string",
+              "const": "arquivo"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "tipo",
+            "descricao",
+            "caminho",
+            "conteudo"
+          ]
+        },
+        {
+          "description": "Roda comandos, sem shell, que o próprio passo diz como conferir e\ndesfazer.",
+          "type": "object",
+          "properties": {
+            "aplicar": {
+              "description": "O comando que aplica.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 101,
+              "minItems": 1
+            },
+            "conferir": {
+              "description": "O comando que confere: sair com 0 quer dizer que está aplicado.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 101,
+              "minItems": 1
+            },
+            "descricao": {
+              "description": "O que o passo faz, numa linha, para a revisão antes de aplicar.",
+              "type": "string"
+            },
+            "desfazer": {
+              "description": "O comando que desfaz. Precisa dar certo mesmo se o aplicar parou no\nmeio.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 101,
+              "minItems": 1
+            },
+            "tipo": {
+              "type": "string",
+              "const": "comando"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "tipo",
+            "descricao",
+            "aplicar",
+            "conferir",
+            "desfazer"
+          ]
+        }
+      ]
+    },
+    "Requisitos": {
+      "description": "O que a máquina precisa ter (F-017).",
+      "type": "object",
+      "properties": {
+        "arquiteturas": {
+          "description": "As arquiteturas aceitas, como o `uname -m` as escreve: `x86_64`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "disco_mib": {
+          "description": "O espaço livre mínimo na raiz do sistema, em mebibytes. Zero quando\nnão importa.",
+          "type": "integer",
+          "format": "uint64",
+          "default": 0,
+          "minimum": 0
+        },
+        "memoria_mib": {
+          "description": "A memória total mínima, em mebibytes. Zero quando não importa.",
+          "type": "integer",
+          "format": "uint64",
+          "default": 0,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "arquiteturas"
+      ]
+    }
+  }
+}

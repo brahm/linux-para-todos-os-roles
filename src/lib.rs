@@ -10,5 +10,9 @@
 //! Hoje existem duas: [`cli`], a única que lê argumentos e escreve na tela,
 //! e [`inventario`], que olha a máquina e devolve dados.
 
+pub mod arquivos;
 pub mod cli;
+pub mod executor;
 pub mod inventario;
+pub mod menus;
+pub mod role;

@@ -1,0 +1,40 @@
+# Motor de rolês
+
+> O motor aplica, confere e desfaz um rolê lido de uma pasta: `role` valida o `role.toml`, `executor` roda os passos e grava o registro em `/var/lib/bora` antes de cada mudança, e `arquivos` abre cada trecho do caminho sem seguir link.
+
+Tags: motor, rolê, executor, registro, desfazer, links simbólicos
+Updated: 2026-12-09
+
+## What we know
+
+- **Onde está cada coisa.** O formato e a validação em `src/role.rs`,
+  as três operações em `src/executor.rs`, a escrita segura em
+  `src/arquivos.rs`, os menus em `src/menus.rs`. As regras estão nas
+  especificações F-010 e F-012 de `docs/specs`.
+- **O esquema é gerado.** `docs/specs/esquema-do-role.json` sai dos tipos
+  de `src/role.rs` (D-039). Mudou um tipo ou um comentário de
+  documentação dele? Rode `BORA_ATUALIZAR_ESQUEMA=1 cargo test f018` e
+  confira a diferença; o teste falha enquanto a cópia estiver velha.
+- **Testar sem mudar a máquina.** O `executor` roda programas pela
+  interface `Sistema`; os testes usam um sistema falso e uma pasta
+  temporária no lugar da pasta pessoal e do registro.
+- **Testar de verdade.** Numa máquina descartável, como root:
+  `bora aplicar --sim PASTA`, `bora conferir PASTA`, `bora desfazer --sim`.
+  `SUDO_UID=<uid>` simula o sudo de uma conta comum, para ver o dono dos
+  arquivos na pasta pessoal.
+- **Quem é a pessoa.** Com root, o `bora` usa o `SUDO_UID` e pergunta a
+  conta ao `getent passwd`, que enxerga contas de rede.
+- **Links.** Qualquer link em qualquer trecho é recusado, até nos trechos
+  do sistema (D-042); o atalho marcado em `src/arquivos.rs` diz quando
+  mudar isso.
+
+## Why it is so
+
+Desfazer é a operação que mais pode estragar uma máquina, por isso o
+registro é gravado antes de cada passo mudar algo (F-012), e um arquivo
+editado depois do rolê nunca é apagado (D-042). Os passos sabem desfazer
+sozinhos (D-040).
+
+## Related
+
+- [Glossário](glossary.md)

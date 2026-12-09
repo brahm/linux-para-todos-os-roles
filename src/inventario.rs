@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors
 // SPDX-License-Identifier: 0BSD
 
-//! O inventário da máquina (D-003), na primeira fatia (F-002): a distro, a
-//! arquitetura, o kernel e a memória. Quem chama é o `cli`.
+//! O inventário da máquina (D-003), no básico de que um rolê precisa
+//! (F-002, F-017): a distro, a arquitetura, o kernel, a memória e o disco
+//! livre. Quem chama é o `cli`.
 //!
 //! O módulo só lê, nunca muda nada na máquina, e não escreve na tela. A
 //! interpretação dos arquivos do sistema fica em funções que recebem o texto
@@ -11,6 +12,8 @@
 use std::fmt;
 use std::fs;
 use std::io;
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
 
 /// Onde a distro se apresenta, e a reserva que o `os-release(5)` manda
 /// tentar quando o primeiro caminho não existe.
@@ -23,12 +26,17 @@ const CAMINHO_DA_MEMORIA: &str = "/proc/meminfo";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Inventario {
     pub distro: Distro,
-    /// A arquitetura para a qual o `bora` foi compilado, como `x86_64`.
+    /// A arquitetura da máquina, como o `uname -m` escreve: `x86_64`. É a
+    /// do kernel, e não a do binário: um `bora` de 32 bits num kernel de 64
+    /// diz `x86_64`.
     pub arquitetura: String,
     /// A versão do kernel em uso, como `6.8.0-49-generic`.
     pub kernel: String,
     /// A memória total, em kibibytes, a unidade do `/proc/meminfo`.
     pub memoria_total_kib: u64,
+    /// O espaço livre na raiz do sistema, em kibibytes, para quem não é
+    /// root (o `bavail` do `statvfs`).
+    pub disco_livre_kib: u64,
 }
 
 /// A distro, como ela se descreve no `os-release`.
@@ -41,6 +49,9 @@ pub struct Distro {
     pub nome: String,
     /// A versão, como `24.04`. Distros de lançamento contínuo não têm.
     pub versao: Option<String>,
+    /// As distros de que esta deriva, do `ID_LIKE`, como `debian` no
+    /// Ubuntu. É por elas que o `bora` acha o gerenciador de pacotes.
+    pub parecida_com: Vec<String>,
 }
 
 /// Por que o inventário não pôde ser feito.
@@ -56,6 +67,8 @@ pub enum ErroDeInventario {
         caminho: &'static str,
         dado: &'static str,
     },
+    /// O sistema não disse o espaço livre do disco.
+    Disco(io::Error),
 }
 
 impl fmt::Display for ErroDeInventario {
@@ -67,6 +80,7 @@ impl fmt::Display for ErroDeInventario {
             Self::SemDado { caminho, dado } => {
                 write!(f, "{caminho} não traz {dado}")
             }
+            Self::Disco(causa) => write!(f, "não consegui ver o espaço livre em /: {causa}"),
         }
     }
 }
@@ -90,16 +104,85 @@ pub fn ler() -> Result<Inventario, ErroDeInventario> {
         dado: "a memória total (MemTotal)",
     })?;
 
+    let disco = rustix::fs::statvfs("/").map_err(|e| ErroDeInventario::Disco(e.into()))?;
+    let disco_livre_kib = disco.f_bavail.saturating_mul(disco.f_frsize) / 1024;
+
     Ok(Inventario {
         distro: interpretar_os_release(&os_release),
-        arquitetura: std::env::consts::ARCH.to_string(),
+        arquitetura: rustix::system::uname()
+            .machine()
+            .to_string_lossy()
+            .into_owned(),
         kernel: kernel.trim().to_string(),
         memoria_total_kib,
+        disco_livre_kib,
     })
 }
 
 fn ler_arquivo(caminho: &'static str) -> Result<String, ErroDeInventario> {
     fs::read_to_string(caminho).map_err(|causa| ErroDeInventario::Leitura { caminho, causa })
+}
+
+/// Quem pediu o trabalho: com sudo, a pessoa que chamou o sudo; sem, quem
+/// roda o `bora`. A pasta pessoal dela é o `~/` dos rolês.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pessoa {
+    pub uid: u32,
+    pub gid: u32,
+    pub pasta: PathBuf,
+}
+
+/// Diz se o `bora` roda como root.
+pub fn e_root() -> bool {
+    rustix::process::geteuid().is_root()
+}
+
+/// Acha quem pediu o trabalho e a pasta pessoal dela.
+///
+/// Como root, confia no `SUDO_UID`, que o próprio sudo põe e que uma
+/// pessoa sem root não consegue forjar para o root. A conta é lida pelo
+/// `getent`, que enxerga também contas de rede (LDAP, SSSD), e não só o
+/// `/etc/passwd`.
+pub fn quem_chamou() -> Result<Pessoa, ErroDeInventario> {
+    let uid = match std::env::var("SUDO_UID") {
+        Ok(uid) if e_root() => uid.parse().ok(),
+        _ => None,
+    }
+    .unwrap_or_else(|| rustix::process::getuid().as_raw());
+    let sem_conta = ErroDeInventario::SemDado {
+        caminho: "getent passwd",
+        dado: "a conta de quem chamou o bora",
+    };
+    let saida = Command::new("getent")
+        .args(["passwd", &uid.to_string()])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .map_err(|causa| ErroDeInventario::Leitura {
+            caminho: "getent passwd",
+            causa,
+        })?;
+    if !saida.status.success() {
+        return Err(sem_conta);
+    }
+    interpretar_passwd(&String::from_utf8_lossy(&saida.stdout)).ok_or(sem_conta)
+}
+
+/// Interpreta uma linha do `passwd(5)`: `nome:x:uid:gid:gecos:pasta:shell`.
+/// Devolve `None` quando a linha não tem essa forma ou a pasta não é
+/// absoluta.
+pub fn interpretar_passwd(linha: &str) -> Option<Pessoa> {
+    let campos: Vec<&str> = linha.trim_end_matches('\n').split(':').collect();
+    let [_, _, uid, gid, _, pasta, _] = campos[..] else {
+        return None;
+    };
+    let pasta = PathBuf::from(pasta);
+    pasta.is_absolute().then_some(())?;
+    Some(Pessoa {
+        uid: uid.parse().ok()?,
+        gid: gid.parse().ok()?,
+        pasta,
+    })
 }
 
 /// Interpreta o texto de um `os-release(5)`.
@@ -112,6 +195,7 @@ pub fn interpretar_os_release(texto: &str) -> Distro {
     let mut nome = None;
     let mut nome_completo = None;
     let mut versao = None;
+    let mut parecida_com = Vec::new();
 
     for linha in texto.lines() {
         let linha = linha.trim();
@@ -131,6 +215,7 @@ pub fn interpretar_os_release(texto: &str) -> Distro {
             "NAME" => nome = Some(valor),
             "PRETTY_NAME" => nome_completo = Some(valor),
             "VERSION_ID" => versao = Some(valor),
+            "ID_LIKE" => parecida_com = valor.split_whitespace().map(str::to_string).collect(),
             _ => {}
         }
     }
@@ -141,6 +226,7 @@ pub fn interpretar_os_release(texto: &str) -> Distro {
             .or(nome)
             .unwrap_or_else(|| "Linux".to_string()),
         versao,
+        parecida_com,
     }
 }
 
@@ -222,6 +308,7 @@ HOME_URL="https://www.debian.org/"
                 id: "ubuntu".to_string(),
                 nome: "Ubuntu 24.04.1 LTS".to_string(),
                 versao: Some("24.04".to_string()),
+                parecida_com: vec!["debian".to_string()],
             }
         );
     }
@@ -234,6 +321,7 @@ HOME_URL="https://www.debian.org/"
                 id: "debian".to_string(),
                 nome: "Debian GNU/Linux 12 (bookworm)".to_string(),
                 versao: Some("12".to_string()),
+                parecida_com: Vec::new(),
             }
         );
     }
@@ -257,6 +345,7 @@ HOME_URL="https://www.debian.org/"
                 id: "linux".to_string(),
                 nome: "Linux".to_string(),
                 versao: None,
+                parecida_com: Vec::new(),
             }
         );
         // Aspas sem par ficam como estão, em vez de comer o texto.
@@ -275,6 +364,32 @@ HOME_URL="https://www.debian.org/"
         // Antes de outra letra ela fica no texto.
         let distro = interpretar_os_release(r#"PRETTY_NAME="C:\Temp \n \\ fim""#);
         assert_eq!(distro.nome, r"C:\Temp \n \ fim");
+    }
+
+    #[test]
+    fn f017_o_id_like_pode_ter_varias_distros() {
+        let distro = interpretar_os_release("ID=almalinux\nID_LIKE=\"rhel centos fedora\"\n");
+        assert_eq!(distro.parecida_com, ["rhel", "centos", "fedora"]);
+    }
+
+    #[test]
+    fn f012_le_a_conta_do_passwd() {
+        assert_eq!(
+            interpretar_passwd("brahm:x:1000:1000:Brahm,,,:/home/brahm:/bin/bash\n"),
+            Some(Pessoa {
+                uid: 1000,
+                gid: 1000,
+                pasta: PathBuf::from("/home/brahm"),
+            })
+        );
+        for quebrada in [
+            "",
+            "a:b",
+            "x:x:mil:1:g:/home/x:/bin/sh",
+            "x:x:1:1:g:relativa:/bin/sh",
+        ] {
+            assert_eq!(interpretar_passwd(quebrada), None, "{quebrada:?}");
+        }
     }
 
     #[test]

@@ -1,0 +1,1266 @@
+// SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors
+// SPDX-License-Identifier: 0BSD
+
+//! As três operações de um rolê (D-002): aplicar com o registro do que foi
+//! feito (F-012), conferir passo a passo (F-013) e desfazer a aplicação
+//! mais recente a partir do registro (F-014). Quem chama é o `cli`, com um
+//! rolê que já passou pela validação de `role`.
+//!
+//! É a única parte que roda comandos de um rolê (fronteira 3 de
+//! `docs/architecture.md`), e toda escrita em disco passa por `arquivos`.
+//! Os comandos saem pela interface [`Sistema`], para os testes trocarem o
+//! sistema de verdade por um falso. O registro fica em `/var/lib/bora` e é
+//! gravado antes de cada passo mudar a máquina: se o `bora` cair no meio,
+//! o desfazer ainda sabe o que pode ter mudado. As regras estão em
+//! `docs/specs/F-012-motor-do-role.md`.
+
+use std::fmt;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use serde::{Deserialize, Serialize};
+
+use crate::arquivos::{self, Dono, ErroDeArquivo, Metadados};
+use crate::role::{self, Gerenciador, Passo, Role};
+
+/// A pasta do registro numa máquina de verdade.
+pub const PASTA_DO_REGISTRO: &str = "/var/lib/bora";
+
+/// A versão do formato do registro, gravada em cada um.
+const FORMATO_DO_REGISTRO: u32 = 1;
+
+/// O maior arquivo que o `bora` guarda antes de trocar. Um arquivo maior
+/// faz o passo falhar antes de mudar qualquer coisa.
+const LIMITE_DA_COPIA: usize = 16 * 1024 * 1024;
+
+/// O que roda um programa. Na máquina é [`SistemaReal`]; nos testes, um
+/// falso que anota as chamadas.
+pub trait Sistema {
+    /// Roda o programa sem shell, com a entrada fechada, e devolve o que
+    /// ele escreveu. Para consultas, que não mudam nada.
+    fn consultar(&mut self, argv: &[String]) -> io::Result<Saida>;
+
+    /// Roda o programa sem shell, com a entrada fechada, deixando a saída
+    /// dele ir para o terminal. Para o que muda a máquina e pode demorar,
+    /// como instalar pacotes. `ambiente` soma variáveis às que já existem.
+    fn mudar(&mut self, argv: &[String], ambiente: &[(&str, &str)]) -> io::Result<Saida>;
+}
+
+/// Como um programa terminou.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Saida {
+    pub sucesso: bool,
+    /// O código de saída; `None` quando um sinal matou o programa.
+    pub codigo: Option<i32>,
+    /// A saída padrão, só em [`Sistema::consultar`].
+    pub texto: String,
+}
+
+/// O [`Sistema`] da máquina, com `std::process::Command`.
+#[derive(Debug, Default)]
+pub struct SistemaReal;
+
+impl Sistema for SistemaReal {
+    fn consultar(&mut self, argv: &[String]) -> io::Result<Saida> {
+        let saida = comando(argv)?
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .output()?;
+        Ok(Saida {
+            sucesso: saida.status.success(),
+            codigo: saida.status.code(),
+            texto: String::from_utf8_lossy(&saida.stdout).into_owned(),
+        })
+    }
+
+    fn mudar(&mut self, argv: &[String], ambiente: &[(&str, &str)]) -> io::Result<Saida> {
+        let status = comando(argv)?.envs(ambiente.iter().copied()).status()?;
+        Ok(Saida {
+            sucesso: status.success(),
+            codigo: status.code(),
+            texto: String::new(),
+        })
+    }
+}
+
+/// Um `Command` sem shell, com a entrada fechada para nenhum programa
+/// parar esperando resposta, e rodando a partir de `/`.
+fn comando(argv: &[String]) -> io::Result<Command> {
+    let Some((programa, argumentos)) = argv.split_first() else {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "comando vazio"));
+    };
+    let mut comando = Command::new(programa);
+    comando
+        .args(argumentos)
+        .stdin(Stdio::null())
+        .current_dir("/");
+    Ok(comando)
+}
+
+/// Onde e para quem o rolê é aplicado.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Contexto {
+    /// O gerenciador de pacotes da máquina, se o `bora` conhece.
+    pub gerenciador: Option<Gerenciador>,
+    /// A pasta pessoal de quem chamou o `bora` (com sudo, a de quem pediu
+    /// o sudo), que é o `~/` dos caminhos do rolê.
+    pub pasta_pessoal: PathBuf,
+    /// O dono que os arquivos e pastas criados na pasta pessoal recebem.
+    pub dono_pessoal: Dono,
+    /// A pasta do registro: [`PASTA_DO_REGISTRO`] numa máquina de verdade.
+    pub registro: PathBuf,
+}
+
+impl Contexto {
+    /// O caminho de verdade de um caminho do rolê: `~/` vira a pasta
+    /// pessoal.
+    pub fn caminho(&self, do_role: &str) -> PathBuf {
+        match do_role.strip_prefix("~/") {
+            Some(resto) => self.pasta_pessoal.join(resto),
+            None => PathBuf::from(do_role),
+        }
+    }
+
+    /// O dono de um arquivo novo: a pessoa, dentro da pasta pessoal dela;
+    /// quem roda o `bora`, fora.
+    fn dono_de(&self, caminho: &Path) -> Option<Dono> {
+        caminho
+            .starts_with(&self.pasta_pessoal)
+            .then_some(self.dono_pessoal)
+    }
+
+    fn aplicacoes(&self) -> PathBuf {
+        self.registro.join("aplicacoes")
+    }
+}
+
+/// O registro de uma aplicação, gravado em JSON (F-012).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Registro {
+    pub formato: u32,
+    pub role_id: String,
+    pub role_nome: String,
+    /// O momento em que a aplicação começou, em segundos desde 1970 (UTC).
+    pub inicio: u64,
+    pub estado: Estado,
+    /// O que cada passo mudou ou pode ter mudado, na ordem da aplicação.
+    pub passos: Vec<Feito>,
+}
+
+/// Em que pé está uma aplicação.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Estado {
+    /// Aplicando agora, ou o `bora` caiu no meio.
+    EmAndamento,
+    /// Todos os passos deram certo.
+    Aplicado,
+    /// Um passo falhou, ou o desfazer não conseguiu desfazer tudo: os
+    /// passos que sobraram no registro ainda podem ter mudado a máquina.
+    Interrompido,
+    /// Tudo foi desfeito.
+    Desfeito,
+}
+
+/// O que um passo mudou, com o necessário para desfazer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "tipo", rename_all = "lowercase")]
+pub enum Feito {
+    /// Os pacotes que não estavam instalados antes do passo. Só eles são
+    /// removidos no desfazer.
+    Pacotes {
+        gerenciador: Gerenciador,
+        instalados: Vec<String>,
+    },
+    /// Um arquivo escrito. `antes` diz como ele era, e `None` quer dizer
+    /// que não existia. As cópias ficam na pasta da aplicação.
+    Arquivo {
+        caminho: PathBuf,
+        antes: Option<Metadados>,
+        copia: Option<String>,
+        escrito: String,
+    },
+    /// Um comando rodado, com o comando que o desfaz.
+    Comando { desfazer: Vec<String> },
+}
+
+/// O andamento, para o `cli` mostrar enquanto o trabalho anda.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Evento {
+    /// Um passo vai começar: o número dele (de 1), o total e o que faz.
+    Passo {
+        numero: usize,
+        total: usize,
+        descricao: String,
+    },
+    /// Algo que a pessoa precisa saber, mas que não parou o trabalho.
+    Aviso(String),
+}
+
+/// Por que uma operação parou.
+#[derive(Debug)]
+pub enum ErroDoExecutor {
+    /// A escrita ou a leitura em disco foi recusada ou falhou.
+    Arquivo(ErroDeArquivo),
+    /// Um programa não pôde nem ser iniciado.
+    Programa { programa: String, causa: io::Error },
+    /// Um comando terminou com erro.
+    Comando {
+        argv: Vec<String>,
+        codigo: Option<i32>,
+    },
+    /// A máquina não tem o que o passo pede.
+    SemGerenciador { passo: usize },
+    /// O registro não pôde ser lido ou gravado.
+    Registro(String),
+}
+
+impl fmt::Display for ErroDoExecutor {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Arquivo(erro) => erro.fmt(f),
+            Self::Programa { programa, causa } => {
+                write!(f, "não consegui rodar {programa}: {causa}")
+            }
+            Self::Comando { argv, codigo } => {
+                let codigo = codigo.map_or("um sinal".to_string(), |c| format!("o código {c}"));
+                write!(f, "o comando \"{}\" terminou com {codigo}", argv.join(" "))
+            }
+            Self::SemGerenciador { passo } => write!(
+                f,
+                "o passo {passo} instala pacotes, e o rolê não diz os pacotes para esta distro"
+            ),
+            Self::Registro(texto) => write!(f, "o registro do bora: {texto}"),
+        }
+    }
+}
+
+impl std::error::Error for ErroDoExecutor {}
+
+impl From<ErroDeArquivo> for ErroDoExecutor {
+    fn from(erro: ErroDeArquivo) -> Self {
+        Self::Arquivo(erro)
+    }
+}
+
+/// O que aplicar vai mudar, uma linha por passo, para a pessoa revisar
+/// antes de confirmar (F-016). Não toca na máquina.
+pub fn planejar(role: &Role, contexto: &Contexto) -> Vec<String> {
+    role.manifesto()
+        .passos
+        .iter()
+        .enumerate()
+        .map(|(i, passo)| {
+            let numero = i + 1;
+            match passo {
+                Passo::Pacotes(pacotes) => match contexto.gerenciador {
+                    Some(g) if !pacotes.do_gerenciador(g).is_empty() => format!(
+                        "{numero}. {}: instala com o {} os pacotes {}",
+                        pacotes.descricao,
+                        g.nome(),
+                        pacotes.do_gerenciador(g).join(", ")
+                    ),
+                    _ => format!("{numero}. {}: sem pacotes para esta distro", pacotes.descricao),
+                },
+                Passo::Arquivo(arquivo) => format!(
+                    "{numero}. {}: escreve {} (permissões 0o{:o}); um arquivo que já exista é guardado para o desfazer",
+                    arquivo.descricao,
+                    contexto.caminho(&arquivo.caminho).display(),
+                    arquivo.modo
+                ),
+                Passo::Comando(comando) => format!(
+                    "{numero}. {}: roda como root \"{}\"",
+                    comando.descricao,
+                    comando.aplicar.join(" ")
+                ),
+            }
+        })
+        .collect()
+}
+
+/// Aplica o rolê, passo a passo, gravando o registro antes de cada passo
+/// mudar a máquina (F-012).
+///
+/// Para no primeiro passo que falha. O registro fica como `Interrompido`, e
+/// [`desfazer`] desfaz o que chegou a ser feito. Devolve o número da
+/// aplicação no registro.
+pub fn aplicar(
+    role: &Role,
+    contexto: &Contexto,
+    sistema: &mut dyn Sistema,
+    avisar: &mut dyn FnMut(Evento),
+) -> Result<u32, ErroDoExecutor> {
+    let _trava = travar(contexto)?;
+    let numero = proximo_numero(contexto)?;
+    let pasta = contexto.aplicacoes().join(format!("{numero:06}"));
+    arquivos::criar_pasta(&pasta, 0o700)?;
+
+    let manifesto = role.manifesto();
+    let mut registro = Registro {
+        formato: FORMATO_DO_REGISTRO,
+        role_id: manifesto.id.clone(),
+        role_nome: manifesto.nome.clone(),
+        inicio: agora(),
+        estado: Estado::EmAndamento,
+        passos: Vec::new(),
+    };
+    salvar(&pasta, &registro)?;
+
+    let total = manifesto.passos.len();
+    let mut resultado = Ok(());
+    for (i, passo) in manifesto.passos.iter().enumerate() {
+        avisar(Evento::Passo {
+            numero: i + 1,
+            total,
+            descricao: descricao(passo).to_string(),
+        });
+        resultado = aplicar_passo(i, passo, contexto, sistema, &pasta, &mut registro);
+        if resultado.is_err() {
+            break;
+        }
+    }
+    registro.estado = if resultado.is_ok() {
+        Estado::Aplicado
+    } else {
+        Estado::Interrompido
+    };
+    // Se o passo falhou, o erro dele é o que a pessoa precisa ver; o
+    // registro em andamento já basta para o desfazer.
+    let salvo = salvar(&pasta, &registro);
+    resultado?;
+    salvo?;
+    Ok(numero)
+}
+
+fn aplicar_passo(
+    indice: usize,
+    passo: &Passo,
+    contexto: &Contexto,
+    sistema: &mut dyn Sistema,
+    pasta: &Path,
+    registro: &mut Registro,
+) -> Result<(), ErroDoExecutor> {
+    match passo {
+        Passo::Pacotes(pacotes) => {
+            let gerenciador = contexto
+                .gerenciador
+                .filter(|g| !pacotes.do_gerenciador(*g).is_empty())
+                .ok_or(ErroDoExecutor::SemGerenciador { passo: indice + 1 })?;
+            let mut faltam = Vec::new();
+            for nome in pacotes.do_gerenciador(gerenciador) {
+                if !instalado(sistema, gerenciador, nome)? {
+                    faltam.push(nome.clone());
+                }
+            }
+            registro.passos.push(Feito::Pacotes {
+                gerenciador,
+                instalados: faltam.clone(),
+            });
+            salvar(pasta, registro)?;
+            if !faltam.is_empty() {
+                instalar(sistema, gerenciador, &faltam)?;
+            }
+        }
+        Passo::Arquivo(arquivo) => {
+            let destino = contexto.caminho(&arquivo.caminho);
+            let antes = arquivos::ler(&destino, LIMITE_DA_COPIA)?;
+            let copia = match &antes {
+                Some((conteudo, _)) => {
+                    let nome = format!("copia-{indice}");
+                    arquivos::escrever(&pasta.join(&nome), conteudo, 0o600, None)?;
+                    Some(nome)
+                }
+                None => None,
+            };
+            let escrito = format!("escrito-{indice}");
+            arquivos::escrever(
+                &pasta.join(&escrito),
+                arquivo.conteudo.as_bytes(),
+                0o600,
+                None,
+            )?;
+            let dono = match &antes {
+                // Quem já era dono do arquivo continua dono.
+                Some((_, metadados)) => Some(metadados.dono),
+                None => contexto.dono_de(&destino),
+            };
+            registro.passos.push(Feito::Arquivo {
+                caminho: destino.clone(),
+                antes: antes.map(|(_, metadados)| metadados),
+                copia,
+                escrito,
+            });
+            salvar(pasta, registro)?;
+            arquivos::escrever(&destino, arquivo.conteudo.as_bytes(), arquivo.modo, dono)?;
+        }
+        Passo::Comando(comando) => {
+            registro.passos.push(Feito::Comando {
+                desfazer: comando.desfazer.clone(),
+            });
+            salvar(pasta, registro)?;
+            exigir(sistema.mudar(&comando.aplicar, &[]), &comando.aplicar)?;
+        }
+    }
+    Ok(())
+}
+
+/// O resultado da conferência de um passo (F-013).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Conferencia {
+    pub descricao: String,
+    pub certo: bool,
+    /// O que está diferente, quando não está certo.
+    pub detalhe: Option<String>,
+}
+
+/// Confere cada passo do rolê na máquina, sem mudar nada (F-013). Não usa
+/// o registro: confere o rolê, mesmo que outra pessoa o tenha aplicado.
+pub fn conferir(role: &Role, contexto: &Contexto, sistema: &mut dyn Sistema) -> Vec<Conferencia> {
+    role.manifesto()
+        .passos
+        .iter()
+        .enumerate()
+        .map(|(i, passo)| {
+            let detalhe = match conferir_passo(i, passo, contexto, sistema) {
+                Ok(detalhe) => detalhe,
+                Err(erro) => Some(erro.to_string()),
+            };
+            Conferencia {
+                descricao: descricao(passo).to_string(),
+                certo: detalhe.is_none(),
+                detalhe,
+            }
+        })
+        .collect()
+}
+
+/// `None` quando o passo está aplicado; senão, o que falta.
+fn conferir_passo(
+    indice: usize,
+    passo: &Passo,
+    contexto: &Contexto,
+    sistema: &mut dyn Sistema,
+) -> Result<Option<String>, ErroDoExecutor> {
+    match passo {
+        Passo::Pacotes(pacotes) => {
+            let gerenciador = contexto
+                .gerenciador
+                .filter(|g| !pacotes.do_gerenciador(*g).is_empty())
+                .ok_or(ErroDoExecutor::SemGerenciador { passo: indice + 1 })?;
+            let mut faltam = Vec::new();
+            for nome in pacotes.do_gerenciador(gerenciador) {
+                if !instalado(sistema, gerenciador, nome)? {
+                    faltam.push(nome.as_str());
+                }
+            }
+            Ok((!faltam.is_empty()).then(|| format!("faltam os pacotes {}", faltam.join(", "))))
+        }
+        Passo::Arquivo(arquivo) => {
+            let destino = contexto.caminho(&arquivo.caminho);
+            Ok(match arquivos::ler(&destino, role::LIMITE_DO_CONTEUDO)? {
+                None => Some(format!("{} não existe", destino.display())),
+                Some((conteudo, _)) if conteudo != arquivo.conteudo.as_bytes() => {
+                    Some(format!("{} tem outro conteúdo", destino.display()))
+                }
+                Some((_, metadados)) if metadados.modo != arquivo.modo => Some(format!(
+                    "{} tem as permissões 0o{:o}, e o rolê pede 0o{:o}",
+                    destino.display(),
+                    metadados.modo,
+                    arquivo.modo
+                )),
+                Some(_) => None,
+            })
+        }
+        Passo::Comando(comando) => {
+            let saida = sistema
+                .consultar(&comando.conferir)
+                .map_err(|causa| programa(&comando.conferir, causa))?;
+            Ok((!saida.sucesso).then(|| {
+                format!(
+                    "\"{}\" diz que não está aplicado",
+                    comando.conferir.join(" ")
+                )
+            }))
+        }
+    }
+}
+
+/// A aplicação que [`desfazer`] desfaria agora: a mais recente que não foi
+/// desfeita. `None` quando não há nenhuma.
+pub fn pendente(contexto: &Contexto) -> Result<Option<(u32, Registro)>, ErroDoExecutor> {
+    for numero in numeros(contexto)?.into_iter().rev() {
+        let registro = carregar(&pasta_da(contexto, numero))?;
+        if registro.estado != Estado::Desfeito {
+            return Ok(Some((numero, registro)));
+        }
+    }
+    Ok(None)
+}
+
+/// O que desfazer vai fazer, uma linha por passo, na ordem em que vai
+/// acontecer, para a pessoa revisar antes de confirmar (F-016).
+pub fn planejar_desfazer(registro: &Registro) -> Vec<String> {
+    registro
+        .passos
+        .iter()
+        .rev()
+        .map(linha_de_desfazer)
+        .collect()
+}
+
+/// O que desfazer um passo faz, numa linha.
+fn linha_de_desfazer(feito: &Feito) -> String {
+    match feito {
+        Feito::Pacotes { instalados, .. } if instalados.is_empty() => {
+            "nada a remover: os pacotes já estavam instalados antes do rolê".to_string()
+        }
+        Feito::Pacotes {
+            gerenciador,
+            instalados,
+        } => format!(
+            "remove com o {} os pacotes {}",
+            gerenciador.nome(),
+            instalados.join(", ")
+        ),
+        Feito::Arquivo {
+            caminho,
+            antes: Some(_),
+            ..
+        } => format!("devolve o {} que existia antes", caminho.display()),
+        Feito::Arquivo { caminho, .. } => format!("apaga {}", caminho.display()),
+        Feito::Comando { desfazer } => format!("roda como root \"{}\"", desfazer.join(" ")),
+    }
+}
+
+/// O resultado de um desfazer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Desfeito {
+    pub numero: u32,
+    pub role_nome: String,
+    /// Os passos que não deu para desfazer, com o motivo. Eles ficam no
+    /// registro, e um novo desfazer tenta de novo.
+    pub falhas: Vec<String>,
+}
+
+/// Desfaz a aplicação mais recente que ainda não foi desfeita, do último
+/// passo para o primeiro (F-014). `Ok(None)` quando não há o que desfazer.
+///
+/// Um passo que falha não para os outros. Um arquivo que mudou depois do
+/// rolê fica como está, com um aviso, porque apagá-lo perderia o trabalho
+/// de alguém.
+pub fn desfazer(
+    contexto: &Contexto,
+    sistema: &mut dyn Sistema,
+    avisar: &mut dyn FnMut(Evento),
+) -> Result<Option<Desfeito>, ErroDoExecutor> {
+    let _trava = travar(contexto)?;
+    let Some((numero, mut registro)) = pendente(contexto)? else {
+        return Ok(None);
+    };
+    let pasta = pasta_da(contexto, numero);
+    let total = registro.passos.len();
+    let mut sobraram = Vec::new();
+    let mut falhas = Vec::new();
+    for (i, feito) in registro.passos.iter().enumerate().rev() {
+        avisar(Evento::Passo {
+            numero: total - i,
+            total,
+            descricao: linha_de_desfazer(feito),
+        });
+        if let Err(erro) = desfazer_passo(feito, &pasta, sistema, avisar) {
+            falhas.push(format!("passo {}: {erro}", i + 1));
+            sobraram.push(feito.clone());
+        }
+    }
+    sobraram.reverse();
+    registro.estado = if sobraram.is_empty() {
+        Estado::Desfeito
+    } else {
+        Estado::Interrompido
+    };
+    registro.passos = sobraram;
+    salvar(&pasta, &registro)?;
+    Ok(Some(Desfeito {
+        numero,
+        role_nome: registro.role_nome,
+        falhas,
+    }))
+}
+
+fn desfazer_passo(
+    feito: &Feito,
+    pasta: &Path,
+    sistema: &mut dyn Sistema,
+    avisar: &mut dyn FnMut(Evento),
+) -> Result<(), ErroDoExecutor> {
+    match feito {
+        Feito::Pacotes {
+            gerenciador,
+            instalados,
+        } => {
+            // Só remove o que ainda está lá: o aplicar pode ter caído antes
+            // de instalar.
+            let mut presentes = Vec::new();
+            for nome in instalados {
+                if instalado(sistema, *gerenciador, nome)? {
+                    presentes.push(nome.clone());
+                }
+            }
+            if !presentes.is_empty() {
+                remover(sistema, *gerenciador, &presentes)?;
+            }
+        }
+        Feito::Arquivo {
+            caminho,
+            antes,
+            copia,
+            escrito,
+        } => {
+            let escrito = ler_do_registro(&pasta.join(escrito))?;
+            let atual = arquivos::ler(caminho, LIMITE_DA_COPIA)?;
+            let original = match copia {
+                Some(copia) => Some(ler_do_registro(&pasta.join(copia))?),
+                None => None,
+            };
+            match (atual, antes, original) {
+                // O arquivo está como o rolê deixou: volta ao que era.
+                (Some((conteudo, _)), Some(antes), Some(original)) if conteudo == escrito => {
+                    arquivos::escrever(caminho, &original, antes.modo, Some(antes.dono))?;
+                }
+                (Some((conteudo, _)), None, _) if conteudo == escrito => {
+                    arquivos::apagar(caminho)?;
+                }
+                // O aplicar caiu antes de escrever: nada mudou.
+                (None, None, _) => {}
+                (Some((conteudo, _)), Some(_), Some(original)) if conteudo == original => {}
+                // Alguém mudou o arquivo depois do rolê.
+                _ => avisar(Evento::Aviso(format!(
+                    "{} mudou depois do rolê e ficou como está; o que existia antes está em {}",
+                    caminho.display(),
+                    copia.as_ref().map_or_else(
+                        || "lugar nenhum, porque ele não existia".to_string(),
+                        |copia| pasta.join(copia).display().to_string()
+                    )
+                ))),
+            }
+        }
+        Feito::Comando { desfazer } => {
+            exigir(sistema.mudar(desfazer, &[]), desfazer)?;
+        }
+    }
+    Ok(())
+}
+
+/// Diz se o pacote está instalado, perguntando ao gerenciador.
+fn instalado(
+    sistema: &mut dyn Sistema,
+    gerenciador: Gerenciador,
+    nome: &str,
+) -> Result<bool, ErroDoExecutor> {
+    let argv: Vec<String> = match gerenciador {
+        Gerenciador::Apt => vec!["dpkg-query", "-W", "-f=${db:Status-Status}", nome],
+        Gerenciador::Dnf => vec!["rpm", "-q", "--quiet", nome],
+        Gerenciador::Pacman => vec!["pacman", "-Qq", nome],
+    }
+    .into_iter()
+    .map(String::from)
+    .collect();
+    let saida = sistema
+        .consultar(&argv)
+        .map_err(|causa| programa(&argv, causa))?;
+    Ok(match gerenciador {
+        // O dpkg-query também sai com 0 para um pacote removido que deixou
+        // a configuração; só "installed" quer dizer instalado.
+        Gerenciador::Apt => saida.sucesso && saida.texto.trim() == "installed",
+        Gerenciador::Dnf | Gerenciador::Pacman => saida.sucesso,
+    })
+}
+
+/// O apt não pode parar para perguntar nada no meio do rolê.
+const AMBIENTE_DO_APT: &[(&str, &str)] = &[("DEBIAN_FRONTEND", "noninteractive")];
+
+fn instalar(
+    sistema: &mut dyn Sistema,
+    gerenciador: Gerenciador,
+    nomes: &[String],
+) -> Result<(), ErroDoExecutor> {
+    let (argv, ambiente): (&[&str], &[(&str, &str)]) = match gerenciador {
+        Gerenciador::Apt => (&["apt-get", "install", "-y"], AMBIENTE_DO_APT),
+        Gerenciador::Dnf => (&["dnf", "install", "-y"], &[]),
+        // shortcut: sem -Sy, a base velha do pacman faz o download falhar; trocar quando o rolê do MVP for validado no Arch (P2), sem nunca usar -Sy sem -u.
+        Gerenciador::Pacman => (&["pacman", "-S", "--needed", "--noconfirm"], &[]),
+    };
+    if gerenciador == Gerenciador::Apt {
+        // A lista de pacotes de uma máquina recém-instalada pode estar
+        // velha, e o install falha sem ela.
+        let atualizar = com_nomes(&["apt-get", "update"], &[]);
+        exigir(sistema.mudar(&atualizar, ambiente), &atualizar)?;
+    }
+    let argv = com_nomes(argv, nomes);
+    exigir(sistema.mudar(&argv, ambiente), &argv)
+}
+
+fn remover(
+    sistema: &mut dyn Sistema,
+    gerenciador: Gerenciador,
+    nomes: &[String],
+) -> Result<(), ErroDoExecutor> {
+    let (argv, ambiente): (&[&str], &[(&str, &str)]) = match gerenciador {
+        Gerenciador::Apt => (&["apt-get", "remove", "-y"], AMBIENTE_DO_APT),
+        Gerenciador::Dnf => (&["dnf", "remove", "-y"], &[]),
+        // O -s leva junto as dependências que só esses pacotes usavam.
+        Gerenciador::Pacman => (&["pacman", "-Rs", "--noconfirm"], &[]),
+    };
+    let argv = com_nomes(argv, nomes);
+    exigir(sistema.mudar(&argv, ambiente), &argv)
+}
+
+fn com_nomes(comando: &[&str], nomes: &[String]) -> Vec<String> {
+    comando
+        .iter()
+        .map(|parte| parte.to_string())
+        .chain(nomes.iter().cloned())
+        .collect()
+}
+
+/// Transforma a saída de um comando que muda a máquina em erro quando ele
+/// não deu certo.
+fn exigir(saida: io::Result<Saida>, argv: &[String]) -> Result<(), ErroDoExecutor> {
+    let saida = saida.map_err(|causa| programa(argv, causa))?;
+    if saida.sucesso {
+        Ok(())
+    } else {
+        Err(ErroDoExecutor::Comando {
+            argv: argv.to_vec(),
+            codigo: saida.codigo,
+        })
+    }
+}
+
+fn programa(argv: &[String], causa: io::Error) -> ErroDoExecutor {
+    ErroDoExecutor::Programa {
+        programa: argv.first().cloned().unwrap_or_default(),
+        causa,
+    }
+}
+
+fn descricao(passo: &Passo) -> &str {
+    match passo {
+        Passo::Pacotes(p) => &p.descricao,
+        Passo::Arquivo(a) => &a.descricao,
+        Passo::Comando(c) => &c.descricao,
+    }
+}
+
+/// Só um `bora` mexe no registro por vez.
+fn travar(contexto: &Contexto) -> Result<arquivos::Trava, ErroDoExecutor> {
+    arquivos::criar_pasta(&contexto.registro, 0o700)?;
+    arquivos::criar_pasta(&contexto.aplicacoes(), 0o700)?;
+    Ok(arquivos::travar(&contexto.registro.join("trava"))?)
+}
+
+fn pasta_da(contexto: &Contexto, numero: u32) -> PathBuf {
+    contexto.aplicacoes().join(format!("{numero:06}"))
+}
+
+/// Os números das aplicações no registro, em ordem crescente. Ignora o que
+/// não tem nome de número.
+fn numeros(contexto: &Contexto) -> Result<Vec<u32>, ErroDoExecutor> {
+    let pasta = contexto.aplicacoes();
+    let entradas = match std::fs::read_dir(&pasta) {
+        Ok(entradas) => entradas,
+        Err(erro) if erro.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(erro) => {
+            return Err(ErroDoExecutor::Registro(format!(
+                "não consegui listar {}: {erro}",
+                pasta.display()
+            )));
+        }
+    };
+    let mut numeros: Vec<u32> = entradas
+        .filter_map(|entrada| entrada.ok()?.file_name().to_str()?.parse().ok())
+        .collect();
+    numeros.sort_unstable();
+    Ok(numeros)
+}
+
+fn proximo_numero(contexto: &Contexto) -> Result<u32, ErroDoExecutor> {
+    let ultimo = numeros(contexto)?.last().copied().unwrap_or(0);
+    ultimo
+        .checked_add(1)
+        .ok_or_else(|| ErroDoExecutor::Registro("o registro chegou ao maior número".to_string()))
+}
+
+fn salvar(pasta: &Path, registro: &Registro) -> Result<(), ErroDoExecutor> {
+    let texto = serde_json::to_vec_pretty(registro)
+        .map_err(|erro| ErroDoExecutor::Registro(erro.to_string()))?;
+    arquivos::escrever(&pasta.join("registro.json"), &texto, 0o600, None)?;
+    Ok(())
+}
+
+fn carregar(pasta: &Path) -> Result<Registro, ErroDoExecutor> {
+    let caminho = pasta.join("registro.json");
+    let bytes = ler_do_registro(&caminho)?;
+    let registro: Registro = serde_json::from_slice(&bytes).map_err(|erro| {
+        ErroDoExecutor::Registro(format!("{} está quebrado: {erro}", caminho.display()))
+    })?;
+    if registro.formato != FORMATO_DO_REGISTRO {
+        return Err(ErroDoExecutor::Registro(format!(
+            "{} é do formato {}, e este bora só conhece o {FORMATO_DO_REGISTRO}",
+            caminho.display(),
+            registro.formato
+        )));
+    }
+    Ok(registro)
+}
+
+fn ler_do_registro(caminho: &Path) -> Result<Vec<u8>, ErroDoExecutor> {
+    match arquivos::ler(caminho, LIMITE_DA_COPIA)? {
+        Some((bytes, _)) => Ok(bytes),
+        None => Err(ErroDoExecutor::Registro(format!(
+            "{} sumiu",
+            caminho.display()
+        ))),
+    }
+}
+
+fn agora() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    use crate::arquivos::testes::Pasta;
+    use std::collections::BTreeSet;
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+
+    /// Um sistema falso: pacotes num conjunto, e comandos `liga X`,
+    /// `confere X` e `desliga X` que mexem noutro. Anota cada mudança.
+    #[derive(Default)]
+    struct Falso {
+        pacotes: BTreeSet<String>,
+        ligados: BTreeSet<String>,
+        /// Programas que terminam com erro.
+        quebrados: BTreeSet<String>,
+        mudancas: Vec<String>,
+    }
+
+    impl Sistema for Falso {
+        fn consultar(&mut self, argv: &[String]) -> io::Result<Saida> {
+            let ultimo = argv.last().cloned().unwrap_or_default();
+            let (sucesso, texto) = match argv[0].as_str() {
+                "dpkg-query" => {
+                    let tem = self.pacotes.contains(&ultimo);
+                    (tem, if tem { "installed" } else { "" }.to_string())
+                }
+                "confere" => (self.ligados.contains(&ultimo), String::new()),
+                outro => panic!("consulta inesperada: {outro}"),
+            };
+            Ok(Saida {
+                sucesso,
+                codigo: Some(if sucesso { 0 } else { 1 }),
+                texto,
+            })
+        }
+
+        fn mudar(&mut self, argv: &[String], ambiente: &[(&str, &str)]) -> io::Result<Saida> {
+            self.mudancas.push(argv.join(" "));
+            if self.quebrados.contains(&argv[0]) {
+                return Ok(Saida {
+                    sucesso: false,
+                    codigo: Some(3),
+                    texto: String::new(),
+                });
+            }
+            match (argv[0].as_str(), argv.get(1).map(String::as_str)) {
+                ("apt-get", Some("update")) => {}
+                ("apt-get", Some("install")) => {
+                    assert_eq!(ambiente, AMBIENTE_DO_APT);
+                    self.pacotes.extend(argv[3..].iter().cloned());
+                }
+                ("apt-get", Some("remove")) => {
+                    for nome in &argv[3..] {
+                        self.pacotes.remove(nome);
+                    }
+                }
+                ("liga", Some(x)) => {
+                    self.ligados.insert(x.to_string());
+                }
+                ("desliga", Some(x)) => {
+                    self.ligados.remove(x);
+                }
+                _ => return Err(io::Error::new(io::ErrorKind::NotFound, "não existe")),
+            }
+            Ok(Saida {
+                sucesso: true,
+                codigo: Some(0),
+                texto: String::new(),
+            })
+        }
+    }
+
+    const ROLE: &str = r#"
+formato = 1
+id = "teste"
+nome = "Teste"
+resumo = "Rolê dos testes do executor"
+descricao = "Instala, escreve e liga."
+distros = [{ id = "ubuntu" }]
+requisitos = { arquiteturas = ["x86_64"] }
+
+[[passos]]
+tipo = "pacotes"
+descricao = "Instala o editor e o git"
+apt = ["vim", "git"]
+
+[[passos]]
+tipo = "arquivo"
+descricao = "Configura o editor"
+caminho = "~/.config/editor/config"
+conteudo = "novo\n"
+modo = 0o600
+
+[[passos]]
+tipo = "arquivo"
+descricao = "Troca um arquivo que já existe"
+caminho = "~/.perfil"
+conteudo = "perfil do rolê\n"
+
+[[passos]]
+tipo = "comando"
+descricao = "Liga o serviço"
+aplicar = ["liga", "servico"]
+conferir = ["confere", "servico"]
+desfazer = ["desliga", "servico"]
+"#;
+
+    fn role() -> Role {
+        role::interpretar(ROLE).expect("o rolê dos testes é válido")
+    }
+
+    /// Uma máquina limpa numa pasta temporária: a pasta pessoal com um
+    /// `.perfil` que já existia, e o git já instalado.
+    fn maquina(nome: &str) -> (Pasta, Contexto, Falso) {
+        let pasta = Pasta::nova(nome);
+        let casa = pasta.0.join("casa");
+        std::fs::create_dir(&casa).unwrap();
+        std::fs::write(casa.join(".perfil"), "perfil antigo\n").unwrap();
+        std::fs::set_permissions(casa.join(".perfil"), std::fs::Permissions::from_mode(0o640))
+            .unwrap();
+        let eu = std::fs::metadata(&casa).unwrap();
+        let contexto = Contexto {
+            gerenciador: Some(Gerenciador::Apt),
+            pasta_pessoal: casa,
+            dono_pessoal: Dono {
+                uid: eu.uid(),
+                gid: eu.gid(),
+            },
+            registro: pasta.0.join("registro"),
+        };
+        let sistema = Falso {
+            pacotes: BTreeSet::from(["git".to_string()]),
+            ..Falso::default()
+        };
+        (pasta, contexto, sistema)
+    }
+
+    fn calado() -> impl FnMut(Evento) {
+        |_| {}
+    }
+
+    #[test]
+    fn f012_aplicar_faz_cada_passo_e_grava_o_registro() {
+        let (_pasta, contexto, mut sistema) = maquina("executor-aplicar");
+        let mut eventos = Vec::new();
+        let numero = aplicar(&role(), &contexto, &mut sistema, &mut |e| eventos.push(e)).unwrap();
+        assert_eq!(numero, 1);
+        assert_eq!(eventos.len(), 4);
+
+        // Só o pacote que faltava foi instalado.
+        assert_eq!(
+            sistema.mudancas,
+            ["apt-get update", "apt-get install -y vim", "liga servico"]
+        );
+        let config = contexto.pasta_pessoal.join(".config/editor/config");
+        assert_eq!(std::fs::read_to_string(&config).unwrap(), "novo\n");
+        assert_eq!(
+            std::fs::metadata(&config).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        // O arquivo que já existia mantém o dono, e o modo vem do rolê.
+        let perfil = contexto.pasta_pessoal.join(".perfil");
+        assert_eq!(
+            std::fs::read_to_string(&perfil).unwrap(),
+            "perfil do rolê\n"
+        );
+
+        let (n, registro) = pendente(&contexto).unwrap().unwrap();
+        assert_eq!(n, 1);
+        assert_eq!(registro.estado, Estado::Aplicado);
+        assert_eq!(registro.role_id, "teste");
+        assert_eq!(
+            registro.passos[0],
+            Feito::Pacotes {
+                gerenciador: Gerenciador::Apt,
+                instalados: vec!["vim".to_string()],
+            }
+        );
+        let modo_do_registro = std::fs::metadata(&contexto.registro)
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(modo_do_registro & 0o777, 0o700);
+    }
+
+    #[test]
+    fn f013_conferir_mostra_o_resultado_de_cada_passo() {
+        let (_pasta, contexto, mut sistema) = maquina("executor-conferir");
+        let antes = conferir(&role(), &contexto, &mut sistema);
+        assert_eq!(antes.iter().filter(|c| c.certo).count(), 0);
+        assert_eq!(antes[0].detalhe.as_deref(), Some("faltam os pacotes vim"));
+        assert!(
+            antes[2]
+                .detalhe
+                .as_deref()
+                .unwrap()
+                .ends_with(".perfil tem outro conteúdo")
+        );
+
+        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
+        let depois = conferir(&role(), &contexto, &mut sistema);
+        assert!(depois.iter().all(|c| c.certo), "{depois:#?}");
+
+        // Uma permissão trocada depois também aparece.
+        let config = contexto.pasta_pessoal.join(".config/editor/config");
+        std::fs::set_permissions(&config, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let mudada = conferir(&role(), &contexto, &mut sistema);
+        assert!(
+            mudada[1]
+                .detalhe
+                .as_deref()
+                .unwrap()
+                .contains("0o644, e o rolê pede 0o600")
+        );
+    }
+
+    #[test]
+    fn f014_desfazer_volta_a_maquina_ao_que_era() {
+        let (_pasta, contexto, mut sistema) = maquina("executor-desfazer");
+        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
+        let (_, registro) = pendente(&contexto).unwrap().unwrap();
+        assert_eq!(
+            planejar_desfazer(&registro),
+            [
+                "roda como root \"desliga servico\"".to_string(),
+                format!(
+                    "devolve o {} que existia antes",
+                    contexto.pasta_pessoal.join(".perfil").display()
+                ),
+                format!(
+                    "apaga {}",
+                    contexto
+                        .pasta_pessoal
+                        .join(".config/editor/config")
+                        .display()
+                ),
+                "remove com o apt os pacotes vim".to_string(),
+            ]
+        );
+        sistema.mudancas.clear();
+
+        let desfeito = desfazer(&contexto, &mut sistema, &mut calado())
+            .unwrap()
+            .unwrap();
+        assert_eq!(desfeito.falhas, Vec::<String>::new());
+        assert_eq!(
+            sistema.mudancas,
+            ["desliga servico", "apt-get remove -y vim"]
+        );
+        // O git já estava antes e continua.
+        assert_eq!(sistema.pacotes, BTreeSet::from(["git".to_string()]));
+        assert!(sistema.ligados.is_empty());
+        let perfil = contexto.pasta_pessoal.join(".perfil");
+        assert_eq!(std::fs::read_to_string(&perfil).unwrap(), "perfil antigo\n");
+        assert_eq!(
+            std::fs::metadata(&perfil).unwrap().permissions().mode() & 0o777,
+            0o640
+        );
+        assert!(
+            !contexto
+                .pasta_pessoal
+                .join(".config/editor/config")
+                .exists()
+        );
+
+        // Desfeita, a aplicação sai da fila.
+        assert_eq!(pendente(&contexto).unwrap(), None);
+        assert_eq!(
+            desfazer(&contexto, &mut sistema, &mut calado()).unwrap(),
+            None
+        );
+    }
+
+    #[test]
+    fn f014_arquivo_mudado_depois_do_role_fica_e_avisa() {
+        let (_pasta, contexto, mut sistema) = maquina("executor-mudado");
+        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
+        let config = contexto.pasta_pessoal.join(".config/editor/config");
+        std::fs::write(&config, "editado à mão\n").unwrap();
+
+        let mut avisos = Vec::new();
+        let desfeito = desfazer(&contexto, &mut sistema, &mut |e| {
+            if let Evento::Aviso(texto) = e {
+                avisos.push(texto);
+            }
+        })
+        .unwrap()
+        .unwrap();
+        assert!(desfeito.falhas.is_empty());
+        assert_eq!(std::fs::read_to_string(&config).unwrap(), "editado à mão\n");
+        assert_eq!(avisos.len(), 1);
+        assert!(avisos[0].contains("mudou depois do rolê"));
+    }
+
+    #[test]
+    fn f012_passo_que_falha_para_e_o_desfazer_volta_o_que_foi_feito() {
+        let (_pasta, contexto, mut sistema) = maquina("executor-falha");
+        sistema.quebrados.insert("liga".to_string());
+        let erro = aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap_err();
+        assert!(
+            erro.to_string()
+                .contains("\"liga servico\" terminou com o código 3"),
+            "{erro}"
+        );
+        let (_, registro) = pendente(&contexto).unwrap().unwrap();
+        assert_eq!(registro.estado, Estado::Interrompido);
+        assert_eq!(registro.passos.len(), 4);
+
+        sistema.quebrados.clear();
+        let desfeito = desfazer(&contexto, &mut sistema, &mut calado())
+            .unwrap()
+            .unwrap();
+        assert!(desfeito.falhas.is_empty());
+        assert!(!sistema.pacotes.contains("vim"));
+        assert_eq!(
+            std::fs::read_to_string(contexto.pasta_pessoal.join(".perfil")).unwrap(),
+            "perfil antigo\n"
+        );
+    }
+
+    #[test]
+    fn f014_passo_que_nao_desfaz_fica_no_registro_para_tentar_de_novo() {
+        let (_pasta, contexto, mut sistema) = maquina("executor-desfazer-falha");
+        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
+        sistema.quebrados.insert("desliga".to_string());
+        let desfeito = desfazer(&contexto, &mut sistema, &mut calado())
+            .unwrap()
+            .unwrap();
+        assert_eq!(desfeito.falhas.len(), 1);
+        assert!(desfeito.falhas[0].starts_with("passo 4:"));
+        // Os outros passos foram desfeitos mesmo assim.
+        assert!(!sistema.pacotes.contains("vim"));
+
+        let (_, registro) = pendente(&contexto).unwrap().unwrap();
+        assert_eq!(registro.estado, Estado::Interrompido);
+        assert_eq!(registro.passos.len(), 1);
+        sistema.quebrados.clear();
+        let desfeito = desfazer(&contexto, &mut sistema, &mut calado())
+            .unwrap()
+            .unwrap();
+        assert!(desfeito.falhas.is_empty());
+        assert!(sistema.ligados.is_empty());
+    }
+
+    #[test]
+    fn f014_desfazer_comeca_pela_aplicacao_mais_recente() {
+        let (_pasta, contexto, mut sistema) = maquina("executor-pilha");
+        assert_eq!(
+            aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap(),
+            1
+        );
+        assert_eq!(
+            aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap(),
+            2
+        );
+        assert_eq!(
+            desfazer(&contexto, &mut sistema, &mut calado())
+                .unwrap()
+                .unwrap()
+                .numero,
+            2
+        );
+        // A segunda aplicação achou tudo pronto e não instalou nada; a
+        // primeira é que remove o vim.
+        assert!(sistema.pacotes.contains("vim"));
+        assert_eq!(
+            desfazer(&contexto, &mut sistema, &mut calado())
+                .unwrap()
+                .unwrap()
+                .numero,
+            1
+        );
+        assert!(!sistema.pacotes.contains("vim"));
+        assert_eq!(
+            std::fs::read_to_string(contexto.pasta_pessoal.join(".perfil")).unwrap(),
+            "perfil antigo\n"
+        );
+    }
+
+    #[test]
+    fn f015_link_na_pasta_pessoal_para_o_role_antes_de_escrever_fora() {
+        let (pasta, contexto, mut sistema) = maquina("executor-link");
+        let fora = pasta.0.join("fora");
+        std::fs::create_dir(&fora).unwrap();
+        std::os::unix::fs::symlink(&fora, contexto.pasta_pessoal.join(".config")).unwrap();
+        let erro = aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap_err();
+        assert!(
+            matches!(
+                erro,
+                ErroDoExecutor::Arquivo(ErroDeArquivo::LinkSimbolico(_))
+            ),
+            "{erro}"
+        );
+        assert_eq!(std::fs::read_dir(&fora).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn f016_o_plano_diz_o_que_cada_passo_vai_mudar() {
+        let (_pasta, contexto, _) = maquina("executor-plano");
+        let plano = planejar(&role(), &contexto);
+        assert_eq!(
+            plano[0],
+            "1. Instala o editor e o git: instala com o apt os pacotes vim, git"
+        );
+        assert!(plano[1].contains(".config/editor/config (permissões 0o600)"));
+        assert_eq!(
+            plano[3],
+            "4. Liga o serviço: roda como root \"liga servico\""
+        );
+        let sem_apt = Contexto {
+            gerenciador: Some(Gerenciador::Dnf),
+            ..contexto
+        };
+        assert!(planejar(&role(), &sem_apt)[0].ends_with("sem pacotes para esta distro"));
+    }
+
+    #[test]
+    fn f012_registro_quebrado_vira_erro_e_nao_panico() {
+        let (_pasta, contexto, mut sistema) = maquina("executor-registro-quebrado");
+        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
+        let caminho = contexto.aplicacoes().join("000001/registro.json");
+        std::fs::write(&caminho, "{ quebrado").unwrap();
+        assert!(matches!(
+            pendente(&contexto),
+            Err(ErroDoExecutor::Registro(_))
+        ));
+        std::fs::write(&caminho, r#"{"formato": 9}"#).unwrap();
+        assert!(matches!(
+            pendente(&contexto),
+            Err(ErroDoExecutor::Registro(_))
+        ));
+    }
+}

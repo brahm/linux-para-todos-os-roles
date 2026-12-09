@@ -1,0 +1,1013 @@
+// SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors
+// SPDX-License-Identifier: 0BSD
+
+//! O formato do rolê (F-010, F-018): os tipos do manifesto `role.toml`, a
+//! validação que recusa o que foge do formato (F-011) e o esquema em JSON
+//! Schema gerado desses mesmos tipos (D-031, D-039). Quem chama é o `cli`,
+//! e o rolê validado segue para o `executor`.
+//!
+//! A especificação está em `docs/specs/F-010-formato-do-role.md`. Os tipos
+//! são a fonte única do formato: os comentários de documentação deles
+//! viram a descrição de cada campo no esquema, por isso falam com quem
+//! escreve um rolê. [`interpretar`] não toca em disco (fronteira 2 de
+//! `docs/architecture.md`); só [`ler`] abre o arquivo.
+
+use std::fmt;
+use std::fs;
+use std::io::{self, Read};
+use std::path::{Path, PathBuf};
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+/// A versão do formato que este `bora` entende. Um manifesto de outra
+/// versão é recusado com uma mensagem que diz as duas.
+pub const FORMATO: u32 = 1;
+
+/// O nome do manifesto dentro da pasta de um rolê.
+pub const NOME_DO_MANIFESTO: &str = "role.toml";
+
+/// O maior manifesto aceito. Cabe o maior conteúdo de arquivo com folga, e
+/// impede que um arquivo enorme pare a máquina antes da validação.
+pub const LIMITE_DO_MANIFESTO: u64 = 2 * 1024 * 1024;
+
+/// O maior conteúdo de um passo `arquivo`.
+pub const LIMITE_DO_CONTEUDO: usize = 1024 * 1024;
+
+/// Um rolê: um roteiro reversível que deixa a máquina pronta para um uso
+/// (D-002). Cada passo sabe aplicar, conferir e desfazer o que muda.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(title = "Rolê do Linux para todos os rolês")]
+pub struct Manifesto {
+    /// A versão do formato deste manifesto. Hoje só existe a 1.
+    #[schemars(range(min = 1, max = 1))]
+    pub formato: u32,
+    /// O identificador do rolê: letras minúsculas sem acento, números e
+    /// hífens, até 40 caracteres, como `pronto-para-estudar`.
+    #[schemars(
+        length(min = 1, max = 40),
+        regex(pattern = r"^[a-z0-9]+(-[a-z0-9]+)*$")
+    )]
+    pub id: String,
+    /// O nome para mostrar, numa linha de até 60 caracteres.
+    #[schemars(length(min = 1, max = 60))]
+    pub nome: String,
+    /// A descrição resumida, numa linha de até 120 caracteres.
+    #[schemars(length(min = 1, max = 120))]
+    pub resumo: String,
+    /// A descrição completa: o que o rolê faz, como e por quê. Pode ter
+    /// várias linhas, até 10 000 caracteres.
+    #[schemars(length(min = 1, max = 10000))]
+    pub descricao: String,
+    /// As distros em que o rolê foi validado (aplicado, conferido e
+    /// desfeito numa máquina limpa). Em outra distro o `bora` recusa o
+    /// rolê até o ajuste com IA existir (D-041).
+    #[schemars(length(min = 1, max = 50))]
+    pub distros: Vec<DistroValidada>,
+    /// O que a máquina precisa ter para receber o rolê.
+    pub requisitos: Requisitos,
+    /// Os passos, na ordem em que são aplicados. O desfazer roda na ordem
+    /// contrária.
+    #[schemars(length(min = 1, max = 200))]
+    pub passos: Vec<Passo>,
+}
+
+/// Uma distro em que o rolê foi validado, como o `os-release` a descreve.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DistroValidada {
+    /// O `ID` do `os-release`, como `ubuntu`, `debian`, `fedora` ou `arch`.
+    pub id: String,
+    /// O `VERSION_ID` do `os-release`, como `24.04`. Fica de fora nas
+    /// distros de lançamento contínuo, como o Arch, e então vale qualquer
+    /// versão.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub versao: Option<String>,
+}
+
+/// O que a máquina precisa ter (F-017).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Requisitos {
+    /// As arquiteturas aceitas, como o `uname -m` as escreve: `x86_64`.
+    pub arquiteturas: Vec<String>,
+    /// A memória total mínima, em mebibytes. Zero quando não importa.
+    #[serde(default)]
+    pub memoria_mib: u64,
+    /// O espaço livre mínimo na raiz do sistema, em mebibytes. Zero quando
+    /// não importa.
+    #[serde(default)]
+    pub disco_mib: u64,
+}
+
+/// Um passo do rolê. O campo `tipo` diz qual é, e cada tipo sabe aplicar,
+/// conferir e desfazer o que faz (D-040).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "tipo", rename_all = "lowercase")]
+pub enum Passo {
+    /// Instala pacotes. Desfazer remove só os que este passo instalou.
+    Pacotes(PassoPacotes),
+    /// Escreve um arquivo. Desfazer devolve o arquivo que existia antes, ou
+    /// apaga o que o passo criou.
+    Arquivo(PassoArquivo),
+    /// Roda comandos, sem shell, que o próprio passo diz como conferir e
+    /// desfazer.
+    Comando(PassoComando),
+}
+
+/// Os pacotes de um passo, com o nome em cada gerenciador, porque o mesmo
+/// programa muda de nome entre as famílias de distro (D-032).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PassoPacotes {
+    /// O que o passo faz, numa linha, para a revisão antes de aplicar.
+    pub descricao: String,
+    /// Os nomes no apt (Debian e Ubuntu).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub apt: Vec<String>,
+    /// Os nomes no dnf (Fedora).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dnf: Vec<String>,
+    /// Os nomes no pacman (Arch Linux).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pacman: Vec<String>,
+}
+
+/// Um arquivo que o passo escreve. O `bora` nunca segue um link simbólico
+/// no caminho (D-010).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PassoArquivo {
+    /// O que o passo faz, numa linha, para a revisão antes de aplicar.
+    pub descricao: String,
+    /// O caminho absoluto, ou começando por `~/` para a pasta pessoal de
+    /// quem chamou o `bora` com sudo. Sem `.` nem `..`.
+    pub caminho: String,
+    /// O conteúdo inteiro do arquivo, até 1 MiB.
+    pub conteudo: String,
+    /// As permissões, em octal: `0o644` se ficar de fora. Nada acima de
+    /// `0o777`.
+    #[serde(default = "modo_padrao")]
+    #[schemars(range(max = 0o777))]
+    pub modo: u32,
+}
+
+fn modo_padrao() -> u32 {
+    0o644
+}
+
+/// Comandos que o passo roda como root, cada um como uma lista: o programa
+/// e os argumentos. Nenhum passa por um shell.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PassoComando {
+    /// O que o passo faz, numa linha, para a revisão antes de aplicar.
+    pub descricao: String,
+    /// O comando que aplica.
+    #[schemars(length(min = 1, max = 101))]
+    pub aplicar: Vec<String>,
+    /// O comando que confere: sair com 0 quer dizer que está aplicado.
+    #[schemars(length(min = 1, max = 101))]
+    pub conferir: Vec<String>,
+    /// O comando que desfaz. Precisa dar certo mesmo se o aplicar parou no
+    /// meio.
+    #[schemars(length(min = 1, max = 101))]
+    pub desfazer: Vec<String>,
+}
+
+/// O gerenciador de pacotes de uma família de distro (D-032).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Gerenciador {
+    Apt,
+    Dnf,
+    Pacman,
+}
+
+impl Gerenciador {
+    /// Acha o gerenciador pelo `ID` da distro e, se ele não disser, pelo
+    /// `ID_LIKE`, na ordem em que a distro lista. `None` para uma família
+    /// que o `bora` ainda não conhece.
+    pub fn da_distro(id: &str, parecida_com: &[String]) -> Option<Self> {
+        std::iter::once(id)
+            .chain(parecida_com.iter().map(String::as_str))
+            .find_map(|id| match id {
+                "debian" | "ubuntu" => Some(Self::Apt),
+                "fedora" | "rhel" | "centos" => Some(Self::Dnf),
+                "arch" => Some(Self::Pacman),
+                _ => None,
+            })
+    }
+
+    /// O nome como aparece no manifesto: `apt`, `dnf` ou `pacman`.
+    pub fn nome(self) -> &'static str {
+        match self {
+            Self::Apt => "apt",
+            Self::Dnf => "dnf",
+            Self::Pacman => "pacman",
+        }
+    }
+}
+
+impl PassoPacotes {
+    /// Os pacotes do passo no gerenciador dado; vazio quando o rolê não os
+    /// diz para ele.
+    pub fn do_gerenciador(&self, gerenciador: Gerenciador) -> &[String] {
+        match gerenciador {
+            Gerenciador::Apt => &self.apt,
+            Gerenciador::Dnf => &self.dnf,
+            Gerenciador::Pacman => &self.pacman,
+        }
+    }
+}
+
+/// O que o rolê precisa saber da máquina para dizer se serve nela (F-017).
+/// O `cli` monta a partir do inventário.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Maquina {
+    pub distro_id: String,
+    pub distro_versao: Option<String>,
+    pub arquitetura: String,
+    pub memoria_mib: u64,
+    pub disco_livre_mib: u64,
+    pub gerenciador: Option<Gerenciador>,
+}
+
+/// Diz o que impede o rolê nesta máquina, uma frase por pendência; vazio
+/// quando a máquina serve (F-017).
+///
+/// Um rolê não validado para a distro é recusado até o ajuste com IA da
+/// P5 existir (D-041).
+pub fn conferir_maquina(role: &Role, maquina: &Maquina) -> Vec<String> {
+    let manifesto = role.manifesto();
+    let mut pendencias = Vec::new();
+    let distro_validada = manifesto.distros.iter().any(|distro| {
+        distro.id == maquina.distro_id
+            && distro
+                .versao
+                .as_ref()
+                .is_none_or(|versao| Some(versao) == maquina.distro_versao.as_ref())
+    });
+    if !distro_validada {
+        let validadas: Vec<String> = manifesto
+            .distros
+            .iter()
+            .map(|d| match &d.versao {
+                Some(versao) => format!("{} {versao}", d.id),
+                None => d.id.clone(),
+            })
+            .collect();
+        let aqui = match &maquina.distro_versao {
+            Some(versao) => format!("{} {versao}", maquina.distro_id),
+            None => maquina.distro_id.clone(),
+        };
+        pendencias.push(format!(
+            "o rolê foi validado em {}, e esta máquina é {aqui}",
+            validadas.join(", ")
+        ));
+    }
+    let requisitos = &manifesto.requisitos;
+    if !requisitos.arquiteturas.contains(&maquina.arquitetura) {
+        pendencias.push(format!(
+            "o rolê pede a arquitetura {}, e esta máquina é {}",
+            requisitos.arquiteturas.join(" ou "),
+            maquina.arquitetura
+        ));
+    }
+    if maquina.memoria_mib < requisitos.memoria_mib {
+        pendencias.push(format!(
+            "o rolê pede {} MiB de memória, e esta máquina tem {} MiB",
+            requisitos.memoria_mib, maquina.memoria_mib
+        ));
+    }
+    if maquina.disco_livre_mib < requisitos.disco_mib {
+        pendencias.push(format!(
+            "o rolê pede {} MiB livres em /, e há {} MiB",
+            requisitos.disco_mib, maquina.disco_livre_mib
+        ));
+    }
+    for (i, passo) in manifesto.passos.iter().enumerate() {
+        let Passo::Pacotes(pacotes) = passo else {
+            continue;
+        };
+        match maquina.gerenciador {
+            None => {
+                pendencias
+                    .push("o bora não conhece o gerenciador de pacotes desta distro".to_string());
+                break;
+            }
+            Some(gerenciador) if pacotes.do_gerenciador(gerenciador).is_empty() => {
+                pendencias.push(format!(
+                    "o passo {} não diz os pacotes para o {}",
+                    i + 1,
+                    gerenciador.nome()
+                ));
+            }
+            Some(_) => {}
+        }
+    }
+    pendencias
+}
+
+/// Um rolê que passou pela validação. Só [`interpretar`] e [`ler`] criam
+/// um, e por isso quem recebe um `Role` pode confiar no formato
+/// (fronteira 3 de `docs/architecture.md`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Role(Manifesto);
+
+impl Role {
+    /// O manifesto validado.
+    pub fn manifesto(&self) -> &Manifesto {
+        &self.0
+    }
+}
+
+/// Por que um rolê foi recusado.
+#[derive(Debug)]
+pub enum ErroDoRole {
+    /// O arquivo não pôde ser lido.
+    Leitura { caminho: PathBuf, causa: io::Error },
+    /// O arquivo passa do tamanho aceito.
+    Grande { caminho: PathBuf },
+    /// O texto não é TOML, ou não tem a forma do manifesto. A mensagem do
+    /// leitor de TOML diz a linha e o campo.
+    Forma(String),
+    /// O manifesto é de uma versão do formato que este `bora` não conhece.
+    Formato(u32),
+    /// A forma está certa, mas valores fogem das regras. Vêm todos de uma
+    /// vez, para a pessoa corrigir tudo numa volta.
+    Problemas(Vec<String>),
+}
+
+impl fmt::Display for ErroDoRole {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Leitura { caminho, causa } => {
+                write!(f, "não consegui ler {}: {causa}", caminho.display())
+            }
+            Self::Grande { caminho } => write!(
+                f,
+                "{} passa de {} MiB, o maior manifesto aceito",
+                caminho.display(),
+                LIMITE_DO_MANIFESTO / 1024 / 1024
+            ),
+            Self::Forma(mensagem) => write!(f, "o manifesto foge do formato: {mensagem}"),
+            Self::Formato(versao) => write!(
+                f,
+                "o manifesto é do formato {versao}, e este bora só conhece o formato {FORMATO}"
+            ),
+            Self::Problemas(problemas) => {
+                write!(f, "o manifesto foge das regras do formato:")?;
+                for problema in problemas {
+                    write!(f, "\n  - {problema}")?;
+                }
+                Ok(())
+            }
+        }
+    }
+}
+
+impl std::error::Error for ErroDoRole {}
+
+/// Lê o rolê de uma pasta (procura o `role.toml` dentro dela) ou do próprio
+/// manifesto, e valida.
+///
+/// Falha quando o arquivo não abre, passa de [`LIMITE_DO_MANIFESTO`] ou foge
+/// do formato; o erro diz o que corrigir.
+pub fn ler(caminho: &Path) -> Result<Role, ErroDoRole> {
+    let caminho = if caminho.is_dir() {
+        caminho.join(NOME_DO_MANIFESTO)
+    } else {
+        caminho.to_path_buf()
+    };
+    let leitura = |causa| ErroDoRole::Leitura {
+        caminho: caminho.clone(),
+        causa,
+    };
+    let arquivo = fs::File::open(&caminho).map_err(leitura)?;
+    // Lê um byte além do limite para saber se passou, sem ler o resto.
+    let mut bytes = Vec::new();
+    arquivo
+        .take(LIMITE_DO_MANIFESTO + 1)
+        .read_to_end(&mut bytes)
+        .map_err(leitura)?;
+    if bytes.len() as u64 > LIMITE_DO_MANIFESTO {
+        return Err(ErroDoRole::Grande { caminho });
+    }
+    let texto = String::from_utf8(bytes)
+        .map_err(|_| ErroDoRole::Forma(format!("{} não está em UTF-8", caminho.display())))?;
+    interpretar(&texto)
+}
+
+/// Interpreta e valida o texto de um manifesto.
+///
+/// A forma (campos, tipos, campo desconhecido) é conferida pelo leitor de
+/// TOML com os tipos deste módulo; as regras de cada valor, por
+/// [`validar`]. Não toca em disco.
+pub fn interpretar(texto: &str) -> Result<Role, ErroDoRole> {
+    // O formato é lido antes do resto, para um manifesto de uma versão nova
+    // ganhar a mensagem certa em vez de "campo desconhecido".
+    #[derive(Deserialize)]
+    struct SoOFormato {
+        formato: Option<u32>,
+    }
+    if let Ok(SoOFormato {
+        formato: Some(versao),
+    }) = toml::from_str::<SoOFormato>(texto)
+        && versao != FORMATO
+    {
+        return Err(ErroDoRole::Formato(versao));
+    }
+    let manifesto: Manifesto =
+        toml::from_str(texto).map_err(|erro| ErroDoRole::Forma(erro.to_string()))?;
+    let problemas = validar(&manifesto);
+    if problemas.is_empty() {
+        Ok(Role(manifesto))
+    } else {
+        Err(ErroDoRole::Problemas(problemas))
+    }
+}
+
+/// O esquema do manifesto em JSON Schema, gerado dos tipos deste módulo.
+/// É o que um autor de rolê, ou o ajuste com IA da P5, usa para saber a
+/// forma de cada campo. As regras de valor ficam em [`validar`] e na
+/// especificação.
+pub fn esquema() -> String {
+    let esquema = schemars::schema_for!(Manifesto);
+    // Serializar um valor JSON que acabou de ser gerado não falha.
+    let mut texto = serde_json::to_string_pretty(&esquema).unwrap_or_default();
+    texto.push('\n');
+    texto
+}
+
+/// Confere as regras de cada valor e devolve a lista do que está errado,
+/// vazia quando o manifesto está certo. As regras estão em
+/// `docs/specs/F-010-formato-do-role.md`.
+pub fn validar(manifesto: &Manifesto) -> Vec<String> {
+    let mut problemas = Vec::new();
+    let mut erro = |texto: String| problemas.push(texto);
+
+    if !e_identificador(&manifesto.id, 40) {
+        erro(format!(
+            "id \"{}\": use de 1 a 40 letras minúsculas sem acento, números e hífens, sem hífen nas pontas",
+            manifesto.id
+        ));
+    }
+    linha("nome", &manifesto.nome, 60, &mut erro);
+    linha("resumo", &manifesto.resumo, 120, &mut erro);
+    texto_livre("descricao", &manifesto.descricao, 10_000, &mut erro);
+
+    if manifesto.distros.is_empty() || manifesto.distros.len() > 50 {
+        erro("distros: liste de 1 a 50 distros validadas".to_string());
+    }
+    for (i, distro) in manifesto.distros.iter().enumerate() {
+        if !e_palavra(&distro.id, "._-") {
+            erro(format!(
+                "distros[{i}].id \"{}\" não é um ID de os-release",
+                distro.id
+            ));
+        }
+        if let Some(versao) = &distro.versao
+            && !e_palavra(versao, "._~-")
+        {
+            erro(format!(
+                "distros[{i}].versao \"{versao}\" não é um VERSION_ID de os-release"
+            ));
+        }
+    }
+
+    let arquiteturas = &manifesto.requisitos.arquiteturas;
+    if arquiteturas.is_empty() {
+        erro("requisitos.arquiteturas: liste ao menos uma, como \"x86_64\"".to_string());
+    }
+    for arquitetura in arquiteturas {
+        if !e_palavra(arquitetura, "_") {
+            erro(format!(
+                "requisitos.arquiteturas: \"{arquitetura}\" não é um nome de arquitetura"
+            ));
+        }
+    }
+
+    if manifesto.passos.is_empty() || manifesto.passos.len() > 200 {
+        erro("passos: o rolê precisa de 1 a 200 passos".to_string());
+    }
+    for (i, passo) in manifesto.passos.iter().enumerate() {
+        validar_passo(&format!("passos[{i}]"), passo, &mut erro);
+    }
+    problemas
+}
+
+fn validar_passo(onde: &str, passo: &Passo, erro: &mut impl FnMut(String)) {
+    match passo {
+        Passo::Pacotes(pacotes) => {
+            linha(&format!("{onde}.descricao"), &pacotes.descricao, 120, erro);
+            let listas = [
+                ("apt", &pacotes.apt),
+                ("dnf", &pacotes.dnf),
+                ("pacman", &pacotes.pacman),
+            ];
+            if listas.iter().all(|(_, lista)| lista.is_empty()) {
+                erro(format!(
+                    "{onde}: diga os pacotes de ao menos um gerenciador (apt, dnf ou pacman)"
+                ));
+            }
+            for (gerenciador, lista) in listas {
+                if lista.len() > 200 {
+                    erro(format!(
+                        "{onde}.{gerenciador}: no máximo 200 pacotes por passo"
+                    ));
+                }
+                for nome in lista {
+                    if !e_nome_de_pacote(nome) {
+                        erro(format!(
+                            "{onde}.{gerenciador}: \"{nome}\" não é um nome de pacote (letras minúsculas, números e @._+-, começando por letra ou número)"
+                        ));
+                    }
+                }
+            }
+        }
+        Passo::Arquivo(arquivo) => {
+            linha(&format!("{onde}.descricao"), &arquivo.descricao, 120, erro);
+            if let Err(motivo) = conferir_caminho(&arquivo.caminho) {
+                erro(format!(
+                    "{onde}.caminho \"{}\": {motivo}",
+                    arquivo.caminho.escape_debug()
+                ));
+            }
+            if arquivo.conteudo.len() > LIMITE_DO_CONTEUDO {
+                erro(format!("{onde}.conteudo passa de 1 MiB"));
+            }
+            if arquivo.modo > 0o777 {
+                erro(format!(
+                    "{onde}.modo 0o{:o}: nada acima de 0o777, sem setuid, setgid nem sticky",
+                    arquivo.modo
+                ));
+            }
+        }
+        Passo::Comando(comando) => {
+            linha(&format!("{onde}.descricao"), &comando.descricao, 120, erro);
+            for (nome, argv) in [
+                ("aplicar", &comando.aplicar),
+                ("conferir", &comando.conferir),
+                ("desfazer", &comando.desfazer),
+            ] {
+                if let Err(motivo) = conferir_comando(argv) {
+                    erro(format!("{onde}.{nome}: {motivo}"));
+                }
+            }
+        }
+    }
+}
+
+/// Um texto de uma linha, com tamanho e sem caractere de controle.
+fn linha(campo: &str, texto: &str, limite: usize, erro: &mut impl FnMut(String)) {
+    if texto.trim().is_empty() {
+        erro(format!("{campo} está vazio"));
+    } else if texto.chars().count() > limite {
+        erro(format!("{campo} passa de {limite} caracteres"));
+    } else if texto.chars().any(e_caractere_proibido) {
+        erro(format!(
+            "{campo} tem quebra de linha ou caractere de controle, e precisa ser uma linha só"
+        ));
+    }
+}
+
+/// Um texto de várias linhas: aceita quebra de linha e tabulação, e mais
+/// nenhum caractere de controle.
+fn texto_livre(campo: &str, texto: &str, limite: usize, erro: &mut impl FnMut(String)) {
+    if texto.trim().is_empty() {
+        erro(format!("{campo} está vazio"));
+    } else if texto.chars().count() > limite {
+        erro(format!("{campo} passa de {limite} caracteres"));
+    } else if texto
+        .chars()
+        .any(|letra| letra != '\n' && letra != '\t' && e_caractere_proibido(letra))
+    {
+        erro(format!("{campo} tem caractere de controle"));
+    }
+}
+
+/// Os caracteres que nunca vão para a tela: os de controle, que podem
+/// mandar comandos ao terminal, e os que invertem a direção do texto e
+/// escondem o que ele diz. O texto do rolê vem de fora (D-025).
+pub fn e_caractere_proibido(letra: char) -> bool {
+    letra.is_control()
+        || matches!(letra, '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+}
+
+/// `a-z`, `0-9` e hífens no meio, com o tamanho dado.
+fn e_identificador(texto: &str, limite: usize) -> bool {
+    !texto.is_empty()
+        && texto.len() <= limite
+        && !texto.starts_with('-')
+        && !texto.ends_with('-')
+        && texto
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+/// Letras ASCII, números e os sinais dados, até 64 caracteres, começando
+/// por letra ou número.
+fn e_palavra(texto: &str, sinais: &str) -> bool {
+    texto.len() <= 64
+        && texto
+            .bytes()
+            .next()
+            .is_some_and(|b| b.is_ascii_alphanumeric())
+        && texto
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || sinais.as_bytes().contains(&b))
+}
+
+/// O nome de um pacote no apt, no dnf ou no pacman. Começar por letra ou
+/// número impede que o nome vire uma opção do gerenciador.
+pub fn e_nome_de_pacote(nome: &str) -> bool {
+    nome.len() <= 128
+        && nome
+            .bytes()
+            .next()
+            .is_some_and(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+        && nome
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"@._+-".contains(&b))
+}
+
+/// As regras do caminho de um passo `arquivo`: absoluto ou na pasta
+/// pessoal, com nome de arquivo, e sem trecho vazio, `.` ou `..`, que
+/// fariam o caminho escrito diferir do caminho revisado.
+fn conferir_caminho(caminho: &str) -> Result<(), &'static str> {
+    let resto = if let Some(resto) = caminho.strip_prefix("~/") {
+        resto
+    } else if let Some(resto) = caminho.strip_prefix('/') {
+        resto
+    } else {
+        return Err("comece por / ou por ~/");
+    };
+    if caminho.len() > 4096 {
+        return Err("passa de 4096 bytes");
+    }
+    if caminho.chars().any(e_caractere_proibido) {
+        return Err("tem caractere de controle");
+    }
+    if resto.is_empty() || resto.ends_with('/') {
+        return Err("falta o nome do arquivo no fim");
+    }
+    if resto
+        .split('/')
+        .any(|trecho| trecho.is_empty() || trecho == "." || trecho == "..")
+    {
+        return Err("tem trecho vazio, \".\" ou \"..\"");
+    }
+    Ok(())
+}
+
+/// As regras de um comando: o programa e até 100 argumentos, sem
+/// caractere de controle (um NUL cortaria o argumento, e os outros
+/// enganariam a revisão).
+fn conferir_comando(argv: &[String]) -> Result<(), &'static str> {
+    match argv.first() {
+        None => Err("está vazio; escreva o programa e os argumentos numa lista"),
+        Some(programa) if programa.trim().is_empty() => Err("o programa está vazio"),
+        Some(_) if argv.len() > 101 => Err("passa de 100 argumentos"),
+        Some(_) if argv.iter().any(|arg| arg.chars().any(e_caractere_proibido)) => {
+            Err("tem caractere de controle")
+        }
+        Some(_) => Ok(()),
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod testes {
+    use super::*;
+
+    /// Um manifesto certo, com um passo de cada tipo.
+    pub(crate) const EXEMPLO: &str = r#"
+formato = 1
+id = "exemplo"
+nome = "Exemplo"
+resumo = "Um rolê pequeno para os testes"
+descricao = """
+Instala um editor, escreve um arquivo de configuração
+e liga um serviço.
+"""
+
+[[distros]]
+id = "ubuntu"
+versao = "24.04"
+
+[[distros]]
+id = "arch"
+
+[requisitos]
+arquiteturas = ["x86_64"]
+memoria_mib = 1024
+
+[[passos]]
+tipo = "pacotes"
+descricao = "Instala o editor"
+apt = ["vim"]
+dnf = ["vim-enhanced"]
+pacman = ["vim"]
+
+[[passos]]
+tipo = "arquivo"
+descricao = "Configura o editor"
+caminho = "~/.vimrc"
+conteudo = "set number\n"
+modo = 0o600
+
+[[passos]]
+tipo = "comando"
+descricao = "Liga o serviço de horário"
+aplicar = ["systemctl", "enable", "--now", "systemd-timesyncd"]
+conferir = ["systemctl", "is-enabled", "systemd-timesyncd"]
+desfazer = ["systemctl", "disable", "--now", "systemd-timesyncd"]
+"#;
+
+    fn problemas(texto: &str) -> Vec<String> {
+        match interpretar(texto) {
+            Err(ErroDoRole::Problemas(lista)) => lista,
+            outro => panic!("esperava problemas de valor, veio {outro:?}"),
+        }
+    }
+
+    #[test]
+    fn f010_le_um_manifesto_com_os_tres_tipos_de_passo() {
+        let role = interpretar(EXEMPLO).expect("o exemplo é válido");
+        let manifesto = role.manifesto();
+        assert_eq!(manifesto.id, "exemplo");
+        assert_eq!(manifesto.distros.len(), 2);
+        assert_eq!(manifesto.distros[1].versao, None);
+        assert_eq!(manifesto.requisitos.disco_mib, 0);
+        assert_eq!(manifesto.passos.len(), 3);
+        match &manifesto.passos[1] {
+            Passo::Arquivo(arquivo) => {
+                assert_eq!(arquivo.caminho, "~/.vimrc");
+                assert_eq!(arquivo.modo, 0o600);
+            }
+            outro => panic!("esperava arquivo, veio {outro:?}"),
+        }
+    }
+
+    #[test]
+    fn f011_campo_desconhecido_e_recusado_com_o_nome_dele() {
+        let texto = EXEMPLO.replace("memoria_mib = 1024", "memoria_mib = 1024\nswap = 2");
+        let erro = interpretar(&texto).unwrap_err().to_string();
+        assert!(erro.contains("swap"), "{erro}");
+
+        // Também dentro de um passo, onde o tipo decide os campos.
+        let texto = EXEMPLO.replace("modo = 0o600", "modo = 0o600\ndono = \"root\"");
+        let erro = interpretar(&texto).unwrap_err().to_string();
+        assert!(erro.contains("dono"), "{erro}");
+    }
+
+    #[test]
+    fn f011_tipo_de_passo_desconhecido_e_recusado() {
+        let texto = EXEMPLO.replace("tipo = \"comando\"", "tipo = \"shell\"");
+        assert!(matches!(interpretar(&texto), Err(ErroDoRole::Forma(_))));
+    }
+
+    #[test]
+    fn f018_formato_de_outra_versao_diz_as_duas_versoes() {
+        let texto = EXEMPLO.replace("formato = 1", "formato = 2\ncampo_novo = true");
+        let erro = interpretar(&texto).unwrap_err();
+        assert!(matches!(erro, ErroDoRole::Formato(2)));
+        assert!(erro.to_string().contains("formato 2"));
+        assert!(erro.to_string().contains("formato 1"));
+    }
+
+    #[test]
+    fn f011_valores_errados_vem_todos_de_uma_vez() {
+        let texto = EXEMPLO
+            .replace("id = \"exemplo\"", "id = \"Exemplo!\"")
+            .replace("apt = [\"vim\"]", "apt = [\"--force-yes\"]")
+            .replace("~/.vimrc", "~/../.vimrc")
+            .replace("modo = 0o600", "modo = 0o4755")
+            .replace(
+                "[\"systemctl\", \"is-enabled\", \"systemd-timesyncd\"]",
+                "[]",
+            );
+        let lista = problemas(&texto);
+        assert_eq!(lista.len(), 5, "{lista:#?}");
+        assert!(lista[0].starts_with("id"));
+        assert!(lista.iter().any(|p| p.contains("--force-yes")));
+        assert!(lista.iter().any(|p| p.contains("\"..\"")));
+        assert!(lista.iter().any(|p| p.contains("0o4755")));
+        assert!(lista.iter().any(|p| p.starts_with("passos[2].conferir")));
+    }
+
+    #[test]
+    fn f011_texto_que_vai_para_a_tela_nao_aceita_controle_nem_inversao() {
+        // Um ESC pode mandar comandos ao terminal; o U+202E inverte o texto.
+        let texto = EXEMPLO.replace("Um rolê pequeno", "Um rolê \\u001b[2J pequeno");
+        assert!(problemas(&texto)[0].starts_with("resumo"));
+        let texto = EXEMPLO.replace("Instala o editor", "Instala \\u202e o editor");
+        assert!(problemas(&texto)[0].starts_with("passos[0].descricao"));
+        // A descrição completa aceita quebra de linha, mas não NUL.
+        let texto = EXEMPLO.replace("e liga um serviço.", "e liga \\u0000 um serviço.");
+        assert!(problemas(&texto)[0].starts_with("descricao"));
+    }
+
+    #[test]
+    fn f011_caminhos_de_arquivo() {
+        for certo in ["/etc/bora.conf", "~/.config/bora/x.toml", "/a b/ç"] {
+            assert_eq!(conferir_caminho(certo), Ok(()), "{certo}");
+        }
+        for errado in [
+            "relativo.txt",
+            "~",
+            "~/",
+            "/",
+            "/etc/",
+            "/etc//x",
+            "/etc/./x",
+            "/etc/../x",
+            "~user/x",
+            "/etc/x\n",
+        ] {
+            assert!(conferir_caminho(errado).is_err(), "{errado:?}");
+        }
+    }
+
+    #[test]
+    fn f011_nomes_de_pacote() {
+        for certo in [
+            "vim",
+            "g++",
+            "python3.12",
+            "lib32-glibc",
+            "0ad",
+            "gtk+3.0",
+            "a@b",
+        ] {
+            assert!(e_nome_de_pacote(certo), "{certo}");
+        }
+        for errado in ["", "-y", "Vim", "vim;rm", "vim tmux", "../x", "@x", ".x"] {
+            assert!(!e_nome_de_pacote(errado), "{errado:?}");
+        }
+    }
+
+    #[test]
+    fn f011_entrada_quebrada_nao_derruba_o_bora() {
+        let quebradas = [
+            "",
+            "\u{0}\u{1}",
+            "formato = \"um\"",
+            "[[[",
+            "formato = 1",
+            "passos = 5",
+            &EXEMPLO[..EXEMPLO.len() / 2],
+            &"[a]\n".repeat(1000),
+        ];
+        for texto in quebradas {
+            assert!(interpretar(texto).is_err(), "{texto:?}");
+        }
+    }
+
+    fn maquina() -> Maquina {
+        Maquina {
+            distro_id: "ubuntu".to_string(),
+            distro_versao: Some("24.04".to_string()),
+            arquitetura: "x86_64".to_string(),
+            memoria_mib: 4096,
+            disco_livre_mib: 10_000,
+            gerenciador: Some(Gerenciador::Apt),
+        }
+    }
+
+    #[test]
+    fn f017_a_maquina_que_atende_nao_tem_pendencia() {
+        let role = interpretar(EXEMPLO).unwrap();
+        assert_eq!(conferir_maquina(&role, &maquina()), Vec::<String>::new());
+        // O Arch do exemplo não tem versão: qualquer uma serve.
+        let arch = Maquina {
+            distro_id: "arch".to_string(),
+            distro_versao: None,
+            gerenciador: Some(Gerenciador::Pacman),
+            ..maquina()
+        };
+        assert_eq!(conferir_maquina(&role, &arch), Vec::<String>::new());
+    }
+
+    #[test]
+    fn f017_cada_requisito_que_falta_vira_uma_pendencia() {
+        let role = interpretar(EXEMPLO).unwrap();
+        let fraca = Maquina {
+            distro_versao: Some("22.04".to_string()),
+            arquitetura: "aarch64".to_string(),
+            memoria_mib: 512,
+            ..maquina()
+        };
+        let pendencias = conferir_maquina(&role, &fraca);
+        assert_eq!(pendencias.len(), 3, "{pendencias:#?}");
+        assert!(pendencias[0].contains("ubuntu 24.04, arch"));
+        assert!(pendencias[0].contains("ubuntu 22.04"));
+        assert!(pendencias[1].contains("aarch64"));
+        assert!(pendencias[2].contains("1024 MiB"));
+    }
+
+    #[test]
+    fn f017_passo_sem_pacotes_para_o_gerenciador_da_maquina() {
+        let texto = EXEMPLO.replace("dnf = [\"vim-enhanced\"]\n", "");
+        let role = interpretar(&texto).unwrap();
+        let fedora = Maquina {
+            distro_id: "fedora".to_string(),
+            distro_versao: Some("43".to_string()),
+            gerenciador: Some(Gerenciador::Dnf),
+            ..maquina()
+        };
+        let pendencias = conferir_maquina(&role, &fedora);
+        assert!(
+            pendencias
+                .iter()
+                .any(|p| p == "o passo 1 não diz os pacotes para o dnf")
+        );
+    }
+
+    #[test]
+    fn f017_o_gerenciador_vem_do_id_ou_do_id_like() {
+        let nada: Vec<String> = Vec::new();
+        assert_eq!(
+            Gerenciador::da_distro("debian", &nada),
+            Some(Gerenciador::Apt)
+        );
+        assert_eq!(
+            Gerenciador::da_distro("arch", &nada),
+            Some(Gerenciador::Pacman)
+        );
+        let mint = vec!["ubuntu".to_string(), "debian".to_string()];
+        assert_eq!(
+            Gerenciador::da_distro("linuxmint", &mint),
+            Some(Gerenciador::Apt)
+        );
+        let alma = vec![
+            "rhel".to_string(),
+            "centos".to_string(),
+            "fedora".to_string(),
+        ];
+        assert_eq!(
+            Gerenciador::da_distro("almalinux", &alma),
+            Some(Gerenciador::Dnf)
+        );
+        assert_eq!(Gerenciador::da_distro("void", &nada), None);
+    }
+
+    #[test]
+    fn f018_o_esquema_descreve_os_campos_e_os_tipos_de_passo() {
+        let esquema: serde_json::Value =
+            serde_json::from_str(&esquema()).expect("o esquema é JSON");
+        let campos = &esquema["properties"];
+        for campo in [
+            "formato",
+            "id",
+            "nome",
+            "resumo",
+            "descricao",
+            "distros",
+            "requisitos",
+            "passos",
+        ] {
+            assert!(campos.get(campo).is_some(), "falta {campo}");
+        }
+        assert_eq!(esquema["additionalProperties"], false);
+        let texto = esquema.to_string();
+        for tipo in ["\"pacotes\"", "\"arquivo\"", "\"comando\""] {
+            assert!(texto.contains(tipo), "falta o tipo {tipo}");
+        }
+    }
+
+    #[test]
+    fn f018_o_esquema_publicado_esta_em_dia_com_o_codigo() {
+        // O arquivo em docs/specs é o que um autor de rolê lê. Se este teste
+        // falhar, rode `BORA_ATUALIZAR_ESQUEMA=1 cargo test f018` e confira
+        // a diferença no pull request.
+        let caminho = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/docs/specs/esquema-do-role.json"
+        );
+        if std::env::var_os("BORA_ATUALIZAR_ESQUEMA").is_some() {
+            fs::write(caminho, esquema()).expect("gravar o esquema");
+        }
+        let publicado = fs::read_to_string(caminho).expect("o esquema publicado existe");
+        assert_eq!(publicado, esquema());
+    }
+
+    #[test]
+    fn f011_le_da_pasta_e_recusa_arquivo_grande() {
+        let pasta = std::env::temp_dir().join(format!("bora-role-{}", std::process::id()));
+        fs::create_dir_all(&pasta).unwrap();
+        fs::write(pasta.join(NOME_DO_MANIFESTO), EXEMPLO).unwrap();
+        assert!(ler(&pasta).is_ok());
+
+        let grande = pasta.join("grande.toml");
+        let arquivo = fs::File::create(&grande).unwrap();
+        arquivo.set_len(LIMITE_DO_MANIFESTO + 1).unwrap();
+        assert!(matches!(ler(&grande), Err(ErroDoRole::Grande { .. })));
+        assert!(matches!(
+            ler(&pasta.join("nao-existe")),
+            Err(ErroDoRole::Leitura { .. })
+        ));
+        fs::remove_dir_all(&pasta).unwrap();
+    }
+}

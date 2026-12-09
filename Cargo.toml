@@ -16,9 +16,22 @@ homepage = "https://brahm.github.io/linux-para-todos-os-roles/"
 # e não pelo crates.io.
 publish = false
 
-# Nenhuma dependência ainda: o esqueleto usa só a biblioteca padrão. Cada
-# dependência nova precisa do motivo no pull request (docs/engineering.md).
+# Cada dependência tem o motivo ao lado e no pull request que a trouxe
+# (docs/engineering.md). Todas são MIT ou Apache-2.0, que cabem na 0BSD.
 [dependencies]
+# Lê o manifesto TOML do rolê direto para os tipos de `role`, recusando
+# campo desconhecido (F-011, D-039).
+serde = { version = "1.0.230", features = ["derive"] }
+toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
+# Gera o esquema do rolê em JSON Schema a partir dos mesmos tipos, para o
+# esquema e a validação nunca divergirem (F-018, D-031, D-039).
+schemars = "1.2.3"
+# Grava e lê o registro do que um rolê fez (F-012), e escreve o esquema.
+serde_json = "1.0.157"
+# Chamadas do sistema sem `unsafe`: abrir cada trecho do caminho sem seguir
+# link simbólico (F-015, D-010), trocar o dono, travar o registro e ler a
+# arquitetura e o disco livre da máquina (F-017).
+rustix = { version = "1.1.6", features = ["fs", "process", "system"] }
 
 [lints.rust]
 # O `bora` roda como root na máquina dos outros: nada de código inseguro.
