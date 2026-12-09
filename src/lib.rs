@@ -7,8 +7,10 @@
 //! abrir um terminal.
 //!
 //! As partes e as fronteiras entre elas estão em `docs/architecture.md`.
-//! Hoje existem duas: [`cli`], a única que lê argumentos e escreve na tela,
-//! e [`inventario`], que olha a máquina e devolve dados.
+//! Hoje existem seis: [`cli`] e [`menus`], as únicas que leem argumentos e
+//! escrevem na tela; [`inventario`], que olha a máquina; [`role`], o formato
+//! e a validação do rolê; [`executor`], que aplica, confere e desfaz; e
+//! [`arquivos`], a escrita em disco que recusa links simbólicos.
 
 pub mod arquivos;
 pub mod cli;

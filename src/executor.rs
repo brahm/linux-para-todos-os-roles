@@ -1414,6 +1414,66 @@ desfazer = ["desliga", "servico"]
         );
     }
 
+    /// Um sistema que só anota os comandos e responde que deu certo.
+    #[derive(Default)]
+    struct Gravador(Vec<String>);
+
+    impl Sistema for Gravador {
+        fn consultar(&mut self, argv: &[String]) -> io::Result<Saida> {
+            self.0.push(argv.join(" "));
+            Ok(Saida {
+                sucesso: true,
+                codigo: Some(0),
+                texto: "installed\n".to_string(),
+            })
+        }
+
+        fn mudar(&mut self, argv: &[String], _: &[(&str, &str)]) -> io::Result<Saida> {
+            self.consultar(argv)
+        }
+    }
+
+    #[test]
+    fn f012_os_comandos_de_cada_gerenciador() {
+        let nomes = ["vim".to_string(), "git".to_string()];
+        let esperados = [
+            (
+                Gerenciador::Apt,
+                vec![
+                    "dpkg-query -W -f=${db:Status-Status} vim",
+                    "apt-get update",
+                    "apt-get install -y vim git",
+                    "dpkg --dry-run --remove vim git",
+                    "apt-get remove -y vim git",
+                ],
+            ),
+            (
+                Gerenciador::Dnf,
+                vec![
+                    "rpm -q --quiet vim",
+                    "dnf install -y vim git",
+                    "rpm -e --test vim git",
+                    "dnf remove -y vim git",
+                ],
+            ),
+            (
+                Gerenciador::Pacman,
+                vec![
+                    "pacman -Qq vim",
+                    "pacman -S --needed --noconfirm vim git",
+                    "pacman -Rs --noconfirm vim git",
+                ],
+            ),
+        ];
+        for (gerenciador, esperado) in esperados {
+            let mut sistema = Gravador::default();
+            assert!(instalado(&mut sistema, gerenciador, "vim").unwrap());
+            instalar(&mut sistema, gerenciador, &nomes).unwrap();
+            remover(&mut sistema, gerenciador, &nomes).unwrap();
+            assert_eq!(sistema.0, esperado, "{gerenciador:?}");
+        }
+    }
+
     #[test]
     fn f012_registro_quebrado_vira_erro_e_nao_panico() {
         let (_pasta, contexto, mut sistema) = maquina("executor-registro-quebrado");
