@@ -50,10 +50,17 @@ confirmação, para scripts e testes.
   existia (com as permissões e o dono), o conteúdo escrito, e o comando
   que desfaz.
 - AC-6. Um passo de pacotes só instala o que falta. No apt, roda
-  `apt-get update` antes, com `DEBIAN_FRONTEND=noninteractive`.
-- AC-7. Um arquivo que já existia mantém o dono. Um arquivo novo na pasta
-  pessoal, e as pastas criadas para ele, ficam com a pessoa que chamou o
-  `sudo`; fora dela, com o root.
+  `apt-get update` antes, com `DEBIAN_FRONTEND=noninteractive`. Antes de
+  gravar o passo, cada nome que falta precisa ter uma ficha com o nome
+  exato (`apt-cache show`, `dnf info`, `pacman -Si`), porque o `apt-get`
+  lê como expressão regular um nome com `.` ou `+` que não existe
+  (S-011). Depois do install, cada nome precisa estar instalado, ou o
+  passo falha (B-012).
+- AC-7. Um arquivo que já existia mantém o dono. Um arquivo que já
+  existia com setuid, setgid ou sticky não é trocado, e o passo falha
+  antes de mexer nele: o desfazer não devolveria esses bits (B-011). Um
+  arquivo novo na pasta pessoal, e as pastas criadas para ele, ficam com
+  a pessoa que chamou o `sudo`; fora dela, com o root.
 - AC-8. O primeiro passo que falha para a aplicação. O registro fica como
   interrompido, e a mensagem diz como voltar: `sudo bora desfazer`. Se
   parou antes de mudar qualquer coisa, a aplicação fica como desfeita,
@@ -95,7 +102,9 @@ confirmação, para scripts e testes.
   que diz onde está a cópia do que existia antes. Apagá-lo perderia o
   trabalho de alguém.
 - AC-14. Um passo que falha não para os outros. Ele fica no registro, a
-  mensagem diz qual e por quê, e um novo `desfazer` tenta de novo.
+  mensagem diz qual e por quê, e um novo `desfazer` tenta de novo. A
+  mensagem usa o número do passo no rolê, o mesmo em toda tentativa
+  (B-011).
 - AC-15. Uma pasta de aplicação sem registro, de um `bora` que caiu antes
   de gravar o primeiro, é pulada. Desfazer duas vezes desfaz as duas últimas aplicações, da mais
   nova para a mais velha.
@@ -165,6 +174,11 @@ Desfeita, a aplicação continua no registro, marcada como desfeita.
   ficaram com ela; com `~/.config` trocado por um link para `/etc`, o
   passo foi recusado e nada foi escrito em `/etc`. A validação nas quatro
   distros é a da P2 (C-010, C-011).
+- A cada pull request, `tests/conteiner/testar.sh` aplica, confere e
+  desfaz de verdade, como root, um rolê com um passo de cada tipo, num
+  contêiner do Ubuntu 24.04 e 26.04, do Debian 13, do Fedora 45 e do
+  Arch (C-010), e confere que um nome de pacote inexato (`tre.e`) é
+  recusado antes de instalar.
 
 ## O que foi assumido
 

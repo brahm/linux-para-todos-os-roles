@@ -47,9 +47,10 @@ pub trait Sistema {
     /// como instalar pacotes. `ambiente` soma variáveis às que já existem.
     fn mudar(&mut self, argv: &[String], ambiente: &[(&str, &str)]) -> io::Result<Saida>;
 
-    /// Roda um ensaio do gerenciador de pacotes, que não muda nada, na
-    /// conta do `bora` e com `LC_ALL=C`, e devolve a saída padrão e a de
-    /// erro juntas: é nelas que o gerenciador diz por que recusou.
+    /// Roda um ensaio ou uma consulta do gerenciador de pacotes, que não
+    /// muda nada, na conta do `bora` e com `LC_ALL=C`, e devolve a saída
+    /// padrão e a de erro juntas: é nelas que o gerenciador diz por que
+    /// recusou, e as chaves da ficha de um pacote ficam em inglês.
     fn ensaiar(&mut self, argv: &[String]) -> io::Result<Saida>;
 }
 
@@ -196,6 +197,19 @@ pub struct Registro {
     /// quando vazio, e um registro antigo, sem ele, continua válido.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pendencias: Vec<String>,
+    /// O número no rolê de cada item de `passos`, para as mensagens de um
+    /// desfazer repetido falarem do mesmo passo que a primeira tentativa.
+    /// Vazio quer dizer 1, 2, 3...: o aplicar grava um item por passo, em
+    /// ordem, e só o desfazer que deixa passos para trás preenche a lista.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub numeros: Vec<usize>,
+}
+
+impl Registro {
+    /// O número no rolê do item `i` de `passos`, contado de 1.
+    fn numero_do_passo(&self, i: usize) -> usize {
+        self.numeros.get(i).copied().unwrap_or(i + 1)
+    }
 }
 
 /// Em que pé está uma aplicação.
@@ -267,6 +281,16 @@ pub enum ErroDoExecutor {
     Dependem { pacotes: Vec<String> },
     /// O registro não pôde ser lido ou gravado.
     Registro(String),
+    /// O arquivo que o passo trocaria tem setuid, setgid ou sticky. O
+    /// desfazer não devolveria esses bits, e um programa com setuid é
+    /// assunto de segurança demais para um rolê mexer (B-011).
+    BitsEspeciais(PathBuf),
+    /// O gerenciador não conhece um pacote com exatamente esse nome, ou
+    /// ele não ficou instalado depois do install (S-011, B-012).
+    PacoteNaoExiste {
+        nome: String,
+        gerenciador: Gerenciador,
+    },
 }
 
 impl fmt::Display for ErroDoExecutor {
@@ -290,6 +314,16 @@ impl fmt::Display for ErroDoExecutor {
                 pacotes.join(", ")
             ),
             Self::Registro(texto) => write!(f, "o registro do bora: {texto}"),
+            Self::PacoteNaoExiste { nome, gerenciador } => write!(
+                f,
+                "o {} não tem um pacote chamado exatamente {nome}, ou ele não ficou instalado",
+                gerenciador.nome()
+            ),
+            Self::BitsEspeciais(caminho) => write!(
+                f,
+                "{} tem setuid, setgid ou sticky, e o bora não troca um arquivo assim",
+                caminho.display()
+            ),
         }
     }
 }
@@ -363,6 +397,7 @@ pub fn aplicar(
         estado: Estado::EmAndamento,
         passos: Vec::new(),
         pendencias: Vec::new(),
+        numeros: Vec::new(),
     };
     salvar(&pasta, &registro)?;
 
@@ -425,18 +460,29 @@ fn aplicar_passo(
                     faltam.push(nome.clone());
                 }
             }
+            // Um nome que não existe é recusado antes de o passo entrar no
+            // registro: o passo não mudou nada, e não há o que desfazer.
+            if !faltam.is_empty() {
+                preparar(sistema, gerenciador, &faltam, lista_atualizada)?;
+            }
             registro.passos.push(Feito::Pacotes {
                 gerenciador,
                 instalados: faltam.clone(),
             });
             salvar(pasta, registro)?;
             if !faltam.is_empty() {
-                instalar(sistema, gerenciador, &faltam, lista_atualizada)?;
+                instalar(sistema, gerenciador, &faltam)?;
             }
         }
         Passo::Arquivo(arquivo) => {
             let destino = contexto.caminho(&arquivo.caminho);
             let antes = arquivos::ler(&destino, LIMITE_DA_COPIA)?;
+            if antes
+                .as_ref()
+                .is_some_and(|(_, metadados)| metadados.modo & 0o7000 != 0)
+            {
+                return Err(ErroDoExecutor::BitsEspeciais(destino));
+            }
             let copia = match &antes {
                 Some((conteudo, _)) => {
                     let nome = format!("copia-{indice}");
@@ -681,8 +727,9 @@ pub fn desfazer(
             descricao: linha_de_desfazer(feito),
         });
         if let Err(erro) = desfazer_passo(feito, &pasta, sistema, avisar, &mut pendencias) {
-            falhas.push(format!("passo {}: {erro}", i + 1));
-            sobraram.push(feito.clone());
+            let numero = registro.numero_do_passo(i);
+            falhas.push(format!("passo {numero}: {erro}"));
+            sobraram.push((numero, feito.clone()));
         }
     }
     sobraram.reverse();
@@ -691,7 +738,7 @@ pub fn desfazer(
     } else {
         Estado::Interrompido
     };
-    registro.passos = sobraram;
+    (registro.numeros, registro.passos) = sobraram.into_iter().unzip();
     registro.pendencias.extend(pendencias.iter().cloned());
     salvar(&pasta, &registro)?;
     Ok(Some(Desfeito {
@@ -827,11 +874,35 @@ fn instalado(
 /// O apt não pode parar para perguntar nada no meio do rolê.
 const AMBIENTE_DO_APT: &[(&str, &str)] = &[("DEBIAN_FRONTEND", "noninteractive")];
 
-fn instalar(
+/// Deixa o gerenciador pronto para instalar `nomes`: atualiza a lista do
+/// apt, uma vez por aplicação, e confere que cada nome existe exatamente.
+/// O apt-get lê como expressão regular um nome com "." ou "+" que não
+/// existe, e instalaria pacotes que a revisão não mostrou (S-011).
+fn preparar(
     sistema: &mut dyn Sistema,
     gerenciador: Gerenciador,
     nomes: &[String],
     lista_atualizada: &mut bool,
+) -> Result<(), ErroDoExecutor> {
+    if gerenciador == Gerenciador::Apt && !*lista_atualizada {
+        // A lista de pacotes de uma máquina recém-instalada pode estar
+        // velha, e o install falha sem ela.
+        let atualizar = com_nomes(&["apt-get", "update"], &[]);
+        exigir(sistema.mudar(&atualizar, AMBIENTE_DO_APT), &atualizar)?;
+        *lista_atualizada = true;
+    }
+    for nome in nomes {
+        existe(sistema, gerenciador, nome)?;
+    }
+    Ok(())
+}
+
+/// Instala os pacotes, já preparados por [`preparar`], e confere que cada
+/// nome ficou instalado.
+fn instalar(
+    sistema: &mut dyn Sistema,
+    gerenciador: Gerenciador,
+    nomes: &[String],
 ) -> Result<(), ErroDoExecutor> {
     let (argv, ambiente): (&[&str], &[(&str, &str)]) = match gerenciador {
         Gerenciador::Apt => (&["apt-get", "install", "-y"], AMBIENTE_DO_APT),
@@ -839,15 +910,56 @@ fn instalar(
         // shortcut: sem -Sy, a base velha do pacman faz o download falhar; trocar quando o rolê do MVP for validado no Arch (P2), sem nunca usar -Sy sem -u.
         Gerenciador::Pacman => (&["pacman", "-S", "--needed", "--noconfirm"], &[]),
     };
-    if gerenciador == Gerenciador::Apt && !*lista_atualizada {
-        // A lista de pacotes de uma máquina recém-instalada pode estar
-        // velha, e o install falha sem ela.
-        let atualizar = com_nomes(&["apt-get", "update"], &[]);
-        exigir(sistema.mudar(&atualizar, ambiente), &atualizar)?;
-        *lista_atualizada = true;
-    }
     let argv = com_nomes(argv, nomes);
-    exigir(sistema.mudar(&argv, ambiente), &argv)
+    exigir(sistema.mudar(&argv, ambiente), &argv)?;
+    for nome in nomes {
+        if !instalado(sistema, gerenciador, nome)? {
+            return Err(ErroDoExecutor::PacoteNaoExiste {
+                nome: nome.clone(),
+                gerenciador,
+            });
+        }
+    }
+    Ok(())
+}
+
+/// Confere que o gerenciador conhece um pacote com exatamente esse nome,
+/// pela ficha dele ("Package: nome" no apt, "Name : nome" no dnf e no
+/// pacman). Roda pelo `ensaiar`, como root e em `LC_ALL=C`, porque o dnf
+/// precisa do cache do root e as chaves da ficha mudam com o idioma.
+fn existe(
+    sistema: &mut dyn Sistema,
+    gerenciador: Gerenciador,
+    nome: &str,
+) -> Result<(), ErroDoExecutor> {
+    let ficha: &[&str] = match gerenciador {
+        Gerenciador::Apt => &["apt-cache", "show", "--no-all-versions"],
+        Gerenciador::Dnf => &["dnf", "info", "--quiet"],
+        Gerenciador::Pacman => &["pacman", "-Si"],
+    };
+    let argv = com_nomes(ficha, &[nome.to_string()]);
+    let saida = sistema
+        .ensaiar(&argv)
+        .map_err(|causa| programa(&argv, causa))?;
+    if saida.sucesso && ficha_tem_o_nome(&saida.texto, nome) {
+        Ok(())
+    } else {
+        Err(ErroDoExecutor::PacoteNaoExiste {
+            nome: nome.to_string(),
+            gerenciador,
+        })
+    }
+}
+
+/// Diz se a ficha de um pacote tem uma linha `Package: nome` ou
+/// `Name : nome` com o nome exato, e não só um nome parecido. Uma linha
+/// que começa com espaço continua a descrição de algum pacote, e não conta.
+fn ficha_tem_o_nome(texto: &str, nome: &str) -> bool {
+    texto.lines().any(|linha| {
+        linha.split_once(':').is_some_and(|(chave, valor)| {
+            matches!(chave.trim_end(), "Package" | "Name") && valor.trim() == nome
+        })
+    })
 }
 
 fn remover(
@@ -1026,10 +1138,16 @@ mod testes {
     struct Falso {
         pacotes: BTreeSet<String>,
         ligados: BTreeSet<String>,
-        /// Programas que terminam com erro.
+        /// Programas, ou programa e subcomando ("apt-get install"), que
+        /// terminam com erro.
         quebrados: BTreeSet<String>,
         /// Pacotes de que outro pacote depende: o ensaio de remoção falha.
         presos: BTreeSet<String>,
+        /// Nomes que o gerenciador não conhece.
+        inexistentes: BTreeSet<String>,
+        /// Nomes que o install aceita sem instalar, como um nome que o
+        /// apt-get leu como expressão regular.
+        fantasmas: BTreeSet<String>,
         mudancas: Vec<String>,
     }
 
@@ -1053,7 +1171,8 @@ mod testes {
 
         fn mudar(&mut self, argv: &[String], ambiente: &[(&str, &str)]) -> io::Result<Saida> {
             self.mudancas.push(argv.join(" "));
-            if self.quebrados.contains(&argv[0]) {
+            let subcomando = argv[..2.min(argv.len())].join(" ");
+            if self.quebrados.contains(&argv[0]) || self.quebrados.contains(&subcomando) {
                 return Ok(Saida {
                     sucesso: false,
                     codigo: Some(3),
@@ -1064,7 +1183,13 @@ mod testes {
                 ("apt-get", Some("update")) => {}
                 ("apt-get", Some("install")) => {
                     assert_eq!(ambiente, AMBIENTE_DO_APT);
-                    self.pacotes.extend(argv[3..].iter().cloned());
+                    let fantasmas = &self.fantasmas;
+                    self.pacotes.extend(
+                        argv[3..]
+                            .iter()
+                            .filter(|nome| !fantasmas.contains(*nome))
+                            .cloned(),
+                    );
                 }
                 ("apt-get", Some("remove")) => {
                     for nome in &argv[3..] {
@@ -1090,6 +1215,19 @@ mod testes {
         /// pacote está preso, e com o de uma trava quando o dpkg está
         /// entre os quebrados.
         fn ensaiar(&mut self, argv: &[String]) -> io::Result<Saida> {
+            if argv[..2] == ["apt-cache", "show"] {
+                let nome = &argv[3];
+                let existe = !self.inexistentes.contains(nome);
+                return Ok(Saida {
+                    sucesso: existe,
+                    codigo: Some(if existe { 0 } else { 100 }),
+                    texto: if existe {
+                        format!("Package: {nome}\nVersion: 1.0\n")
+                    } else {
+                        "E: No packages found\n".to_string()
+                    },
+                });
+            }
             self.mudancas.push(argv.join(" "));
             assert_eq!(&argv[..3], ["dpkg", "--dry-run", "--remove"]);
             let texto = if self.quebrados.contains("dpkg") {
@@ -1375,12 +1513,87 @@ desfazer = ["desliga", "servico"]
         let (_, registro) = pendente(&contexto).unwrap().unwrap();
         assert_eq!(registro.estado, Estado::Interrompido);
         assert_eq!(registro.passos.len(), 1);
+        // A segunda tentativa fala do mesmo passo 4 do rolê, e não do
+        // primeiro dos que sobraram (B-011).
+        let desfeito = desfazer(&contexto, None, &mut sistema, &mut calado())
+            .unwrap()
+            .unwrap();
+        assert_eq!(desfeito.falhas.len(), 1);
+        assert!(
+            desfeito.falhas[0].starts_with("passo 4:"),
+            "{:?}",
+            desfeito.falhas
+        );
         sistema.quebrados.clear();
         let desfeito = desfazer(&contexto, None, &mut sistema, &mut calado())
             .unwrap()
             .unwrap();
         assert!(desfeito.falhas.is_empty());
         assert!(sistema.ligados.is_empty());
+    }
+
+    #[test]
+    fn f012_pacote_que_nao_existe_com_o_nome_exato_e_recusado_antes_de_instalar() {
+        // "vi.m" não existe, e o apt-get o leria como expressão regular,
+        // instalando o que a revisão não mostrou (S-011).
+        let (_pasta, contexto, mut sistema) = maquina("executor-pacote-inexistente");
+        sistema.inexistentes.insert("vim".to_string());
+        let erro = aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap_err();
+        assert!(
+            matches!(erro, ErroDoExecutor::PacoteNaoExiste { .. }),
+            "{erro}"
+        );
+        assert!(
+            !sistema
+                .mudancas
+                .iter()
+                .any(|m| m.starts_with("apt-get install")),
+            "{:?}",
+            sistema.mudancas
+        );
+        // Nada mudou: a aplicação não fica pendente para o desfazer.
+        assert!(pendente(&contexto).unwrap().is_none());
+    }
+
+    #[test]
+    fn f012_pacote_que_nao_ficou_instalado_falha_o_passo() {
+        let (_pasta, contexto, mut sistema) = maquina("executor-pacote-fantasma");
+        sistema.fantasmas.insert("vim".to_string());
+        let erro = aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap_err();
+        assert!(
+            matches!(erro, ErroDoExecutor::PacoteNaoExiste { .. }),
+            "{erro}"
+        );
+        let (_, registro) = pendente(&contexto).unwrap().unwrap();
+        assert_eq!(registro.estado, Estado::Interrompido);
+    }
+
+    #[test]
+    fn f012_a_ficha_precisa_do_nome_exato() {
+        assert!(ficha_tem_o_nome("Package: vim\nVersion: 2\n", "vim"));
+        assert!(ficha_tem_o_nome("Name            : vim\n", "vim"));
+        assert!(!ficha_tem_o_nome("Package: vim-tiny\n", "vim"));
+        assert!(!ficha_tem_o_nome("Package: vim\n", "vi.m"));
+        assert!(!ficha_tem_o_nome("Description: Name: vim\n", "vim"));
+        assert!(!ficha_tem_o_nome("Package: outro\n Name: vim\n", "vim"));
+        assert!(!ficha_tem_o_nome("", "vim"));
+    }
+
+    #[test]
+    fn f012_arquivo_com_setuid_nao_e_trocado() {
+        // O desfazer não devolveria o setuid, e um rolê não troca um
+        // programa assim (B-011): o passo falha antes de mexer no arquivo.
+        let (_pasta, contexto, mut sistema) = maquina("executor-setuid");
+        let perfil = contexto.pasta_pessoal.join(".perfil");
+        std::fs::set_permissions(&perfil, std::fs::Permissions::from_mode(0o4750)).unwrap();
+        let erro = aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap_err();
+        assert!(matches!(erro, ErroDoExecutor::BitsEspeciais(_)), "{erro}");
+        assert_eq!(std::fs::read_to_string(&perfil).unwrap(), "perfil antigo\n");
+        let modo = std::fs::metadata(&perfil).unwrap().permissions().mode();
+        assert_eq!(modo & 0o7777, 0o4750);
+        // O que veio antes do passo continua desfazível.
+        let (_, registro) = pendente(&contexto).unwrap().unwrap();
+        assert_eq!(registro.passos.len(), 2);
     }
 
     #[test]
@@ -1414,7 +1627,7 @@ desfazer = ["desliga", "servico"]
         // O passo dos pacotes é gravado antes do apt-get install; se ele
         // falha, o desfazer não pode remover o que nunca foi instalado.
         let (_pasta, contexto, mut sistema) = maquina("executor-queda-pacotes");
-        sistema.quebrados.insert("apt-get".to_string());
+        sistema.quebrados.insert("apt-get install".to_string());
         aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap_err();
         sistema.quebrados.clear();
         sistema.mudancas.clear();
@@ -1728,8 +1941,16 @@ desfazer = ["desliga", "servico"]
             self.consultar(argv)
         }
 
+        /// Anota o ensaio e responde com uma ficha que tem o último nome,
+        /// no jeito do apt e no do dnf e do pacman.
         fn ensaiar(&mut self, argv: &[String]) -> io::Result<Saida> {
-            self.consultar(argv)
+            self.0.push(argv.join(" "));
+            let nome = argv.last().cloned().unwrap_or_default();
+            Ok(Saida {
+                sucesso: true,
+                codigo: Some(0),
+                texto: format!("Package: {nome}\nName            : {nome}\n"),
+            })
         }
     }
 
@@ -1781,7 +2002,11 @@ desfazer = ["desliga", "servico"]
                 vec![
                     "dpkg-query -W -f=${db:Status-Status}\\n vim",
                     "apt-get update",
+                    "apt-cache show --no-all-versions vim",
+                    "apt-cache show --no-all-versions git",
                     "apt-get install -y vim git",
+                    "dpkg-query -W -f=${db:Status-Status}\\n vim",
+                    "dpkg-query -W -f=${db:Status-Status}\\n git",
                     "dpkg --dry-run --remove vim git",
                     "apt-get remove -y vim git",
                 ],
@@ -1790,7 +2015,11 @@ desfazer = ["desliga", "servico"]
                 Gerenciador::Dnf,
                 vec![
                     "rpm -q --quiet vim",
+                    "dnf info --quiet vim",
+                    "dnf info --quiet git",
                     "dnf install -y vim git",
+                    "rpm -q --quiet vim",
+                    "rpm -q --quiet git",
                     "rpm -e --test vim git",
                     "dnf remove -y vim git",
                 ],
@@ -1799,7 +2028,11 @@ desfazer = ["desliga", "servico"]
                 Gerenciador::Pacman,
                 vec![
                     "pacman -Qq vim",
+                    "pacman -Si vim",
+                    "pacman -Si git",
                     "pacman -S --needed --noconfirm vim git",
+                    "pacman -Qq vim",
+                    "pacman -Qq git",
                     "pacman -Rsp vim git",
                     "pacman -Rs --noconfirm vim git",
                 ],
@@ -1808,7 +2041,8 @@ desfazer = ["desliga", "servico"]
         for (gerenciador, esperado) in esperados {
             let mut sistema = Gravador::default();
             assert!(instalado(&mut sistema, gerenciador, "vim").unwrap());
-            instalar(&mut sistema, gerenciador, &nomes, &mut false).unwrap();
+            preparar(&mut sistema, gerenciador, &nomes, &mut false).unwrap();
+            instalar(&mut sistema, gerenciador, &nomes).unwrap();
             remover(&mut sistema, gerenciador, &nomes).unwrap();
             assert_eq!(sistema.0, esperado, "{gerenciador:?}");
         }

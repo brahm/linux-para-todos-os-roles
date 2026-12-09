@@ -84,6 +84,33 @@ jobs:
           RUSTDOCFLAGS: --deny warnings
         run: cargo doc --no-deps --locked
 
+  # Aplica, confere e desfaz um rolê de teste de verdade, como root, num
+  # contêiner de cada distro do MVP (C-010, D-032). O binário é compilado
+  # no runner, que tem a glibc mais velha das cinco, e roda nas imagens.
+  conteiner:
+    name: "Contêiner: ${{ matrix.imagem }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        imagem: ["ubuntu:24.04", "ubuntu:26.04", "debian:13", "fedora:45", "archlinux:latest"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust do projeto
+        run: rustup toolchain install
+      - name: Compilar o bora
+        run: cargo build --release --locked
+      - name: Aplicar, conferir e desfazer no contêiner
+        env:
+          IMAGEM: ${{ matrix.imagem }}
+        run: >-
+          docker run --rm
+          -v "$PWD:/repo:ro" -v "$PWD/target/release:/bora:ro"
+          "$IMAGEM" /repo/tests/conteiner/testar.sh
+
   workflows:
     name: "Workflows: YAML válido e actions fixadas por SHA"
     runs-on: ubuntu-24.04

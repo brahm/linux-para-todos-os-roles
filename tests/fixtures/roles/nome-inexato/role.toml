@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors
+# SPDX-License-Identifier: 0BSD
+
+# Um pacote que não existe com esse nome exato. O apt-get leria "tre.e"
+# como expressão regular e instalaria o tree, que a revisão não mostrou
+# (S-011). O tests/conteiner/testar.sh confere que o bora recusa antes.
+formato = 1
+id = "nome-inexato"
+nome = "Nome inexato"
+resumo = "Um nome de pacote que só existe como expressão regular"
+descricao = "Usado pelos testes de tests/conteiner."
+distros = [
+    { id = "ubuntu", versao = "24.04" },
+    { id = "ubuntu", versao = "26.04" },
+    { id = "debian", versao = "13" },
+    { id = "fedora", versao = "45" },
+    { id = "arch" },
+]
+requisitos = { arquiteturas = ["x86_64"] }
+
+[[passos]]
+tipo = "pacotes"
+descricao = "Pede um pacote que não existe"
+apt = ["tre.e"]
+dnf = ["tre.e"]
+pacman = ["tre.e"]

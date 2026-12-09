@@ -1,0 +1,71 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors
+# SPDX-License-Identifier: 0BSD
+#
+# Aplica, confere e desfaz de verdade um rolê de teste dentro de um
+# contêiner descartável de uma distro do MVP (C-010, D-032), como root.
+# Roda o bora já compilado, montado em /bora, e o repositório em /repo:
+#
+#   docker run --rm -v "$PWD:/repo:ro" -v "$PWD/target/release:/bora:ro" \
+#       debian:13 /repo/tests/conteiner/testar.sh
+#
+# Nunca rode este script fora de um contêiner: ele instala e remove
+# pacotes e escreve em /etc.
+set -eu
+
+bora=/bora/bora
+roles=/repo/tests/fixtures/roles
+
+falhar() {
+    echo "FALHOU: $*" >&2
+    exit 1
+}
+
+# Olha o arquivo, e não o command -v: o shell guarda o caminho de um
+# programa que já achou, e diria que o tree continua lá depois de removido.
+tem_tree() {
+    [ -e /usr/bin/tree ]
+}
+
+. /etc/os-release
+echo "== $PRETTY_NAME"
+
+# A imagem do Arch vem sem a base de pacotes sincronizada, e no Arch só se
+# sincroniza junto com a atualização inteira. Uma máquina de verdade já
+# tem a base.
+if [ "$ID" = arch ]; then
+    pacman -Syu --noconfirm >/dev/null
+fi
+
+tem_tree && falhar "a imagem já tem o tree, e o teste não diria nada"
+
+echo "== Um nome de pacote inexato é recusado antes de instalar (B-012)"
+if "$bora" aplicar --sim "$roles/nome-inexato"; then
+    falhar "o bora aplicou um pacote que não existe com o nome exato"
+fi
+tem_tree && falhar "o nome inexato instalou o tree"
+
+echo "== Aplicar"
+"$bora" aplicar --sim "$roles/conteiner"
+tem_tree || falhar "o tree não foi instalado"
+[ -f /etc/bora-teste.conf ] || falhar "o arquivo não foi escrito"
+[ -d /var/tmp/bora-teste ] || falhar "o comando não rodou"
+
+echo "== Conferir"
+"$bora" conferir "$roles/conteiner"
+
+echo "== Desfazer"
+"$bora" desfazer --sim
+tem_tree && falhar "o tree continua instalado"
+[ -e /etc/bora-teste.conf ] && falhar "o arquivo continua lá"
+[ -e /var/tmp/bora-teste ] && falhar "a pasta continua lá"
+
+echo "== Conferir depois de desfazer"
+if "$bora" conferir "$roles/conteiner"; then
+    falhar "o conferir disse que o rolê desfeito está aplicado"
+fi
+
+echo "== Nada mais a desfazer"
+"$bora" desfazer --sim
+
+echo "== Tudo certo em $PRETTY_NAME"

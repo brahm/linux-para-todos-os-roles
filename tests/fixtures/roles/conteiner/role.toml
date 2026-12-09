@@ -1,0 +1,40 @@
+# SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors
+# SPDX-License-Identifier: 0BSD
+
+# O rolê dos testes em contêiner (C-010): um passo de cada tipo, que o
+# tests/conteiner/testar.sh aplica, confere e desfaz de verdade em cada
+# distro do MVP (D-032). O pacote tree existe com o mesmo nome nos três
+# gerenciadores e não vem nas imagens.
+formato = 1
+id = "conteiner"
+nome = "Teste em contêiner"
+resumo = "Um pacote, um arquivo e um comando, aplicados e desfeitos de verdade"
+descricao = "Usado pelos testes de tests/conteiner."
+distros = [
+    { id = "ubuntu", versao = "24.04" },
+    { id = "ubuntu", versao = "26.04" },
+    { id = "debian", versao = "13" },
+    { id = "fedora", versao = "45" },
+    { id = "arch" },
+]
+requisitos = { arquiteturas = ["x86_64"] }
+
+[[passos]]
+tipo = "pacotes"
+descricao = "Instala o tree"
+apt = ["tree"]
+dnf = ["tree"]
+pacman = ["tree"]
+
+[[passos]]
+tipo = "arquivo"
+descricao = "Escreve um arquivo em /etc"
+caminho = "/etc/bora-teste.conf"
+conteudo = "escrito pelo teste em contêiner\n"
+
+[[passos]]
+tipo = "comando"
+descricao = "Cria uma pasta"
+aplicar = ["mkdir", "/var/tmp/bora-teste"]
+conferir = ["test", "-d", "/var/tmp/bora-teste"]
+desfazer = ["rmdir", "/var/tmp/bora-teste"]
