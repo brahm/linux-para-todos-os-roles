@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: 0BSD
 phase	status	started	ended	track
 P0	done	2026-12-02	2026-12-02	-
-P1	in-progress	2026-12-09	-	-
+P1	done	2026-12-09	2026-12-09	-
 P2	not-started	-	-	-
 P3	not-started	-	-	-
 P4	not-started	-	-	-

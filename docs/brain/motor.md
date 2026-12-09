@@ -23,7 +23,13 @@ Updated: 2026-12-09
   `SUDO_UID=<uid>` simula o sudo de uma conta comum, para ver o dono dos
   arquivos na pasta pessoal.
 - **Quem é a pessoa.** Com root, o `bora` usa o `SUDO_UID` e pergunta a
-  conta ao `getent passwd`, que enxerga contas de rede.
+  conta ao `getent passwd`, que enxerga contas de rede. Sem `SUDO_UID`,
+  as consultas e o `conferir` do rolê rodam como `nobody` (S-010), e o
+  desfazer segue só com o registro, mesmo sem achar a conta.
+- **Desfazer não trava.** Um arquivo que virou link, link físico, pasta
+  ou arquivo grande depois do rolê conta como "mudou depois" e fica como
+  está, com aviso. Um pacote do qual outro passou a depender ainda faz o
+  passo falhar (B-010).
 - **Links.** Qualquer link em qualquer trecho é recusado, até nos trechos
   do sistema (D-042); o atalho marcado em `src/arquivos.rs` diz quando
   mudar isso.

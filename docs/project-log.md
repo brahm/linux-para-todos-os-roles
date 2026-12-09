@@ -209,6 +209,31 @@ a marca pede a Inter ou a fonte do sistema (D-009) e assim a página não
 chama o Google Fonts. As lições L-001 a L-006 continuam propostas ao
 template: o `brahm/project-kit` só pode ser lido desta sessão.
 
+### 2026-12-09: a fase P1 fecha, com as duas auditorias
+
+Os PRs #4 e #5 entraram na `main`, e o Brahm rodou
+`scripts/configurar-github.sh` no Mac (com a conta `brahm`; a
+`wagnerbrahm` só tinha leitura e o GitHub respondeu 404). A regra das
+conferências agora existe sem exceção, o que fecha a B-006 e o achado 6.
+
+O fechamento (#6) rodou as duas auditorias, um agente por vez (L-005):
+
+- **Auditoria do repositório** ([2026-12-09](audits/2026-12-09.md)): um
+  alto, dois médios e oito baixos. O alto era um passo que nunca desfaz e
+  travava o desfazer para sempre (um arquivo trocado por link, como o
+  GNU stow faz). Ele, os médios e cinco baixos foram corrigidos com
+  testes. As escolhas sobre pacotes no desfazer foram para a B-010, que
+  pede uma decisão do Brahm, e dois baixos para a B-011, as duas na P2.
+- **Auditoria de segurança rápida**, sobre o que mudou desde a P0: um
+  alto confirmado por um agente que não o achou (S-010). Num shell de
+  root sem sudo, o `conferir` rodava os comandos do rolê como root, sem
+  revisão. Agora eles rodam como `nobody`, com teste. Um baixo (S-011,
+  B-012 na P2): um nome de pacote com `.` vira expressão regular no
+  `apt-get`. Sete candidatos foram descartados.
+
+A P1 levou 1 dia dos 5 estimados. A estimativa total caiu de 49 para 45
+dias; as outras fases ficam como estavam até fecharem.
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)
@@ -602,9 +627,10 @@ leva quatro linhas do backlog: a atualização do Project Kit (B-004) e
 três pontos da auditoria de segurança (B-005, B-006, B-008). A B-009
 ficou pronta em 2026-12-03, com a resposta do Brahm.
 
-Em 2026-12-09, os nove itens da P1 estão prontos no #4, e o #5 fecha a
-B-004, a B-005 e a B-008. A fase fecha quando a B-006 fechar, com o Brahm
-rodando `scripts/configurar-github.sh` depois do merge.
+Em 2026-12-09, a fase P1 está concluída: os nove itens prontos, as duas
+auditorias feitas e nada no backlog para ela. A próxima é a P2, o MVP
+"Pronto para estudar", que leva B-010 (uma decisão do Brahm sobre o
+desfazer de pacotes), B-011 e B-012.
 
 ## Como manter este diário
 

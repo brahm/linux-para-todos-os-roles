@@ -69,8 +69,9 @@ confirmação, para scripts e testes.
   arquivo que não existe, tem outro conteúdo ou outras permissões, o
   comando que diz que não está aplicado). Sai com 1 quando algum falta.
   Com sudo, os comandos de conferir do rolê rodam na conta de quem chamou
-  o sudo, sem os grupos do root: eles não passam por revisão nem
-  confirmação.
+  o sudo, sem os grupos do root e com o `HOME` dela: eles não passam por
+  revisão nem confirmação. Num shell de root sem sudo (su, doas, login de
+  root), eles rodam como `nobody`, nunca como root (S-010).
 
 ### Desfazer (F-014)
 
