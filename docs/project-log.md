@@ -177,7 +177,8 @@ sozinha".
 - Conferido à mão num Ubuntu 24.04: um rolê de teste foi aplicado,
   conferido e desfeito de verdade, com um pacote, um arquivo na pasta
   pessoal e um comando, e um link na pasta pessoal foi recusado.
-- Decisões assumidas: D-039 a D-042, abaixo, esperando o Brahm.
+- Decisões assumidas: D-039 a D-042, abaixo. O Brahm confirmou as
+  quatro no mesmo dia, e elas passam a valer como as dele.
 - Ficou para depois: as linhas B-004, B-005, B-006 e B-008 do backlog,
   que voltaram para a P1 e mexem nos scripts do Project Kit, vão num pull
   request próprio, antes de a fase fechar.
