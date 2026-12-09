@@ -4,9 +4,9 @@ Como o Linux para todos os rolês é construído, para quem vai mexer nele.
 Esta página é o documento próprio do diagrama de arquitetura (D-016): ela
 é atualizada na mesma mudança que cria, divide ou junta uma parte.
 
-Estado em 2026-12-02: o `bora` tem duas partes construídas, `cli` e
-`inventario`. As outras estão planejadas, cada uma com a fase do
-[roteiro](roadmap.md) em que nasce.
+Estado em 2026-12-09: o `bora` tem seis partes construídas, `cli`,
+`menus`, `inventario`, `role`, `executor` e `arquivos`. As outras estão
+planejadas, cada uma com a fase do [roteiro](roadmap.md) em que nasce.
 
 ## O diagrama
 
@@ -62,7 +62,7 @@ flowchart TB
     inventario -.->|"só leitura"| maquina
 
     classDef planejada stroke-dasharray: 5 5
-    class menus,catalogo,role,ajuste,mcp,executor,arquivos,atualizacao,instalador planejada
+    class catalogo,ajuste,mcp,atualizacao,instalador planejada
 ```
 
 ## As partes
@@ -73,11 +73,11 @@ vale para o código da parte; os testes podem usar o que precisarem.
 | Parte | O que faz | Pode depender de | Fase |
 | --- | --- | --- | --- |
 | `cli` | Lê os argumentos, escolhe o comando, escreve na tela e devolve o código de saída | todas as outras | P0, construída |
-| `inventario` | Olha a máquina, só lendo, e devolve o inventário como dados | nenhuma | P0, primeira fatia; completa em P4 |
-| `menus` | Menus de terminal para escolher o rolê, ler a descrição, revisar o que vai mudar e confirmar | `role`, `inventario` | P1 |
-| `role` | O formato do rolê: lê o manifesto, valida pelo esquema e recusa o que foge dele (D-031) | nenhuma | P1 |
-| `executor` | Roda as três operações de um rolê e mantém o registro que permite desfazer | `role`, `arquivos` | P1 |
-| `arquivos` | Toda escrita em disco feita em nome de um rolê ou da atualização do `bora`, com a checagem de links simbólicos | nenhuma | P1 |
+| `inventario` | Olha a máquina, só lendo, e devolve o inventário como dados | nenhuma | P0, primeira fatia; P1, o básico de um rolê; completa em P4 |
+| `menus` | Menus de terminal para escolher o rolê, ler a descrição, revisar o que vai mudar e confirmar | `role`, `inventario` | P1, construída |
+| `role` | O formato do rolê: lê o manifesto, valida pelo esquema e recusa o que foge dele, e diz se a máquina atende ao rolê (D-031) | nenhuma | P1, construída |
+| `executor` | Roda as três operações de um rolê e mantém o registro que permite desfazer | `role`, `arquivos` | P1, construída |
+| `arquivos` | Toda escrita em disco feita em nome de um rolê ou da atualização do `bora`, com a checagem de links simbólicos | nenhuma | P1, construída |
 | `catalogo` | Baixa a lista de rolês e o rolê pedido do repositório oficial, e a versão nova do `bora` para a `atualizacao`, e confere a integridade | `role` | P2 |
 | `atualizacao` | Verifica se existe versão nova do `bora` e, a pedido, troca o binário por ela, depois de conferir a soma de verificação e a atestação de origem (D-033, D-036, D-038) | `catalogo`, `arquivos` | P2 |
 | `ajuste` | Monta o prompt, lê a resposta do modelo, valida e mostra a diferença | `role`, `inventario` | P5 |
@@ -145,13 +145,17 @@ troca o binário depois de a soma de verificação e a atestação de origem
 conferirem. O script de instalação faz a mesma conferência na primeira
 vez, quando ainda não existe um `bora` na máquina.
 
-Hoje só os passos 1 e 2 existem, e o passo 2 lê a distro, a arquitetura,
-o kernel e a memória.
+Hoje existem os passos 1, 2, 4 e 5, com o rolê lido de uma pasta no
+lugar do catálogo. O passo 2 lê o inventário básico: a distro, a
+arquitetura, o kernel, a memória e o disco livre.
 
 ## Extensões de padrões
 
 Quando o projeto estender um padrão (um formato de arquivo, um protocolo),
 a extensão é listada aqui ou numa página própria, com a definição e o
-comportamento de quem não a entende, na mesma mudança que a cria. Hoje
-não há nenhuma. O formato do rolê, de P1, com o esquema dele (F-018), vai
-ser o primeiro candidato.
+comportamento de quem não a entende, na mesma mudança que a cria.
+
+| Formato | Base | Definição | Quem não entende |
+| --- | --- | --- | --- |
+| O manifesto do rolê, `role.toml` (F-010, F-018, D-039) | TOML 1.0, com o esquema em JSON Schema draft 2020-12 | [specs/F-010-formato-do-role.md](specs/F-010-formato-do-role.md) e [specs/esquema-do-role.json](specs/esquema-do-role.json) | O `bora` recusa um manifesto de outro `formato`, dizendo as duas versões |
+| O registro de uma aplicação, `registro.json` (F-012) | JSON | [specs/F-012-motor-do-role.md](specs/F-012-motor-do-role.md#o-registro) | O `bora` recusa um registro de outro `formato` e não desfaz nada dele |

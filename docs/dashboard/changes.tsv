@@ -25,3 +25,13 @@ date	kind	id	from	to
 2026-12-02	backlog	B-009	new	open
 2026-12-02	phase	P0	in-progress	done
 2026-12-02	backlog	B-009	open	done
+2026-12-09	item	F-010	missing	done
+2026-12-09	item	F-011	missing	done
+2026-12-09	item	F-012	missing	done
+2026-12-09	item	F-013	missing	done
+2026-12-09	item	F-014	missing	done
+2026-12-09	item	F-015	missing	done
+2026-12-09	item	F-016	missing	done
+2026-12-09	item	F-017	missing	done
+2026-12-09	item	F-018	missing	done
+2026-12-09	phase	P1	not-started	in-progress

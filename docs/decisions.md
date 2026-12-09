@@ -24,6 +24,10 @@ scripts de conferência e o painel as leem: `Current` (em vigor), `Current
 
 | Id | Data | Decisão | Status |
 | --- | --- | --- | --- |
+| D-042 | 2026-12-09 | O `bora` recusa link simbólico em toda leitura e escrita que faz em nome de um rolê, e não só na pasta pessoal. O registro das aplicações fica em `/var/lib/bora`, só para o root, e o desfazer deixa como está um arquivo que mudou depois do rolê. | Current |
+| D-041 | 2026-12-09 | Até o ajuste com IA existir (P5), o `bora` recusa aplicar um rolê numa distro em que ele não foi validado. | Current |
+| D-040 | 2026-12-09 | Um rolê é feito de passos de três tipos, pacotes, arquivo e comando, e cada tipo sabe aplicar, conferir e desfazer. Um comando é uma lista com o programa e os argumentos, e nunca passa por um shell. | Current |
+| D-039 | 2026-12-09 | O manifesto do rolê é um arquivo TOML, e o esquema é JSON Schema gerado dos tipos em Rust que leem o manifesto. O `bora` ganha as primeiras dependências: serde, toml, schemars, serde_json e rustix. | Current |
 | D-038 | 2026-12-02 | A autoatualização é uma parte nova do `bora`, `atualizacao`, que baixa pela parte `catalogo` e escreve pela parte `arquivos`. A rede continua com uma parte só (fronteira 5 da arquitetura). | Current |
 | D-037 | 2026-12-02 | P1 entrega o esquema do rolê. Criar um rolê novo com o `bora` entra em P5, junto com o ajuste, porque os dois usam o esquema e a mesma validação. | Current |
 | D-036 | 2026-12-02 | O script de instalação e a autoatualização só instalam o binário depois de conferir a soma de verificação e a atestação de origem da versão. São construídos e testados em P2, com uma versão de teste, e conferidos com a versão publicada em P3. | Current |

@@ -14,6 +14,13 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
+* Added: O motor de rolês. O `bora` lê um rolê de uma pasta, confere se
+  a máquina serve, mostra o que vai mudar, aplica com um registro do que
+  fez, confere cada passo e desfaz a aplicação mais recente. Toda escrita
+  recusa link simbólico. Comandos novos: `menu`, `aplicar`, `conferir`,
+  `desfazer` e `esquema`. (#4)
+* Changed: O inventário mostra a arquitetura da máquina, e não a do
+  binário, e o disco livre. (#4)
 * Added: A primeira auditoria de segurança, no fechamento da fase P0:
   nenhuma vulnerabilidade confirmada e nove pontos a conferir, cada um
   com a sua linha no backlog. (#2)

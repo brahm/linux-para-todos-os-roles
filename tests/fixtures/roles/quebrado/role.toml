@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors
+# SPDX-License-Identifier: 0BSD
+
+# Um rolê fora do formato, para os testes do binário: um campo que não
+# existe e um id com maiúscula.
+formato = 1
+id = "Quebrado"
+nome = "Quebrado"
+resumo = "Não passa na validação"
+descricao = "Usado pelos testes de tests/cli.rs."
+distros = [{ id = "ubuntu" }]
+requisitos = { arquiteturas = ["x86_64"] }
+senha = "não deveria estar aqui"
+
+[[passos]]
+tipo = "comando"
+descricao = "Nada"
+aplicar = ["true"]
+conferir = ["true"]
+desfazer = ["true"]

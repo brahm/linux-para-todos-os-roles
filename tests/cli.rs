@@ -2,17 +2,40 @@
 // SPDX-License-Identifier: 0BSD
 
 //! Testes do `bora` como a pessoa o usa: o binário compilado, chamado com
-//! argumentos, olhando o que sai na tela e o código de saída (F-001, F-002).
+//! argumentos, olhando o que sai na tela e o código de saída (F-001, F-002,
+//! F-011, F-013, F-016, F-018). Nenhum teste daqui muda a máquina: aplicar
+//! e desfazer são testados no `executor`, com um sistema falso.
 //! A lógica de cada parte é testada dentro do módulo dela, em `src/`.
 
-use std::process::{Command, Output};
+use std::io::Write;
+use std::process::{Command, Output, Stdio};
 
 /// Roda o binário que o Cargo acabou de compilar para estes testes.
 fn bora(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_bora"))
+    bora_com_entrada(args, "")
+}
+
+/// Roda o binário dando o texto como o que a pessoa digitaria.
+fn bora_com_entrada(args: &[&str], entrada: &str) -> Output {
+    let mut filho = Command::new(env!("CARGO_BIN_EXE_bora"))
         .args(args)
-        .output()
-        .expect("o binário do bora deveria rodar")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("o binário do bora deveria rodar");
+    filho
+        .stdin
+        .take()
+        .expect("a entrada foi pedida")
+        .write_all(entrada.as_bytes())
+        .expect("escrever a entrada");
+    filho.wait_with_output().expect("esperar o bora")
+}
+
+/// O caminho de um rolê dos testes, em `tests/fixtures/roles`.
+fn fixture(nome: &str) -> String {
+    format!("{}/tests/fixtures/roles/{nome}", env!("CARGO_MANIFEST_DIR"))
 }
 
 fn saida(resultado: &Output) -> String {
@@ -34,7 +57,16 @@ fn f001_sem_argumentos_mostra_a_ajuda() {
 #[test]
 fn f001_a_ajuda_lista_todos_os_comandos() {
     let texto = saida(&bora(&["ajuda"]));
-    for comando in ["inventario", "ajuda", "versao"] {
+    for comando in [
+        "menu",
+        "aplicar",
+        "conferir",
+        "desfazer",
+        "inventario",
+        "esquema",
+        "ajuda",
+        "versao",
+    ] {
         assert!(texto.contains(comando), "a ajuda não cita {comando}");
     }
 }
@@ -73,7 +105,83 @@ fn f002_o_inventario_mostra_a_maquina_em_que_roda() {
         erro(&resultado)
     );
     let texto = saida(&resultado);
-    for rotulo in ["Distro", "Arquitetura", "Kernel", "Memória"] {
+    for rotulo in ["Distro", "Arquitetura", "Kernel", "Memória", "Disco livre"] {
         assert!(texto.contains(rotulo), "o inventário não traz {rotulo}");
     }
+}
+
+#[test]
+fn f018_o_esquema_sai_em_json_schema() {
+    let resultado = bora(&["esquema"]);
+    assert_eq!(resultado.status.code(), Some(0));
+    let texto = saida(&resultado);
+    assert!(texto.contains("\"$schema\": \"https://json-schema.org/draft/2020-12/schema\""));
+    assert!(texto.contains("\"passos\""));
+}
+
+#[test]
+fn f011_role_fora_do_formato_e_recusado_com_o_motivo() {
+    let resultado = bora(&["conferir", &fixture("quebrado")]);
+    assert_eq!(resultado.status.code(), Some(1));
+    let texto = erro(&resultado);
+    assert!(texto.contains("foi recusado"), "{texto}");
+    assert!(texto.contains("senha"), "{texto}");
+
+    let resultado = bora(&["conferir", &fixture("nao-existe")]);
+    assert_eq!(resultado.status.code(), Some(1));
+    assert!(erro(&resultado).contains("não consegui ler"));
+}
+
+#[test]
+fn f013_conferir_mostra_cada_passo_e_sai_com_1_quando_falta_algum() {
+    let resultado = bora(&["conferir", &fixture("so-comandos")]);
+    assert_eq!(
+        resultado.status.code(),
+        Some(1),
+        "erro: {}",
+        erro(&resultado)
+    );
+    let texto = saida(&resultado);
+    assert!(
+        texto.contains("  1. certo: Um passo que já está aplicado\n"),
+        "{texto}"
+    );
+    assert!(
+        texto.contains("  2. falta: Um passo que não está aplicado\n"),
+        "{texto}"
+    );
+    assert!(texto.contains("1 de 2 passos não estão aplicados."));
+}
+
+#[test]
+fn f016_o_menu_lista_os_roles_mostra_a_descricao_e_sai_com_enter() {
+    // Escolhe o primeiro rolê, sai do menu de ações e depois da lista.
+    let resultado = bora_com_entrada(&["menu", &fixture("")], "2\n\n\n");
+    assert_eq!(
+        resultado.status.code(),
+        Some(0),
+        "erro: {}",
+        erro(&resultado)
+    );
+    let texto = saida(&resultado);
+    assert!(texto.contains("Rolês disponíveis:"));
+    assert!(texto.contains("  1. "), "{texto}");
+    assert!(
+        texto.contains("quebrado (recusado: escolha para ver o motivo)"),
+        "{texto}"
+    );
+    assert!(
+        texto.contains("  2. Só comandos: Um passo que confere certo e outro que confere errado")
+    );
+    assert!(texto.contains(
+        "Usado pelos testes de tests/cli.rs.\n\nValidado em: ubuntu, debian, fedora, arch."
+    ));
+    assert!(texto.contains("O que fazer?"));
+}
+
+#[test]
+fn f016_o_menu_explica_por_que_um_role_foi_recusado() {
+    let resultado = bora_com_entrada(&["menu", &fixture("")], "1\n\n");
+    assert_eq!(resultado.status.code(), Some(0));
+    assert!(saida(&resultado).contains("foi recusado"));
 }
