@@ -14,7 +14,7 @@
 set -eu
 
 bora=/bora/bora
-roles=/repo/tests/fixtures/roles
+roles=/repo/tests/conteiner/roles
 
 falhar() {
     echo "FALHOU: $*" >&2
