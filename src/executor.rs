@@ -170,6 +170,11 @@ pub struct Registro {
     pub estado: Estado,
     /// O que cada passo mudou ou pode ter mudado, na ordem da aplicação.
     pub passos: Vec<Feito>,
+    /// O que o desfazer deixou de propósito, com o motivo: um pacote de
+    /// que outro passou a depender fica instalado (D-044). Fica fora do JSON
+    /// quando vazio, e um registro antigo, sem ele, continua válido.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pendencias: Vec<String>,
 }
 
 /// Em que pé está uma aplicação.
@@ -336,6 +341,7 @@ pub fn aplicar(
         inicio: agora(),
         estado: Estado::EmAndamento,
         passos: Vec::new(),
+        pendencias: Vec::new(),
     };
     salvar(&pasta, &registro)?;
 
@@ -613,6 +619,8 @@ pub struct Desfeito {
     /// Os passos que não deu para desfazer, com o motivo. Eles ficam no
     /// registro, e um novo desfazer tenta de novo.
     pub falhas: Vec<String>,
+    /// O que ficou de propósito, também gravado no registro (D-044).
+    pub pendencias: Vec<String>,
 }
 
 /// Desfaz a aplicação mais recente que ainda não foi desfeita, do último
@@ -644,13 +652,14 @@ pub fn desfazer(
     let total = registro.passos.len();
     let mut sobraram = Vec::new();
     let mut falhas = Vec::new();
+    let mut pendencias = Vec::new();
     for (i, feito) in registro.passos.iter().enumerate().rev() {
         avisar(Evento::Passo {
             numero: total - i,
             total,
             descricao: linha_de_desfazer(feito),
         });
-        if let Err(erro) = desfazer_passo(feito, &pasta, sistema, avisar) {
+        if let Err(erro) = desfazer_passo(feito, &pasta, sistema, avisar, &mut pendencias) {
             falhas.push(format!("passo {}: {erro}", i + 1));
             sobraram.push(feito.clone());
         }
@@ -662,11 +671,13 @@ pub fn desfazer(
         Estado::Interrompido
     };
     registro.passos = sobraram;
+    registro.pendencias.extend(pendencias.iter().cloned());
     salvar(&pasta, &registro)?;
     Ok(Some(Desfeito {
         numero,
         role_nome: registro.role_nome,
         falhas,
+        pendencias,
     }))
 }
 
@@ -675,6 +686,7 @@ fn desfazer_passo(
     pasta: &Path,
     sistema: &mut dyn Sistema,
     avisar: &mut dyn FnMut(Evento),
+    pendencias: &mut Vec<String>,
 ) -> Result<(), ErroDoExecutor> {
     match feito {
         Feito::Pacotes {
@@ -690,7 +702,20 @@ fn desfazer_passo(
                 }
             }
             if !presentes.is_empty() {
-                remover(sistema, *gerenciador, &presentes)?;
+                match remover(sistema, *gerenciador, &presentes) {
+                    // Outro pacote passou a depender destes: removê-los
+                    // levaria o outro junto. Ficam instalados, com aviso, e
+                    // a pendência vai para o registro (D-044).
+                    Err(ErroDoExecutor::Dependem { pacotes }) => {
+                        let pendencia = format!(
+                            "os pacotes {} ficaram instalados, porque outros pacotes dependem deles",
+                            pacotes.join(", ")
+                        );
+                        avisar(Evento::Aviso(pendencia.clone()));
+                        pendencias.push(pendencia);
+                    }
+                    outro => outro?,
+                }
             }
         }
         Feito::Arquivo {
@@ -810,22 +835,22 @@ fn remover(
     nomes: &[String],
 ) -> Result<(), ErroDoExecutor> {
     // O apt-get e o dnf removem junto, sem perguntar, quem depende dos
-    // pacotes. Um ensaio antes recusa esse caso; o pacman -Rs já recusa.
-    let ensaio: Option<&[&str]> = match gerenciador {
-        Gerenciador::Apt => Some(&["dpkg", "--dry-run", "--remove"]),
-        Gerenciador::Dnf => Some(&["rpm", "-e", "--test"]),
-        Gerenciador::Pacman => None,
+    // pacotes. Um ensaio antes recusa esse caso. O pacman -Rs também
+    // recusaria, mas com um erro igual aos outros; o ensaio (-p só lista)
+    // separa "alguém depende" de uma falha qualquer.
+    let ensaio: &[&str] = match gerenciador {
+        Gerenciador::Apt => &["dpkg", "--dry-run", "--remove"],
+        Gerenciador::Dnf => &["rpm", "-e", "--test"],
+        Gerenciador::Pacman => &["pacman", "-Rsp"],
     };
-    if let Some(ensaio) = ensaio {
-        let ensaio = com_nomes(ensaio, nomes);
-        let saida = sistema
-            .mudar(&ensaio, &[])
-            .map_err(|causa| programa(&ensaio, causa))?;
-        if !saida.sucesso {
-            return Err(ErroDoExecutor::Dependem {
-                pacotes: nomes.to_vec(),
-            });
-        }
+    let ensaio = com_nomes(ensaio, nomes);
+    let saida = sistema
+        .mudar(&ensaio, &[])
+        .map_err(|causa| programa(&ensaio, causa))?;
+    if !saida.sucesso {
+        return Err(ErroDoExecutor::Dependem {
+            pacotes: nomes.to_vec(),
+        });
     }
     let (argv, ambiente): (&[&str], &[(&str, &str)]) = match gerenciador {
         Gerenciador::Apt => (&["apt-get", "remove", "-y"], AMBIENTE_DO_APT),
@@ -1409,6 +1434,39 @@ desfazer = ["desliga", "servico"]
     }
 
     #[test]
+    fn f014_pacote_de_que_outro_depende_fica_com_aviso_e_pendencia() {
+        // D-044: um pacote do qual outro passou a depender fica instalado,
+        // com um aviso, e a pendência fica no registro; o desfazer não
+        // trava por causa dele.
+        let (_pasta, contexto, mut sistema) = maquina("executor-dependem");
+        let numero = aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
+        sistema.presos.insert("vim".to_string());
+        let mut avisos = Vec::new();
+        let desfeito = desfazer(&contexto, None, &mut sistema, &mut |e| {
+            if let Evento::Aviso(aviso) = e {
+                avisos.push(aviso);
+            }
+        })
+        .unwrap()
+        .unwrap();
+        assert!(desfeito.falhas.is_empty(), "{:?}", desfeito.falhas);
+        assert_eq!(desfeito.pendencias.len(), 1);
+        assert!(desfeito.pendencias[0].contains("vim"));
+        assert!(avisos.iter().any(|a| a.contains("vim")), "{avisos:?}");
+        assert!(sistema.pacotes.contains("vim"));
+        assert!(
+            !sistema
+                .mudancas
+                .iter()
+                .any(|m| m.starts_with("apt-get remove"))
+        );
+        assert!(pendente(&contexto).unwrap().is_none());
+        let registro = carregar(&pasta_da(&contexto, numero)).unwrap();
+        assert_eq!(registro.estado, Estado::Desfeito);
+        assert_eq!(registro.pendencias, desfeito.pendencias);
+    }
+
+    #[test]
     fn f014_desfazer_comeca_pela_aplicacao_mais_recente() {
         let (_pasta, contexto, mut sistema) = maquina("executor-pilha");
         assert_eq!(
@@ -1508,25 +1566,6 @@ desfazer = ["desliga", "servico"]
             registro: PathBuf::from("/nao-usado"),
         };
         assert_eq!(contexto.dono_de(Path::new("/etc/x")), None);
-    }
-
-    #[test]
-    fn f014_pacote_de_que_outro_depende_nao_e_removido() {
-        let (_pasta, contexto, mut sistema) = maquina("executor-dependem");
-        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
-        sistema.presos.insert("vim".to_string());
-        let desfeito = desfazer(&contexto, None, &mut sistema, &mut calado())
-            .unwrap()
-            .unwrap();
-        assert_eq!(desfeito.falhas.len(), 1);
-        assert!(desfeito.falhas[0].contains("outros pacotes dependem de vim"));
-        assert!(sistema.pacotes.contains("vim"));
-        assert!(
-            !sistema
-                .mudancas
-                .iter()
-                .any(|m| m.starts_with("apt-get remove"))
-        );
     }
 
     #[test]
@@ -1666,6 +1705,7 @@ desfazer = ["desliga", "servico"]
                 vec![
                     "pacman -Qq vim",
                     "pacman -S --needed --noconfirm vim git",
+                    "pacman -Rsp vim git",
                     "pacman -Rs --noconfirm vim git",
                 ],
             ),

@@ -23,6 +23,8 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
   aplicação deste rolê parou no meio. (#7)
 * Changed: O `apt-get update` roda uma vez por aplicação, e o `conferir`
   com sudo usa o `HOME` de quem chamou. (#7)
+* Changed: No desfazer, um pacote do qual outro passou a depender fica
+  instalado, com aviso, e a pendência fica no registro (D-044). (#7)
 * Added: As auditorias do fechamento da fase P1, a do repositório e a de
   segurança. (#7)
 * Added: O site ganhou o manual do `bora`: instalar no Ubuntu, no Debian,

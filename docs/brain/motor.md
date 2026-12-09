@@ -28,8 +28,8 @@ Updated: 2026-12-09
   desfazer segue só com o registro, mesmo sem achar a conta.
 - **Desfazer não trava.** Um arquivo que virou link, link físico, pasta
   ou arquivo grande depois do rolê conta como "mudou depois" e fica como
-  está, com aviso. Um pacote do qual outro passou a depender ainda faz o
-  passo falhar (B-010).
+  está, com aviso. Um pacote do qual outro passou a depender fica
+  instalado, com aviso, e a pendência vai para o registro (D-044).
 - **Links.** Qualquer link em qualquer trecho é recusado, até nos trechos
   do sistema (D-042); o atalho marcado em `src/arquivos.rs` diz quando
   mudar isso.

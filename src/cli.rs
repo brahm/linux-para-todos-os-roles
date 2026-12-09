@@ -506,6 +506,11 @@ fn desfazer(terminal: &mut Terminal, sim: bool) -> io::Result<u8> {
                 "\nPronto: a aplicação {} do rolê \"{}\" foi desfeita.",
                 desfeito.numero, desfeito.role_nome
             )?;
+            // O que ficou de propósito (D-044) já saiu como aviso no meio do
+            // andamento; o resumo repete no fim, onde a pessoa lê.
+            for pendencia in &desfeito.pendencias {
+                writeln!(terminal.saida, "Ficou para trás: {pendencia}.")?;
+            }
             Ok(0)
         }
         Ok(Some(desfeito)) => {

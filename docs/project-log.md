@@ -465,6 +465,23 @@ que ninguém testou naquela distro.
 **Consequências.** Na P1 e na P2, quem usa outra distro recebe a
 mensagem com as distros validadas. A P5 troca a recusa pelo ajuste.
 
+### D-044: o pacote de que outro depende fica, com aviso (2026-12-09)
+
+**Decisão.** O Brahm decidiu: no desfazer, um pacote do qual outro
+pacote passou a depender fica instalado, com um aviso, e a pendência fica
+gravada no registro da aplicação. Ele acrescentou que, mais adiante, o
+`bora` pode limpar os pacotes órfãos em lote, quando a pessoa pedir.
+
+**Por quê.** A auditoria do fechamento da P1 mostrou que esse pacote
+fazia o passo falhar sempre e travava o desfazer desta aplicação e das
+mais antigas, com a edição do registro à mão como única saída.
+
+**Consequências.** O desfazer trata o pacote como já trata um arquivo que
+mudou depois do rolê (D-042). O pacman ganhou o mesmo ensaio do apt e do
+dnf (`pacman -Rsp`), para separar "alguém depende" de outra falha. A
+limpeza de órfãos em lote virou a B-013, na P9; ela também resolve a
+diferença do apt, que não remove as dependências que o rolê trouxe.
+
 ### D-043: o manual ensina a compilar até existir o script (2026-12-09, assumida)
 
 **Decisão.** Até o script de instalação existir (F-024, P2), o manual
@@ -671,8 +688,8 @@ ficou pronta em 2026-12-03, com a resposta do Brahm.
 
 Em 2026-12-09, a fase P1 está concluída: os nove itens prontos, as duas
 auditorias feitas e nada no backlog para ela. A próxima é a P2, o MVP
-"Pronto para estudar", que leva B-010 (uma decisão do Brahm sobre o
-desfazer de pacotes), B-011 e B-012.
+"Pronto para estudar", que leva B-011 e B-012. A B-010 fechou no #7 com
+a decisão D-044 do Brahm.
 
 ## Como manter este diário
 
