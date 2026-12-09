@@ -14,6 +14,7 @@ use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use crate::arquivos::Dono;
 use crate::executor::{self, Contexto, Evento, SistemaReal};
 use crate::inventario::{self, Inventario};
 use crate::menus;
@@ -250,13 +251,23 @@ fn a_maquina() -> Result<(Maquina, Contexto), inventario::ErroDeInventario> {
     let contexto = Contexto {
         gerenciador,
         pasta_pessoal: pessoa.pasta,
-        dono_pessoal: crate::arquivos::Dono {
+        dono_pessoal: Dono {
             uid: pessoa.uid,
             gid: pessoa.gid,
         },
         registro: PathBuf::from(executor::PASTA_DO_REGISTRO),
     };
     Ok((maquina, contexto))
+}
+
+/// O sistema de verdade. Como root, as consultas (a conferência dos
+/// comandos de um rolê e a dos pacotes) rodam na conta de quem chamou o
+/// sudo, porque não passam por revisão nem confirmação.
+fn sistema(contexto: &Contexto) -> SistemaReal {
+    let da_pessoa = inventario::e_root() && contexto.dono_pessoal.uid != 0;
+    SistemaReal {
+        consultar_como: da_pessoa.then_some(contexto.dono_pessoal),
+    }
 }
 
 /// Mostra o andamento de um passo, ou um aviso, enquanto o trabalho anda.
@@ -316,7 +327,7 @@ fn aplicar(terminal: &mut Terminal, role: &Role, sim: bool) -> io::Result<u8> {
     let resultado = executor::aplicar(
         role,
         &contexto,
-        &mut SistemaReal,
+        &mut sistema(&contexto),
         &mut mostrar(terminal.saida),
     );
     match resultado {
@@ -350,7 +361,7 @@ fn conferir(terminal: &mut Terminal, role: &Role) -> io::Result<u8> {
             return Ok(FALHOU);
         }
     };
-    let conferencias = executor::conferir(role, &contexto, &mut SistemaReal);
+    let conferencias = executor::conferir(role, &contexto, &mut sistema(&contexto));
     writeln!(
         terminal.saida,
         "Conferência do rolê \"{}\":\n",
@@ -421,7 +432,11 @@ fn desfazer(terminal: &mut Terminal, sim: bool) -> io::Result<u8> {
         writeln!(terminal.saida, "Nada foi mudado.")?;
         return Ok(0);
     }
-    let resultado = executor::desfazer(&contexto, &mut SistemaReal, &mut mostrar(terminal.saida));
+    let resultado = executor::desfazer(
+        &contexto,
+        &mut sistema(&contexto),
+        &mut mostrar(terminal.saida),
+    );
     match resultado {
         Ok(Some(desfeito)) if desfeito.falhas.is_empty() => {
             writeln!(
@@ -473,7 +488,7 @@ fn menu(terminal: &mut Terminal, pasta: &Path) -> io::Result<u8> {
             return Ok(FALHOU);
         }
     };
-    let maquina = a_maquina().ok().map(|(maquina, _)| maquina);
+    let maquina = a_maquina().map(|(maquina, _)| maquina);
     let opcoes: Vec<String> = roles
         .iter()
         .map(|(caminho, lido)| match lido {
@@ -506,9 +521,11 @@ fn menu(terminal: &mut Terminal, pasta: &Path) -> io::Result<u8> {
                 continue;
             }
         };
-        let pendencias = maquina
-            .as_ref()
-            .map_or_else(Vec::new, |maquina| role::conferir_maquina(role, maquina));
+        // Sem o inventário, a descrição não pode dizer que a máquina serve.
+        let pendencias = match &maquina {
+            Ok(maquina) => role::conferir_maquina(role, maquina),
+            Err(erro) => vec![format!("não consegui olhar a máquina: {erro}")],
+        };
         writeln!(terminal.saida, "\n{}", menus::descrever(role, &pendencias))?;
         let acoes = ["Aplicar".to_string(), "Conferir".to_string()];
         ultimo = match menus::escolher(terminal.entrada, terminal.saida, "O que fazer?", &acoes)? {

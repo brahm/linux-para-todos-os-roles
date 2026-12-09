@@ -55,7 +55,9 @@ confirmação, para scripts e testes.
   pessoal, e as pastas criadas para ele, ficam com a pessoa que chamou o
   `sudo`; fora dela, com o root.
 - AC-8. O primeiro passo que falha para a aplicação. O registro fica como
-  interrompido, e a mensagem diz como voltar: `sudo bora desfazer`.
+  interrompido, e a mensagem diz como voltar: `sudo bora desfazer`. Se
+  parou antes de mudar qualquer coisa, a aplicação fica como desfeita,
+  para não tomar a vez da anterior no desfazer.
 - AC-9. Só um `bora` aplica ou desfaz por vez; o segundo é recusado com a
   explicação.
 
@@ -66,6 +68,9 @@ confirmação, para scripts e testes.
   `certo` ou `falta`, com o que está diferente (os pacotes que faltam, o
   arquivo que não existe, tem outro conteúdo ou outras permissões, o
   comando que diz que não está aplicado). Sai com 1 quando algum falta.
+  Com sudo, os comandos de conferir do rolê rodam na conta de quem chamou
+  o sudo, sem os grupos do root: eles não passam por revisão nem
+  confirmação.
 
 ### Desfazer (F-014)
 

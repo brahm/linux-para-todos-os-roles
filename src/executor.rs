@@ -16,6 +16,7 @@
 
 use std::fmt;
 use std::io;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -59,11 +60,21 @@ pub struct Saida {
 
 /// O [`Sistema`] da máquina, com `std::process::Command`.
 #[derive(Debug, Default)]
-pub struct SistemaReal;
+pub struct SistemaReal {
+    /// A conta em que as consultas rodam. Com sudo, é a de quem chamou: o
+    /// `conferir` de um rolê não passa por revisão nem confirmação, e por
+    /// isso não roda como root (F-013 AC-10).
+    pub consultar_como: Option<Dono>,
+}
 
 impl Sistema for SistemaReal {
     fn consultar(&mut self, argv: &[String]) -> io::Result<Saida> {
-        let saida = comando(argv)?
+        let mut comando = comando(argv)?;
+        if let Some(dono) = self.consultar_como {
+            // O std tira também os grupos extras do root ao trocar a conta.
+            comando.uid(dono.uid).gid(dono.gid);
+        }
+        let saida = comando
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .output()?;
@@ -125,8 +136,9 @@ impl Contexto {
     /// O dono de um arquivo novo: a pessoa, dentro da pasta pessoal dela;
     /// quem roda o `bora`, fora.
     fn dono_de(&self, caminho: &Path) -> Option<Dono> {
-        caminho
-            .starts_with(&self.pasta_pessoal)
+        // Uma conta de sistema pode ter `/` como pasta pessoal, e então
+        // tudo estaria "dentro" dela.
+        (self.pasta_pessoal != Path::new("/") && caminho.starts_with(&self.pasta_pessoal))
             .then_some(self.dono_pessoal)
     }
 
@@ -320,10 +332,12 @@ pub fn aplicar(
             break;
         }
     }
-    registro.estado = if resultado.is_ok() {
-        Estado::Aplicado
-    } else {
-        Estado::Interrompido
+    registro.estado = match (&resultado, registro.passos.is_empty()) {
+        (Ok(()), _) => Estado::Aplicado,
+        // Parou antes de mudar qualquer coisa: não sobra nada a desfazer, e
+        // a aplicação não pode tomar a vez da anterior no desfazer.
+        (Err(_), true) => Estado::Desfeito,
+        (Err(_), false) => Estado::Interrompido,
     };
     // Se o passo falhou, o erro dele é o que a pessoa precisa ver; o
     // registro em andamento já basta para o desfazer.
@@ -1245,6 +1259,36 @@ desfazer = ["desliga", "servico"]
             ..contexto
         };
         assert!(planejar(&role(), &sem_apt)[0].ends_with("sem pacotes para esta distro"));
+    }
+
+    #[test]
+    fn f012_falha_antes_de_mudar_nada_nao_toma_a_vez_no_desfazer() {
+        let (_pasta, contexto, mut sistema) = maquina("executor-sem-mudanca");
+        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
+        // Sem gerenciador, o primeiro passo falha antes de mudar algo.
+        let sem_apt = Contexto {
+            gerenciador: None,
+            ..contexto.clone()
+        };
+        assert!(matches!(
+            aplicar(&role(), &sem_apt, &mut sistema, &mut calado()),
+            Err(ErroDoExecutor::SemGerenciador { passo: 1 })
+        ));
+        assert_eq!(pendente(&contexto).unwrap().unwrap().0, 1);
+    }
+
+    #[test]
+    fn f012_pasta_pessoal_na_raiz_nao_da_o_sistema_a_pessoa() {
+        let contexto = Contexto {
+            gerenciador: None,
+            pasta_pessoal: PathBuf::from("/"),
+            dono_pessoal: Dono {
+                uid: 1000,
+                gid: 1000,
+            },
+            registro: PathBuf::from("/nao-usado"),
+        };
+        assert_eq!(contexto.dono_de(Path::new("/etc/x")), None);
     }
 
     #[test]
