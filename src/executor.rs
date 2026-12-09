@@ -698,7 +698,7 @@ fn instalado(
     nome: &str,
 ) -> Result<bool, ErroDoExecutor> {
     let argv: Vec<String> = match gerenciador {
-        Gerenciador::Apt => vec!["dpkg-query", "-W", "-f=${db:Status-Status}", nome],
+        Gerenciador::Apt => vec!["dpkg-query", "-W", "-f=${db:Status-Status}\\n", nome],
         Gerenciador::Dnf => vec!["rpm", "-q", "--quiet", nome],
         Gerenciador::Pacman => vec!["pacman", "-Qq", nome],
     }
@@ -710,8 +710,9 @@ fn instalado(
         .map_err(|causa| programa(&argv, causa))?;
     Ok(match gerenciador {
         // O dpkg-query também sai com 0 para um pacote removido que deixou
-        // a configuração; só "installed" quer dizer instalado.
-        Gerenciador::Apt => saida.sucesso && saida.texto.trim() == "installed",
+        // a configuração; só "installed" quer dizer instalado. Um pacote
+        // Multi-Arch: same dá uma linha por arquitetura, e basta uma.
+        Gerenciador::Apt => saida.sucesso && saida.texto.lines().any(|l| l == "installed"),
         Gerenciador::Dnf | Gerenciador::Pacman => saida.sucesso,
     })
 }
@@ -1433,6 +1434,41 @@ desfazer = ["desliga", "servico"]
         }
     }
 
+    /// Responde ao dpkg-query sempre com o mesmo texto.
+    struct Dpkg(&'static str);
+
+    impl Sistema for Dpkg {
+        fn consultar(&mut self, _: &[String]) -> io::Result<Saida> {
+            Ok(Saida {
+                sucesso: true,
+                codigo: Some(0),
+                texto: self.0.to_string(),
+            })
+        }
+
+        fn mudar(&mut self, argv: &[String], _: &[(&str, &str)]) -> io::Result<Saida> {
+            self.consultar(argv)
+        }
+    }
+
+    #[test]
+    fn f012_pacote_multiarquitetura_instalado_conta_como_instalado() {
+        // Um pacote Multi-Arch: same em amd64 e i386 dá uma linha por
+        // arquitetura. Tomá-lo por não instalado faria o desfazer
+        // remover o que a pessoa já tinha.
+        for (texto, esperado) in [
+            ("installed\n", true),
+            ("installed\ninstalled\n", true),
+            ("config-files\ninstalled\n", true),
+            ("config-files\n", false),
+            ("", false),
+        ] {
+            let resposta =
+                instalado(&mut Dpkg(texto), Gerenciador::Apt, "libgl1-mesa-dri").unwrap();
+            assert_eq!(resposta, esperado, "{texto:?}");
+        }
+    }
+
     #[test]
     fn f012_os_comandos_de_cada_gerenciador() {
         let nomes = ["vim".to_string(), "git".to_string()];
@@ -1440,7 +1476,7 @@ desfazer = ["desliga", "servico"]
             (
                 Gerenciador::Apt,
                 vec![
-                    "dpkg-query -W -f=${db:Status-Status} vim",
+                    "dpkg-query -W -f=${db:Status-Status}\\n vim",
                     "apt-get update",
                     "apt-get install -y vim git",
                     "dpkg --dry-run --remove vim git",
