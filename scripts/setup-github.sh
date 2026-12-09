@@ -177,10 +177,14 @@ print(json.dumps({
 }))
 PY
 )
-    save_ruleset "$RULESET_NAME" "$body" || return 0
+    # The checks first: updating the older ruleset in place takes its
+    # checks away, so the checks ruleset must already exist by then.
     save_ruleset "$CHECKS_RULESET_NAME" "$checks_body" || return 0
+    save_ruleset "$RULESET_NAME" "$body" || return 0
+    [ "$DRY" = 1 ] && return 0
     say "Rulesets saved. Changes to the default branch need a pull request whose checks,"
-    say "  from GitHub Actions, pass (${CHECKS//$'\n'/; }), with no bypass;"
+    local list=${CHECKS%$'\n'}
+    say "  from GitHub Actions, pass (${list//$'\n'/; }), with no bypass;"
     say "  a change to the files of CODEOWNERS waits for the owner."
 }
 
