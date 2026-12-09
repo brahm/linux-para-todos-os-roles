@@ -267,6 +267,31 @@ fn a_maquina() -> Result<(Maquina, Contexto), inventario::ErroDeInventario> {
     Ok((maquina, contexto))
 }
 
+/// O contexto do desfazer, sem o inventário da máquina. O desfazer só usa
+/// o registro, que guarda caminhos absolutos e o gerenciador de cada passo,
+/// e o dono das consultas. Ele é o caminho de volta quando algo saiu do
+/// normal, então não pode parar por um dado que não usa: sem a conta de
+/// quem chamou, as consultas rodam como root, e a pasta pessoal `/` faz
+/// nenhum arquivo ganhar o dono da pessoa.
+fn contexto_do_desfazer(pessoa: Option<inventario::Pessoa>) -> Contexto {
+    let (dono, pasta) = match pessoa {
+        Some(p) => (
+            Dono {
+                uid: p.uid,
+                gid: p.gid,
+            },
+            p.pasta,
+        ),
+        None => (Dono { uid: 0, gid: 0 }, PathBuf::from("/")),
+    };
+    Contexto {
+        gerenciador: None,
+        pasta_pessoal: pasta,
+        dono_pessoal: dono,
+        registro: PathBuf::from(executor::PASTA_DO_REGISTRO),
+    }
+}
+
 /// O sistema de verdade. Como root, as consultas (a conferência dos
 /// comandos de um rolê e a dos pacotes) rodam na conta de quem chamou o
 /// sudo, porque não passam por revisão nem confirmação.
@@ -408,13 +433,7 @@ fn desfazer(terminal: &mut Terminal, sim: bool) -> io::Result<u8> {
             .avisar("desfazer muda o sistema e precisa de root: rode de novo com sudo na frente");
         return Ok(FALHOU);
     }
-    let contexto = match a_maquina() {
-        Ok((_, contexto)) => contexto,
-        Err(erro) => {
-            terminal.avisar(&format!("não consegui olhar a máquina: {erro}"));
-            return Ok(FALHOU);
-        }
-    };
+    let contexto = contexto_do_desfazer(inventario::quem_chamou().ok());
     let (numero, registro) = match executor::pendente(&contexto) {
         Ok(Some(pendente)) => pendente,
         Ok(None) => {
@@ -611,6 +630,29 @@ fn em_gib(kib: u64) -> String {
 
 #[cfg(test)]
 mod testes {
+
+    #[test]
+    fn f014_desfazer_nao_depende_da_conta_de_quem_chamou() {
+        let sem_conta = contexto_do_desfazer(None);
+        assert_eq!(
+            sem_conta.registro,
+            PathBuf::from(executor::PASTA_DO_REGISTRO)
+        );
+        assert_eq!(sem_conta.dono_pessoal, Dono { uid: 0, gid: 0 });
+        assert_eq!(sem_conta.pasta_pessoal, PathBuf::from("/"));
+        let com_conta = contexto_do_desfazer(Some(inventario::Pessoa {
+            uid: 1000,
+            gid: 1000,
+            pasta: PathBuf::from("/home/ana"),
+        }));
+        assert_eq!(
+            com_conta.dono_pessoal,
+            Dono {
+                uid: 1000,
+                gid: 1000
+            }
+        );
+    }
     use super::*;
     use crate::inventario::Distro;
 
