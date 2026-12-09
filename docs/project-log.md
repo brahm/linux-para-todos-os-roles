@@ -216,7 +216,7 @@ Os PRs #4 e #5 entraram na `main`, e o Brahm rodou
 `wagnerbrahm` só tinha leitura e o GitHub respondeu 404). A regra das
 conferências agora existe sem exceção, o que fecha a B-006 e o achado 6.
 
-O fechamento (#6) rodou as duas auditorias, um agente por vez (L-005):
+O fechamento (#7) rodou as duas auditorias, um agente por vez (L-005):
 
 - **Auditoria do repositório** ([2026-12-09](audits/2026-12-09.md)): um
   alto, dois médios e oito baixos. O alto era um passo que nunca desfaz e

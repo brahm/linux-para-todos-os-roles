@@ -16,19 +16,18 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 * Fixed: Num shell de root sem sudo, o `bora conferir` rodava os
   comandos do rolê como root, sem revisão. Agora eles rodam como
-  `nobody`. (#6)
+  `nobody`. (#7)
 * Fixed: O desfazer não trava mais quando o arquivo do rolê virou link,
-  link físico, pasta ou arquivo grande: ele fica como está, com aviso. (#6)
+  link físico, pasta ou arquivo grande: ele fica como está, com aviso. (#7)
 * Fixed: A dica de rodar `sudo bora desfazer` só aparece quando a
-  aplicação deste rolê parou no meio. (#6)
+  aplicação deste rolê parou no meio. (#7)
 * Changed: O `apt-get update` roda uma vez por aplicação, e o `conferir`
-  com sudo usa o `HOME` de quem chamou. (#6)
+  com sudo usa o `HOME` de quem chamou. (#7)
 * Added: As auditorias do fechamento da fase P1, a do repositório e a de
-  segurança. (#6)
+  segurança. (#7)
 * Added: O site ganhou o manual do `bora`: instalar no Ubuntu, no Debian,
   no Fedora e no Arch, escrever um rolê e aplicar, conferir e desfazer.
   A página inicial e o README contam o que a P1 entregou. (#6)
-
 * Changed: O Project Kit foi da versão 1.17.1 para a 1.23.2: painel
   novo, registro do escopo, revisão cruzada opcional, mapa do código e
   ganchos para Pi e OpenCode. (#5)
