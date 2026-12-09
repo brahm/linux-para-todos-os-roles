@@ -24,6 +24,7 @@ scripts de conferência e o painel as leem: `Current` (em vigor), `Current
 
 | Id | Data | Decisão | Status |
 | --- | --- | --- | --- |
+| D-043 | 2026-12-09 | Até existir o script de instalação (P2), o manual ensina a instalar o `bora` compilando o código: as ferramentas da distro, o Rust pelo rustup e o binário em `/usr/local/bin`. O manual sai antes da P2, a pedido do Brahm, e diz que só o Ubuntu 24.04 foi testado numa máquina de verdade. | Current (assumed, not contested) |
 | D-042 | 2026-12-09 | O `bora` recusa link simbólico em toda leitura e escrita que faz em nome de um rolê, e não só na pasta pessoal. O registro das aplicações fica em `/var/lib/bora`, só para o root, e o desfazer deixa como está um arquivo que mudou depois do rolê. | Current |
 | D-041 | 2026-12-09 | Até o ajuste com IA existir (P5), o `bora` recusa aplicar um rolê numa distro em que ele não foi validado. | Current |
 | D-040 | 2026-12-09 | Um rolê é feito de passos de três tipos, pacotes, arquivo e comando, e cada tipo sabe aplicar, conferir e desfazer. Um comando é uma lista com o programa e os argumentos, e nunca passa por um shell. | Current |

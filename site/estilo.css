@@ -356,3 +356,67 @@ code {
 .perdido .botoes {
   justify-content: center;
 }
+
+/* O manual (manual.html): o índice, os subtítulos de cada seção e as
+   tabelas. A tabela fica numa caixa que rola de lado, para não quebrar a
+   página num celular. */
+nav a[aria-current="page"] {
+  color: var(--link);
+}
+
+section > h3 {
+  margin-top: 2rem;
+}
+
+.indice {
+  display: block;
+  max-width: 44rem;
+  margin-top: 2rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--cartao);
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  font-weight: 400;
+}
+
+.indice h2 {
+  font-size: 1.2rem;
+}
+
+.indice ol {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.indice a {
+  color: var(--link);
+  text-decoration: underline;
+}
+
+.tabela {
+  max-width: 44rem;
+  margin-block: 1.25rem;
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--cartao);
+  border: 1px solid var(--borda);
+  font-size: 0.95rem;
+}
+
+caption {
+  margin-bottom: 0.5rem;
+  color: var(--texto-suave);
+  text-align: left;
+}
+
+th,
+td {
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--borda);
+  text-align: left;
+  vertical-align: top;
+}

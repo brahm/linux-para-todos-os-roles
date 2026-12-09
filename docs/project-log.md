@@ -209,6 +209,30 @@ a marca pede a Inter ou a fonte do sistema (D-009) e assim a página não
 chama o Google Fonts. As lições L-001 a L-006 continuam propostas ao
 template: o `brahm/project-kit` só pode ser lido desta sessão.
 
+### 2026-12-09: o manual do bora e o site depois da P1
+
+O Brahm pediu o README, a documentação e a página inicial atualizados
+com o que a P1 entregou, um manual com a instalação em cada distro
+suportada e o uso do `bora` e dos rolês, e o painel em dia.
+
+- O site ganhou `site/manual.html` (S-012, puxado da P2 a pedido do
+  Brahm): instalar no Ubuntu, no Debian, no Fedora e no Arch compilando o
+  código, a situação de cada distro, os comandos, o formato do rolê com
+  um exemplo, aplicar, conferir e desfazer, o menu, o registro, o que o
+  `bora` recusa, os erros comuns, atualizar e remover.
+- Os exemplos de saída do manual vieram de uma execução de verdade num
+  Ubuntu 24.04: o rolê de exemplo do manual (um pacote e um arquivo) foi
+  conferido, aplicado, conferido de novo e desfeito, duas vezes.
+- A página inicial diz o que o `bora` já faz, mostra um `aplicar` no
+  lugar do inventário, marca P0 e P1 como feitas e aponta para o manual.
+  O README diz o mesmo e liga o manual.
+- Decisão assumida: D-043, abaixo.
+- Ficou para depois: no manual, a instalação pelo script do `curl` e a
+  atualização pelo próprio `bora` entram com F-024 e F-026, na P2; por
+  isso a S-012 fica `Partial`. Debian, Fedora e Arch continuam sem teste
+  numa máquina de verdade até a validação do primeiro rolê (P2), e o
+  manual diz isso.
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)
@@ -415,6 +439,24 @@ que ninguém testou naquela distro.
 
 **Consequências.** Na P1 e na P2, quem usa outra distro recebe a
 mensagem com as distros validadas. A P5 troca a recusa pelo ajuste.
+
+### D-043: o manual ensina a compilar até existir o script (2026-12-09, assumida)
+
+**Decisão.** Até o script de instalação existir (F-024, P2), o manual
+ensina a instalar o `bora` compilando o código: as ferramentas de
+compilação da distro, o Rust pelo rustup e o binário copiado para
+`/usr/local/bin` com `install -m 0755`. O manual diz que só o Ubuntu
+24.04 foi testado numa máquina de verdade.
+
+**Por quê.** Não existe versão publicada (F-030, P3), então compilar é o
+único caminho. O rustup lê a versão do Rust no `rust-toolchain.toml`, que
+os pacotes de Rust das distros não garantem. `/usr/local/bin` é onde o
+Linux põe o que a pessoa instala à mão, fora do gerenciador de pacotes.
+
+**Consequências.** No Fedora o `sudo` não procura em `/usr/local/bin`, e
+o manual ensina `sudo /usr/local/bin/bora`. Quando o script chegar, a
+seção de instalação muda para ele, e a de compilar vai para quem
+contribui.
 
 ### D-042: links, registro e arquivos mudados (2026-12-09, assumida)
 
