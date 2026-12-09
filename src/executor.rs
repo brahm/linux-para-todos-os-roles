@@ -46,6 +46,11 @@ pub trait Sistema {
     /// dele ir para o terminal. Para o que muda a máquina e pode demorar,
     /// como instalar pacotes. `ambiente` soma variáveis às que já existem.
     fn mudar(&mut self, argv: &[String], ambiente: &[(&str, &str)]) -> io::Result<Saida>;
+
+    /// Roda um ensaio do gerenciador de pacotes, que não muda nada, na
+    /// conta do `bora` e com `LC_ALL=C`, e devolve a saída padrão e a de
+    /// erro juntas: é nelas que o gerenciador diz por que recusou.
+    fn ensaiar(&mut self, argv: &[String]) -> io::Result<Saida>;
 }
 
 /// Como um programa terminou.
@@ -54,7 +59,8 @@ pub struct Saida {
     pub sucesso: bool,
     /// O código de saída; `None` quando um sinal matou o programa.
     pub codigo: Option<i32>,
-    /// A saída padrão, só em [`Sistema::consultar`].
+    /// A saída padrão em [`Sistema::consultar`]; a padrão e a de erro em
+    /// [`Sistema::ensaiar`]; vazia em [`Sistema::mudar`].
     pub texto: String,
 }
 
@@ -64,15 +70,27 @@ pub struct SistemaReal {
     /// A conta em que as consultas rodam. Com sudo, é a de quem chamou: o
     /// `conferir` de um rolê não passa por revisão nem confirmação, e por
     /// isso não roda como root (F-013 AC-10).
-    pub consultar_como: Option<Dono>,
+    pub consultar_como: Option<Conta>,
+}
+
+/// Uma conta para rodar as consultas: o dono e a pasta pessoal, que vira o
+/// `HOME`. Sem ele, um `conferir` como `test -f ~/.x` olharia a pasta do
+/// root, porque o sudo põe o `HOME` do root.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Conta {
+    pub dono: Dono,
+    pub casa: PathBuf,
 }
 
 impl Sistema for SistemaReal {
     fn consultar(&mut self, argv: &[String]) -> io::Result<Saida> {
         let mut comando = comando(argv)?;
-        if let Some(dono) = self.consultar_como {
+        if let Some(conta) = &self.consultar_como {
             // O std tira também os grupos extras do root ao trocar a conta.
-            comando.uid(dono.uid).gid(dono.gid);
+            comando
+                .uid(conta.dono.uid)
+                .gid(conta.dono.gid)
+                .env("HOME", &conta.casa);
         }
         let saida = comando
             .stdout(Stdio::piped())
@@ -91,6 +109,21 @@ impl Sistema for SistemaReal {
             sucesso: status.success(),
             codigo: status.code(),
             texto: String::new(),
+        })
+    }
+
+    fn ensaiar(&mut self, argv: &[String]) -> io::Result<Saida> {
+        let saida = comando(argv)?
+            .env("LC_ALL", "C")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .output()?;
+        let mut texto = String::from_utf8_lossy(&saida.stdout).into_owned();
+        texto.push_str(&String::from_utf8_lossy(&saida.stderr));
+        Ok(Saida {
+            sucesso: saida.status.success(),
+            codigo: saida.status.code(),
+            texto,
         })
     }
 }
@@ -158,6 +191,11 @@ pub struct Registro {
     pub estado: Estado,
     /// O que cada passo mudou ou pode ter mudado, na ordem da aplicação.
     pub passos: Vec<Feito>,
+    /// O que o desfazer deixou de propósito, com o motivo: um pacote de
+    /// que outro passou a depender fica instalado (D-044). Fica fora do JSON
+    /// quando vazio, e um registro antigo, sem ele, continua válido.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pendencias: Vec<String>,
 }
 
 /// Em que pé está uma aplicação.
@@ -324,18 +362,29 @@ pub fn aplicar(
         inicio: agora(),
         estado: Estado::EmAndamento,
         passos: Vec::new(),
+        pendencias: Vec::new(),
     };
     salvar(&pasta, &registro)?;
 
     let total = manifesto.passos.len();
     let mut resultado = Ok(());
+    // O apt-get update roda uma vez por aplicação, e não por passo.
+    let mut lista_atualizada = false;
     for (i, passo) in manifesto.passos.iter().enumerate() {
         avisar(Evento::Passo {
             numero: i + 1,
             total,
             descricao: descricao(passo).to_string(),
         });
-        resultado = aplicar_passo(i, passo, contexto, sistema, &pasta, &mut registro);
+        resultado = aplicar_passo(
+            i,
+            passo,
+            contexto,
+            sistema,
+            &pasta,
+            &mut registro,
+            &mut lista_atualizada,
+        );
         if resultado.is_err() {
             break;
         }
@@ -362,6 +411,7 @@ fn aplicar_passo(
     sistema: &mut dyn Sistema,
     pasta: &Path,
     registro: &mut Registro,
+    lista_atualizada: &mut bool,
 ) -> Result<(), ErroDoExecutor> {
     match passo {
         Passo::Pacotes(pacotes) => {
@@ -381,7 +431,7 @@ fn aplicar_passo(
             });
             salvar(pasta, registro)?;
             if !faltam.is_empty() {
-                instalar(sistema, gerenciador, &faltam)?;
+                instalar(sistema, gerenciador, &faltam, lista_atualizada)?;
             }
         }
         Passo::Arquivo(arquivo) => {
@@ -480,7 +530,15 @@ fn conferir_passo(
         }
         Passo::Arquivo(arquivo) => {
             let destino = contexto.caminho(&arquivo.caminho);
-            Ok(match arquivos::ler(&destino, role::LIMITE_DO_CONTEUDO)? {
+            let lido = match arquivos::ler(&destino, role::LIMITE_DO_CONTEUDO) {
+                // Maior que o maior conteúdo que um rolê pode ter: não é o
+                // conteúdo do rolê.
+                Err(ErroDeArquivo::Grande { .. }) => {
+                    return Ok(Some(format!("{} tem outro conteúdo", destino.display())));
+                }
+                outro => outro?,
+            };
+            Ok(match lido {
                 None => Some(format!("{} não existe", destino.display())),
                 Some((conteudo, _)) if conteudo != arquivo.conteudo.as_bytes() => {
                     Some(format!("{} tem outro conteúdo", destino.display()))
@@ -527,6 +585,18 @@ pub fn pendente(contexto: &Contexto) -> Result<Option<(u32, Registro)>, ErroDoEx
     Ok(None)
 }
 
+/// Diz se a aplicação pendente é deste rolê e parou no meio, isto é, se
+/// `bora desfazer` voltaria o que ele mudou. Depois de um erro, a dica de
+/// desfazer só aparece nesse caso: um erro antes de qualquer mudança (outro
+/// `bora` com a trava, um link no primeiro arquivo) deixa pendente a
+/// aplicação anterior, que pode ser de outro rolê.
+pub fn ficou_pela_metade(contexto: &Contexto, role_id: &str) -> bool {
+    matches!(
+        pendente(contexto),
+        Ok(Some((_, registro))) if registro.role_id == role_id && registro.estado == Estado::Interrompido
+    )
+}
+
 /// O que desfazer vai fazer, uma linha por passo, na ordem em que vai
 /// acontecer, para a pessoa revisar antes de confirmar (F-016).
 pub fn planejar_desfazer(registro: &Registro) -> Vec<String> {
@@ -570,6 +640,8 @@ pub struct Desfeito {
     /// Os passos que não deu para desfazer, com o motivo. Eles ficam no
     /// registro, e um novo desfazer tenta de novo.
     pub falhas: Vec<String>,
+    /// O que ficou de propósito, também gravado no registro (D-044).
+    pub pendencias: Vec<String>,
 }
 
 /// Desfaz a aplicação mais recente que ainda não foi desfeita, do último
@@ -601,13 +673,14 @@ pub fn desfazer(
     let total = registro.passos.len();
     let mut sobraram = Vec::new();
     let mut falhas = Vec::new();
+    let mut pendencias = Vec::new();
     for (i, feito) in registro.passos.iter().enumerate().rev() {
         avisar(Evento::Passo {
             numero: total - i,
             total,
             descricao: linha_de_desfazer(feito),
         });
-        if let Err(erro) = desfazer_passo(feito, &pasta, sistema, avisar) {
+        if let Err(erro) = desfazer_passo(feito, &pasta, sistema, avisar, &mut pendencias) {
             falhas.push(format!("passo {}: {erro}", i + 1));
             sobraram.push(feito.clone());
         }
@@ -619,11 +692,13 @@ pub fn desfazer(
         Estado::Interrompido
     };
     registro.passos = sobraram;
+    registro.pendencias.extend(pendencias.iter().cloned());
     salvar(&pasta, &registro)?;
     Ok(Some(Desfeito {
         numero,
         role_nome: registro.role_nome,
         falhas,
+        pendencias,
     }))
 }
 
@@ -632,6 +707,7 @@ fn desfazer_passo(
     pasta: &Path,
     sistema: &mut dyn Sistema,
     avisar: &mut dyn FnMut(Evento),
+    pendencias: &mut Vec<String>,
 ) -> Result<(), ErroDoExecutor> {
     match feito {
         Feito::Pacotes {
@@ -647,7 +723,20 @@ fn desfazer_passo(
                 }
             }
             if !presentes.is_empty() {
-                remover(sistema, *gerenciador, &presentes)?;
+                match remover(sistema, *gerenciador, &presentes) {
+                    // Outro pacote passou a depender destes: removê-los
+                    // levaria o outro junto. Ficam instalados, com aviso, e
+                    // a pendência vai para o registro (D-044).
+                    Err(ErroDoExecutor::Dependem { pacotes }) => {
+                        let pendencia = format!(
+                            "os pacotes {} ficaram instalados, porque outros pacotes dependem deles",
+                            pacotes.join(", ")
+                        );
+                        avisar(Evento::Aviso(pendencia.clone()));
+                        pendencias.push(pendencia);
+                    }
+                    outro => outro?,
+                }
             }
         }
         Feito::Arquivo {
@@ -657,7 +746,32 @@ fn desfazer_passo(
             escrito,
         } => {
             let escrito = ler_do_registro(&pasta.join(escrito))?;
-            let atual = arquivos::ler(caminho, LIMITE_DA_COPIA)?;
+            let mudou_depois = || {
+                Evento::Aviso(format!(
+                    "{} mudou depois do rolê e ficou como está; o que existia antes está em {}",
+                    caminho.display(),
+                    copia.as_ref().map_or_else(
+                        || "lugar nenhum, porque ele não existia".to_string(),
+                        |copia| pasta.join(copia).display().to_string()
+                    )
+                ))
+            };
+            let atual = match arquivos::ler(caminho, LIMITE_DA_COPIA) {
+                // Um link, um link físico, uma pasta ou um arquivo grande
+                // no lugar do que o rolê escreveu é um arquivo que mudou
+                // depois dele. Tratado como erro, ele travaria para sempre
+                // o desfazer desta aplicação e das mais antigas.
+                Err(
+                    ErroDeArquivo::LinkSimbolico(_)
+                    | ErroDeArquivo::NaoEArquivo(_)
+                    | ErroDeArquivo::VariosNomes(_)
+                    | ErroDeArquivo::Grande { .. },
+                ) => {
+                    avisar(mudou_depois());
+                    return Ok(());
+                }
+                outro => outro?,
+            };
             let original = match copia {
                 Some(copia) => Some(ler_do_registro(&pasta.join(copia))?),
                 None => None,
@@ -674,14 +788,7 @@ fn desfazer_passo(
                 (None, None, _) => {}
                 (Some((conteudo, _)), Some(_), Some(original)) if conteudo == original => {}
                 // Alguém mudou o arquivo depois do rolê.
-                _ => avisar(Evento::Aviso(format!(
-                    "{} mudou depois do rolê e ficou como está; o que existia antes está em {}",
-                    caminho.display(),
-                    copia.as_ref().map_or_else(
-                        || "lugar nenhum, porque ele não existia".to_string(),
-                        |copia| pasta.join(copia).display().to_string()
-                    )
-                ))),
+                _ => avisar(mudou_depois()),
             }
         }
         Feito::Comando { desfazer } => {
@@ -724,6 +831,7 @@ fn instalar(
     sistema: &mut dyn Sistema,
     gerenciador: Gerenciador,
     nomes: &[String],
+    lista_atualizada: &mut bool,
 ) -> Result<(), ErroDoExecutor> {
     let (argv, ambiente): (&[&str], &[(&str, &str)]) = match gerenciador {
         Gerenciador::Apt => (&["apt-get", "install", "-y"], AMBIENTE_DO_APT),
@@ -731,11 +839,12 @@ fn instalar(
         // shortcut: sem -Sy, a base velha do pacman faz o download falhar; trocar quando o rolê do MVP for validado no Arch (P2), sem nunca usar -Sy sem -u.
         Gerenciador::Pacman => (&["pacman", "-S", "--needed", "--noconfirm"], &[]),
     };
-    if gerenciador == Gerenciador::Apt {
+    if gerenciador == Gerenciador::Apt && !*lista_atualizada {
         // A lista de pacotes de uma máquina recém-instalada pode estar
         // velha, e o install falha sem ela.
         let atualizar = com_nomes(&["apt-get", "update"], &[]);
         exigir(sistema.mudar(&atualizar, ambiente), &atualizar)?;
+        *lista_atualizada = true;
     }
     let argv = com_nomes(argv, nomes);
     exigir(sistema.mudar(&argv, ambiente), &argv)
@@ -747,22 +856,28 @@ fn remover(
     nomes: &[String],
 ) -> Result<(), ErroDoExecutor> {
     // O apt-get e o dnf removem junto, sem perguntar, quem depende dos
-    // pacotes. Um ensaio antes recusa esse caso; o pacman -Rs já recusa.
-    let ensaio: Option<&[&str]> = match gerenciador {
-        Gerenciador::Apt => Some(&["dpkg", "--dry-run", "--remove"]),
-        Gerenciador::Dnf => Some(&["rpm", "-e", "--test"]),
-        Gerenciador::Pacman => None,
+    // pacotes. Um ensaio antes recusa esse caso. O pacman -Rs também
+    // recusaria, mas com um erro igual aos outros; o ensaio (-p só lista)
+    // separa "alguém depende" de uma falha qualquer.
+    let ensaio: &[&str] = match gerenciador {
+        Gerenciador::Apt => &["dpkg", "--dry-run", "--remove"],
+        Gerenciador::Dnf => &["rpm", "-e", "--test"],
+        Gerenciador::Pacman => &["pacman", "-Rsp"],
     };
-    if let Some(ensaio) = ensaio {
-        let ensaio = com_nomes(ensaio, nomes);
-        let saida = sistema
-            .mudar(&ensaio, &[])
-            .map_err(|causa| programa(&ensaio, causa))?;
-        if !saida.sucesso {
+    let ensaio = com_nomes(ensaio, nomes);
+    let saida = sistema
+        .ensaiar(&ensaio)
+        .map_err(|causa| programa(&ensaio, causa))?;
+    if !saida.sucesso {
+        // Só a recusa por dependência vira pendência (D-044). Uma trava do
+        // dpkg ou um banco em uso é uma falha comum: o passo fica no
+        // registro, e um novo desfazer tenta de novo.
+        if e_recusa_por_dependencia(&saida.texto) {
             return Err(ErroDoExecutor::Dependem {
                 pacotes: nomes.to_vec(),
             });
         }
+        exigir(Ok(saida), &ensaio)?;
     }
     let (argv, ambiente): (&[&str], &[(&str, &str)]) = match gerenciador {
         Gerenciador::Apt => (&["apt-get", "remove", "-y"], AMBIENTE_DO_APT),
@@ -772,6 +887,15 @@ fn remover(
     };
     let argv = com_nomes(argv, nomes);
     exigir(sistema.mudar(&argv, ambiente), &argv)
+}
+
+/// Diz se a saída de um ensaio de remoção, em `LC_ALL=C`, é a recusa
+/// porque outro pacote depende: "dependency problems" no dpkg, "is needed
+/// by" no rpm, "breaks dependency" no pacman.
+fn e_recusa_por_dependencia(texto: &str) -> bool {
+    ["dependency problems", "is needed by", "breaks dependency"]
+        .iter()
+        .any(|marca| texto.contains(marca))
 }
 
 fn com_nomes(comando: &[&str], nomes: &[String]) -> Vec<String> {
@@ -938,14 +1062,6 @@ mod testes {
             }
             match (argv[0].as_str(), argv.get(1).map(String::as_str)) {
                 ("apt-get", Some("update")) => {}
-                ("dpkg", Some("--dry-run")) => {
-                    let presos = argv[3..].iter().any(|nome| self.presos.contains(nome));
-                    return Ok(Saida {
-                        sucesso: !presos,
-                        codigo: Some(i32::from(presos)),
-                        texto: String::new(),
-                    });
-                }
                 ("apt-get", Some("install")) => {
                     assert_eq!(ambiente, AMBIENTE_DO_APT);
                     self.pacotes.extend(argv[3..].iter().cloned());
@@ -967,6 +1083,26 @@ mod testes {
                 sucesso: true,
                 codigo: Some(0),
                 texto: String::new(),
+            })
+        }
+
+        /// O `dpkg --dry-run --remove`: recusa com o texto do dpkg quando um
+        /// pacote está preso, e com o de uma trava quando o dpkg está
+        /// entre os quebrados.
+        fn ensaiar(&mut self, argv: &[String]) -> io::Result<Saida> {
+            self.mudancas.push(argv.join(" "));
+            assert_eq!(&argv[..3], ["dpkg", "--dry-run", "--remove"]);
+            let texto = if self.quebrados.contains("dpkg") {
+                "dpkg: error: dpkg frontend lock was locked by another process\n".to_string()
+            } else if argv[3..].iter().any(|nome| self.presos.contains(nome)) {
+                "dpkg: dependency problems prevent removal of vim:\n".to_string()
+            } else {
+                String::new()
+            };
+            Ok(Saida {
+                sucesso: texto.is_empty(),
+                codigo: Some(if texto.is_empty() { 0 } else { 1 }),
+                texto,
             })
         }
     }
@@ -1248,6 +1384,172 @@ desfazer = ["desliga", "servico"]
     }
 
     #[test]
+    fn f014_arquivo_trocado_por_link_depois_do_role_nao_trava_o_desfazer() {
+        // Quem guarda a configuração num repositório e põe um link no
+        // lugar (como o GNU stow faz) não pode travar o desfazer para
+        // sempre: o arquivo mudou depois do rolê e fica como está.
+        let (pasta, contexto, mut sistema) = maquina("executor-desfazer-link");
+        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
+        let config = contexto.pasta_pessoal.join(".config/editor/config");
+        let guardado = pasta.0.join("dotfiles-config");
+        std::fs::rename(&config, &guardado).unwrap();
+        std::os::unix::fs::symlink(&guardado, &config).unwrap();
+        let mut avisos = Vec::new();
+        let desfeito = desfazer(&contexto, None, &mut sistema, &mut |e| {
+            if let Evento::Aviso(aviso) = e {
+                avisos.push(aviso);
+            }
+        })
+        .unwrap()
+        .unwrap();
+        assert!(desfeito.falhas.is_empty(), "{:?}", desfeito.falhas);
+        assert_eq!(avisos.len(), 1);
+        assert!(avisos[0].contains("mudou depois do rolê"));
+        assert!(std::fs::symlink_metadata(&config).unwrap().is_symlink());
+        assert!(pendente(&contexto).unwrap().is_none());
+    }
+
+    #[test]
+    fn f012_desfazer_depois_de_cair_no_primeiro_passo_nao_remove_nada() {
+        // O passo dos pacotes é gravado antes do apt-get install; se ele
+        // falha, o desfazer não pode remover o que nunca foi instalado.
+        let (_pasta, contexto, mut sistema) = maquina("executor-queda-pacotes");
+        sistema.quebrados.insert("apt-get".to_string());
+        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap_err();
+        sistema.quebrados.clear();
+        sistema.mudancas.clear();
+        let desfeito = desfazer(&contexto, None, &mut sistema, &mut calado())
+            .unwrap()
+            .unwrap();
+        assert!(desfeito.falhas.is_empty());
+        assert!(sistema.mudancas.is_empty(), "{:?}", sistema.mudancas);
+        assert!(sistema.pacotes.contains("git"));
+    }
+
+    #[test]
+    fn f012_arquivo_que_ja_voltou_ao_que_era_nao_gera_aviso() {
+        // Os dois casos de quem caiu entre gravar o registro e escrever: o
+        // arquivo novo nunca foi criado, e o antigo ainda tem o original.
+        let (_pasta, contexto, mut sistema) = maquina("executor-queda-arquivos");
+        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
+        std::fs::remove_file(contexto.pasta_pessoal.join(".config/editor/config")).unwrap();
+        std::fs::write(contexto.pasta_pessoal.join(".perfil"), "perfil antigo\n").unwrap();
+        let mut avisos = Vec::new();
+        let desfeito = desfazer(&contexto, None, &mut sistema, &mut |e| {
+            if let Evento::Aviso(aviso) = e {
+                avisos.push(aviso);
+            }
+        })
+        .unwrap()
+        .unwrap();
+        assert!(desfeito.falhas.is_empty());
+        assert!(avisos.is_empty(), "{avisos:?}");
+    }
+
+    #[test]
+    fn f012_so_manda_desfazer_quando_a_aplicacao_ficou_pela_metade() {
+        let (_pasta, contexto, mut sistema) = maquina("executor-pela-metade");
+        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
+        assert!(!ficou_pela_metade(&contexto, "teste"));
+        // Outro bora com a trava: nada foi gravado, e a aplicação
+        // pendente é a anterior, que deu certo.
+        let trava = travar(&contexto).unwrap();
+        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap_err();
+        drop(trava);
+        assert!(!ficou_pela_metade(&contexto, "teste"));
+        sistema.quebrados.insert("liga".to_string());
+        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap_err();
+        assert!(ficou_pela_metade(&contexto, "teste"));
+        assert!(!ficou_pela_metade(&contexto, "outro"));
+    }
+
+    #[test]
+    fn f012_apt_get_update_roda_uma_vez_por_aplicacao() {
+        let (_pasta, contexto, mut sistema) = maquina("executor-update");
+        let dois_passos = ROLE.replacen(
+            "[[passos]]",
+            "[[passos]]\ntipo = \"pacotes\"\ndescricao = \"Instala o tmux\"\napt = [\"tmux\"]\n\n[[passos]]",
+            1,
+        );
+        let role = role::interpretar(&dois_passos).unwrap();
+        aplicar(&role, &contexto, &mut sistema, &mut calado()).unwrap();
+        let updates = sistema
+            .mudancas
+            .iter()
+            .filter(|m| *m == "apt-get update")
+            .count();
+        assert_eq!(updates, 1, "{:?}", sistema.mudancas);
+    }
+
+    #[test]
+    fn f014_pacote_de_que_outro_depende_fica_com_aviso_e_pendencia() {
+        // D-044: um pacote do qual outro passou a depender fica instalado,
+        // com um aviso, e a pendência fica no registro; o desfazer não
+        // trava por causa dele.
+        let (_pasta, contexto, mut sistema) = maquina("executor-dependem");
+        let numero = aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
+        sistema.presos.insert("vim".to_string());
+        let mut avisos = Vec::new();
+        let desfeito = desfazer(&contexto, None, &mut sistema, &mut |e| {
+            if let Evento::Aviso(aviso) = e {
+                avisos.push(aviso);
+            }
+        })
+        .unwrap()
+        .unwrap();
+        assert!(desfeito.falhas.is_empty(), "{:?}", desfeito.falhas);
+        assert_eq!(desfeito.pendencias.len(), 1);
+        assert!(desfeito.pendencias[0].contains("vim"));
+        assert!(avisos.iter().any(|a| a.contains("vim")), "{avisos:?}");
+        assert!(sistema.pacotes.contains("vim"));
+        assert!(
+            !sistema
+                .mudancas
+                .iter()
+                .any(|m| m.starts_with("apt-get remove"))
+        );
+        assert!(pendente(&contexto).unwrap().is_none());
+        let registro = carregar(&pasta_da(&contexto, numero)).unwrap();
+        assert_eq!(registro.estado, Estado::Desfeito);
+        assert_eq!(registro.pendencias, desfeito.pendencias);
+    }
+
+    #[test]
+    fn f014_ensaio_que_falha_por_outro_motivo_deixa_o_passo_no_registro() {
+        // Uma trava do dpkg ou um banco do rpm em uso não é "alguém
+        // depende": o passo fica no registro para tentar de novo, sem
+        // pendência com motivo falso.
+        let (_pasta, contexto, mut sistema) = maquina("executor-ensaio-quebrado");
+        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
+        sistema.quebrados.insert("dpkg".to_string());
+        let desfeito = desfazer(&contexto, None, &mut sistema, &mut calado())
+            .unwrap()
+            .unwrap();
+        assert_eq!(desfeito.falhas.len(), 1, "{:?}", desfeito.falhas);
+        assert!(desfeito.pendencias.is_empty(), "{:?}", desfeito.pendencias);
+        assert!(sistema.pacotes.contains("vim"));
+        let (_, registro) = pendente(&contexto).unwrap().unwrap();
+        assert_eq!(registro.estado, Estado::Interrompido);
+    }
+
+    #[test]
+    fn f014_so_a_recusa_por_dependencia_vira_pendencia() {
+        assert!(e_recusa_por_dependencia(
+            "dpkg: dependency problems prevent removal of vim:"
+        ));
+        assert!(e_recusa_por_dependencia(
+            "error: Failed dependencies:\n\tvim is needed by (installed) foo"
+        ));
+        assert!(e_recusa_por_dependencia(
+            ":: removing vim breaks dependency 'vim' required by foo"
+        ));
+        assert!(!e_recusa_por_dependencia(
+            "dpkg: error: dpkg frontend lock was locked by another process"
+        ));
+        assert!(!e_recusa_por_dependencia(""));
+    }
+
+    #[test]
     fn f014_desfazer_comeca_pela_aplicacao_mais_recente() {
         let (_pasta, contexto, mut sistema) = maquina("executor-pilha");
         assert_eq!(
@@ -1350,25 +1652,6 @@ desfazer = ["desliga", "servico"]
     }
 
     #[test]
-    fn f014_pacote_de_que_outro_depende_nao_e_removido() {
-        let (_pasta, contexto, mut sistema) = maquina("executor-dependem");
-        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
-        sistema.presos.insert("vim".to_string());
-        let desfeito = desfazer(&contexto, None, &mut sistema, &mut calado())
-            .unwrap()
-            .unwrap();
-        assert_eq!(desfeito.falhas.len(), 1);
-        assert!(desfeito.falhas[0].contains("outros pacotes dependem de vim"));
-        assert!(sistema.pacotes.contains("vim"));
-        assert!(
-            !sistema
-                .mudancas
-                .iter()
-                .any(|m| m.starts_with("apt-get remove"))
-        );
-    }
-
-    #[test]
     fn f014_desfazer_recusa_quando_a_aplicacao_nao_e_a_revisada() {
         let (_pasta, contexto, mut sistema) = maquina("executor-revisada");
         aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
@@ -1399,11 +1682,19 @@ desfazer = ["desliga", "servico"]
         // troca roda e chega ao programa (F-013 AC-10).
         let eu = std::fs::metadata("/proc/self").unwrap();
         let mut sistema = SistemaReal {
-            consultar_como: Some(Dono {
-                uid: eu.uid(),
-                gid: eu.gid(),
+            consultar_como: Some(Conta {
+                dono: Dono {
+                    uid: eu.uid(),
+                    gid: eu.gid(),
+                },
+                casa: PathBuf::from("/caminho/da/pessoa"),
             }),
         };
+        let argv = ["sh", "-c", "echo $HOME"].map(String::from);
+        assert_eq!(
+            sistema.consultar(&argv).unwrap().texto.trim(),
+            "/caminho/da/pessoa"
+        );
         let argv = ["id", "-u"].map(String::from);
         let saida = sistema.consultar(&argv).unwrap();
         assert!(saida.sucesso);
@@ -1432,6 +1723,10 @@ desfazer = ["desliga", "servico"]
         fn mudar(&mut self, argv: &[String], _: &[(&str, &str)]) -> io::Result<Saida> {
             self.consultar(argv)
         }
+
+        fn ensaiar(&mut self, argv: &[String]) -> io::Result<Saida> {
+            self.consultar(argv)
+        }
     }
 
     /// Responde ao dpkg-query sempre com o mesmo texto.
@@ -1447,6 +1742,10 @@ desfazer = ["desliga", "servico"]
         }
 
         fn mudar(&mut self, argv: &[String], _: &[(&str, &str)]) -> io::Result<Saida> {
+            self.consultar(argv)
+        }
+
+        fn ensaiar(&mut self, argv: &[String]) -> io::Result<Saida> {
             self.consultar(argv)
         }
     }
@@ -1497,6 +1796,7 @@ desfazer = ["desliga", "servico"]
                 vec![
                     "pacman -Qq vim",
                     "pacman -S --needed --noconfirm vim git",
+                    "pacman -Rsp vim git",
                     "pacman -Rs --noconfirm vim git",
                 ],
             ),
@@ -1504,7 +1804,7 @@ desfazer = ["desliga", "servico"]
         for (gerenciador, esperado) in esperados {
             let mut sistema = Gravador::default();
             assert!(instalado(&mut sistema, gerenciador, "vim").unwrap());
-            instalar(&mut sistema, gerenciador, &nomes).unwrap();
+            instalar(&mut sistema, gerenciador, &nomes, &mut false).unwrap();
             remover(&mut sistema, gerenciador, &nomes).unwrap();
             assert_eq!(sistema.0, esperado, "{gerenciador:?}");
         }

@@ -251,8 +251,10 @@ pub fn apagar(caminho: &Path) -> Result<bool, ErroDeArquivo> {
     Ok(true)
 }
 
-/// Cria a pasta, e as que faltam antes dela, com o modo dado, e confere que
-/// nenhum trecho é link. Uma pasta que já existe fica como está.
+/// Cria a pasta, e as que faltam antes dela, e confere que nenhum trecho é
+/// link. A última pasta fica com o modo dado mesmo quando já existia, para
+/// o registro do `bora` voltar a ser só do root. As do caminho que já
+/// existiam ficam como estão.
 pub fn criar_pasta(caminho: &Path, modo: u32) -> Result<(), ErroDeArquivo> {
     let pasta = abrir_ou_criar(caminho, None)?;
     rustix::fs::fchmod(&pasta, Mode::from_raw_mode(modo & 0o777))

@@ -293,13 +293,44 @@ fn contexto_do_desfazer(pessoa: Option<inventario::Pessoa>) -> Contexto {
 }
 
 /// O sistema de verdade. Como root, as consultas (a conferência dos
-/// comandos de um rolê e a dos pacotes) rodam na conta de quem chamou o
-/// sudo, porque não passam por revisão nem confirmação.
+/// comandos de um rolê e a dos pacotes) rodam fora do root, porque não
+/// passam por revisão nem confirmação (F-013 AC-10).
 fn sistema(contexto: &Contexto) -> SistemaReal {
-    let da_pessoa = inventario::e_root() && contexto.dono_pessoal.uid != 0;
     SistemaReal {
-        consultar_como: da_pessoa.then_some(contexto.dono_pessoal),
+        consultar_como: conta_das_consultas(
+            inventario::e_root(),
+            contexto.dono_pessoal,
+            &contexto.pasta_pessoal,
+        ),
     }
+}
+
+/// A conta `nobody`, que tem o número 65534 no Debian, no Ubuntu, no Fedora
+/// e no Arch.
+const NINGUEM: Dono = Dono {
+    uid: 65534,
+    gid: 65534,
+};
+
+/// A conta das consultas. Sem root, a de quem roda. Com sudo, a de quem
+/// chamou o sudo. Num shell de root sem sudo (su, doas, login de root),
+/// quem chamou é o próprio root, e as consultas vão para o `nobody`, sem
+/// pasta pessoal.
+fn conta_das_consultas(root: bool, dono: Dono, casa: &Path) -> Option<executor::Conta> {
+    if !root {
+        return None;
+    }
+    Some(if dono.uid == 0 {
+        executor::Conta {
+            dono: NINGUEM,
+            casa: PathBuf::from("/nonexistent"),
+        }
+    } else {
+        executor::Conta {
+            dono,
+            casa: casa.to_path_buf(),
+        }
+    })
 }
 
 /// Mostra o andamento de um passo, ou um aviso, enquanto o trabalho anda.
@@ -373,11 +404,15 @@ fn aplicar(terminal: &mut Terminal, role: &Role, sim: bool) -> io::Result<u8> {
             )?;
             Ok(0)
         }
-        Err(erro) => {
+        Err(erro) if executor::ficou_pela_metade(&contexto, &manifesto.id) => {
             terminal.avisar(&format!(
                 "o rolê parou no meio: {erro}\n\
                  O que foi feito até aqui está no registro. Para voltar a máquina ao que era, rode: sudo bora desfazer"
             ));
+            Ok(FALHOU)
+        }
+        Err(erro) => {
+            terminal.avisar(&format!("o rolê não foi aplicado: {erro}"));
             Ok(FALHOU)
         }
     }
@@ -464,6 +499,13 @@ fn desfazer(terminal: &mut Terminal, sim: bool) -> io::Result<u8> {
         &mut sistema(&contexto),
         &mut mostrar(terminal.saida),
     );
+    // O que ficou de propósito (D-044) já saiu como aviso no meio do
+    // andamento; o resumo repete no fim, onde a pessoa lê, com ou sem falhas.
+    if let Ok(Some(desfeito)) = &resultado {
+        for pendencia in &desfeito.pendencias {
+            writeln!(terminal.saida, "\nFicou para trás: {pendencia}.")?;
+        }
+    }
     match resultado {
         Ok(Some(desfeito)) if desfeito.falhas.is_empty() => {
             writeln!(
@@ -630,6 +672,27 @@ fn em_gib(kib: u64) -> String {
 
 #[cfg(test)]
 mod testes {
+
+    #[test]
+    fn f013_conferir_como_root_sem_sudo_nao_roda_como_root() {
+        // Um shell de root sem sudo (su, doas, login de root) não tem
+        // SUDO_UID, e quem chamou vira o próprio root. Os comandos de
+        // conferência do rolê não passam por revisão, então não podem
+        // rodar como root (F-013 AC-10, achado da auditoria de 2026-12-09).
+        let root = Dono { uid: 0, gid: 0 };
+        let conta = conta_das_consultas(true, root, Path::new("/root")).unwrap();
+        assert_ne!(conta.dono.uid, 0);
+        assert_ne!(conta.dono.gid, 0);
+        assert_ne!(conta.casa, Path::new("/root"));
+        // Com sudo, a conta de quem chamou; sem root, nenhuma troca.
+        let ana = Dono {
+            uid: 1000,
+            gid: 1000,
+        };
+        let conta = conta_das_consultas(true, ana, Path::new("/home/ana")).unwrap();
+        assert_eq!(conta.dono, ana);
+        assert!(conta_das_consultas(false, ana, Path::new("/home/ana")).is_none());
+    }
 
     #[test]
     fn f014_desfazer_nao_depende_da_conta_de_quem_chamou() {

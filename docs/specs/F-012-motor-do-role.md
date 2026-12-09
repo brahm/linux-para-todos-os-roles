@@ -69,8 +69,9 @@ confirmação, para scripts e testes.
   arquivo que não existe, tem outro conteúdo ou outras permissões, o
   comando que diz que não está aplicado). Sai com 1 quando algum falta.
   Com sudo, os comandos de conferir do rolê rodam na conta de quem chamou
-  o sudo, sem os grupos do root: eles não passam por revisão nem
-  confirmação.
+  o sudo, sem os grupos do root e com o `HOME` dela: eles não passam por
+  revisão nem confirmação. Num shell de root sem sudo (su, doas, login de
+  root), eles rodam como `nobody`, nunca como root (S-010).
 
 ### Desfazer (F-014)
 
@@ -81,9 +82,13 @@ confirmação, para scripts e testes.
   novo.
 - AC-12. Os passos são desfeitos do último para o primeiro: remove só os
   pacotes que o passo instalou e que ainda estão lá, e só depois de um
-  ensaio (`dpkg --dry-run --remove`, `rpm -e --test`) mostrar que nenhum
-  outro pacote depende deles, porque o apt e o dnf levariam junto o que
-  a pessoa instalou depois; devolve o arquivo
+  ensaio (`dpkg --dry-run --remove`, `rpm -e --test`, `pacman -Rsp`)
+  mostrar que nenhum outro pacote depende deles, porque o apt e o dnf
+  levariam junto o que a pessoa instalou depois. Se algum depende, os
+  pacotes ficam instalados, com um aviso, e a pendência vai para o
+  registro (D-044). Só a recusa por dependência, lida na saída do ensaio
+  em `LC_ALL=C`, conta: outra falha (uma trava do dpkg) deixa o passo no
+  registro para tentar de novo; devolve o arquivo
   antigo com as permissões e o dono, ou apaga o que foi criado; roda o
   comando de desfazer.
 - AC-13. Um arquivo que mudou depois do rolê fica como está, com um aviso
