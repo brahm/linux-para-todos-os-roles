@@ -226,7 +226,8 @@ suportada e o uso do `bora` e dos rolês, e o painel em dia.
 - A página inicial diz o que o `bora` já faz, mostra um `aplicar` no
   lugar do inventário, marca P0 e P1 como feitas e aponta para o manual.
   O README diz o mesmo e liga o manual.
-- Decisão assumida: D-043, abaixo.
+- Decisão assumida: D-043, abaixo. O Brahm confirmou no mesmo dia, e ela
+  passa a valer como dele.
 - Ficou para depois: no manual, a instalação pelo script do `curl` e a
   atualização pelo próprio `bora` entram com F-024 e F-026, na P2; por
   isso a S-012 fica `Partial`. Debian, Fedora e Arch continuam sem teste
