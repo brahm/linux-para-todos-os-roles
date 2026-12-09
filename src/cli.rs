@@ -298,7 +298,10 @@ fn contexto_do_desfazer(pessoa: Option<inventario::Pessoa>) -> Contexto {
 fn sistema(contexto: &Contexto) -> SistemaReal {
     let da_pessoa = inventario::e_root() && contexto.dono_pessoal.uid != 0;
     SistemaReal {
-        consultar_como: da_pessoa.then_some(contexto.dono_pessoal),
+        consultar_como: da_pessoa.then(|| executor::Conta {
+            dono: contexto.dono_pessoal,
+            casa: contexto.pasta_pessoal.clone(),
+        }),
     }
 }
 
@@ -373,11 +376,15 @@ fn aplicar(terminal: &mut Terminal, role: &Role, sim: bool) -> io::Result<u8> {
             )?;
             Ok(0)
         }
-        Err(erro) => {
+        Err(erro) if executor::ficou_pela_metade(&contexto, &manifesto.id) => {
             terminal.avisar(&format!(
                 "o rolê parou no meio: {erro}\n\
                  O que foi feito até aqui está no registro. Para voltar a máquina ao que era, rode: sudo bora desfazer"
             ));
+            Ok(FALHOU)
+        }
+        Err(erro) => {
+            terminal.avisar(&format!("o rolê não foi aplicado: {erro}"));
             Ok(FALHOU)
         }
     }

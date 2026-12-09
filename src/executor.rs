@@ -64,15 +64,27 @@ pub struct SistemaReal {
     /// A conta em que as consultas rodam. Com sudo, é a de quem chamou: o
     /// `conferir` de um rolê não passa por revisão nem confirmação, e por
     /// isso não roda como root (F-013 AC-10).
-    pub consultar_como: Option<Dono>,
+    pub consultar_como: Option<Conta>,
+}
+
+/// Uma conta para rodar as consultas: o dono e a pasta pessoal, que vira o
+/// `HOME`. Sem ele, um `conferir` como `test -f ~/.x` olharia a pasta do
+/// root, porque o sudo põe o `HOME` do root.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Conta {
+    pub dono: Dono,
+    pub casa: PathBuf,
 }
 
 impl Sistema for SistemaReal {
     fn consultar(&mut self, argv: &[String]) -> io::Result<Saida> {
         let mut comando = comando(argv)?;
-        if let Some(dono) = self.consultar_como {
+        if let Some(conta) = &self.consultar_como {
             // O std tira também os grupos extras do root ao trocar a conta.
-            comando.uid(dono.uid).gid(dono.gid);
+            comando
+                .uid(conta.dono.uid)
+                .gid(conta.dono.gid)
+                .env("HOME", &conta.casa);
         }
         let saida = comando
             .stdout(Stdio::piped())
@@ -329,13 +341,23 @@ pub fn aplicar(
 
     let total = manifesto.passos.len();
     let mut resultado = Ok(());
+    // O apt-get update roda uma vez por aplicação, e não por passo.
+    let mut lista_atualizada = false;
     for (i, passo) in manifesto.passos.iter().enumerate() {
         avisar(Evento::Passo {
             numero: i + 1,
             total,
             descricao: descricao(passo).to_string(),
         });
-        resultado = aplicar_passo(i, passo, contexto, sistema, &pasta, &mut registro);
+        resultado = aplicar_passo(
+            i,
+            passo,
+            contexto,
+            sistema,
+            &pasta,
+            &mut registro,
+            &mut lista_atualizada,
+        );
         if resultado.is_err() {
             break;
         }
@@ -362,6 +384,7 @@ fn aplicar_passo(
     sistema: &mut dyn Sistema,
     pasta: &Path,
     registro: &mut Registro,
+    lista_atualizada: &mut bool,
 ) -> Result<(), ErroDoExecutor> {
     match passo {
         Passo::Pacotes(pacotes) => {
@@ -381,7 +404,7 @@ fn aplicar_passo(
             });
             salvar(pasta, registro)?;
             if !faltam.is_empty() {
-                instalar(sistema, gerenciador, &faltam)?;
+                instalar(sistema, gerenciador, &faltam, lista_atualizada)?;
             }
         }
         Passo::Arquivo(arquivo) => {
@@ -480,7 +503,15 @@ fn conferir_passo(
         }
         Passo::Arquivo(arquivo) => {
             let destino = contexto.caminho(&arquivo.caminho);
-            Ok(match arquivos::ler(&destino, role::LIMITE_DO_CONTEUDO)? {
+            let lido = match arquivos::ler(&destino, role::LIMITE_DO_CONTEUDO) {
+                // Maior que o maior conteúdo que um rolê pode ter: não é o
+                // conteúdo do rolê.
+                Err(ErroDeArquivo::Grande { .. }) => {
+                    return Ok(Some(format!("{} tem outro conteúdo", destino.display())));
+                }
+                outro => outro?,
+            };
+            Ok(match lido {
                 None => Some(format!("{} não existe", destino.display())),
                 Some((conteudo, _)) if conteudo != arquivo.conteudo.as_bytes() => {
                     Some(format!("{} tem outro conteúdo", destino.display()))
@@ -525,6 +556,18 @@ pub fn pendente(contexto: &Contexto) -> Result<Option<(u32, Registro)>, ErroDoEx
         }
     }
     Ok(None)
+}
+
+/// Diz se a aplicação pendente é deste rolê e parou no meio, isto é, se
+/// `bora desfazer` voltaria o que ele mudou. Depois de um erro, a dica de
+/// desfazer só aparece nesse caso: um erro antes de qualquer mudança (outro
+/// `bora` com a trava, um link no primeiro arquivo) deixa pendente a
+/// aplicação anterior, que pode ser de outro rolê.
+pub fn ficou_pela_metade(contexto: &Contexto, role_id: &str) -> bool {
+    matches!(
+        pendente(contexto),
+        Ok(Some((_, registro))) if registro.role_id == role_id && registro.estado == Estado::Interrompido
+    )
 }
 
 /// O que desfazer vai fazer, uma linha por passo, na ordem em que vai
@@ -657,7 +700,32 @@ fn desfazer_passo(
             escrito,
         } => {
             let escrito = ler_do_registro(&pasta.join(escrito))?;
-            let atual = arquivos::ler(caminho, LIMITE_DA_COPIA)?;
+            let mudou_depois = || {
+                Evento::Aviso(format!(
+                    "{} mudou depois do rolê e ficou como está; o que existia antes está em {}",
+                    caminho.display(),
+                    copia.as_ref().map_or_else(
+                        || "lugar nenhum, porque ele não existia".to_string(),
+                        |copia| pasta.join(copia).display().to_string()
+                    )
+                ))
+            };
+            let atual = match arquivos::ler(caminho, LIMITE_DA_COPIA) {
+                // Um link, um link físico, uma pasta ou um arquivo grande
+                // no lugar do que o rolê escreveu é um arquivo que mudou
+                // depois dele. Tratado como erro, ele travaria para sempre
+                // o desfazer desta aplicação e das mais antigas.
+                Err(
+                    ErroDeArquivo::LinkSimbolico(_)
+                    | ErroDeArquivo::NaoEArquivo(_)
+                    | ErroDeArquivo::VariosNomes(_)
+                    | ErroDeArquivo::Grande { .. },
+                ) => {
+                    avisar(mudou_depois());
+                    return Ok(());
+                }
+                outro => outro?,
+            };
             let original = match copia {
                 Some(copia) => Some(ler_do_registro(&pasta.join(copia))?),
                 None => None,
@@ -674,14 +742,7 @@ fn desfazer_passo(
                 (None, None, _) => {}
                 (Some((conteudo, _)), Some(_), Some(original)) if conteudo == original => {}
                 // Alguém mudou o arquivo depois do rolê.
-                _ => avisar(Evento::Aviso(format!(
-                    "{} mudou depois do rolê e ficou como está; o que existia antes está em {}",
-                    caminho.display(),
-                    copia.as_ref().map_or_else(
-                        || "lugar nenhum, porque ele não existia".to_string(),
-                        |copia| pasta.join(copia).display().to_string()
-                    )
-                ))),
+                _ => avisar(mudou_depois()),
             }
         }
         Feito::Comando { desfazer } => {
@@ -724,6 +785,7 @@ fn instalar(
     sistema: &mut dyn Sistema,
     gerenciador: Gerenciador,
     nomes: &[String],
+    lista_atualizada: &mut bool,
 ) -> Result<(), ErroDoExecutor> {
     let (argv, ambiente): (&[&str], &[(&str, &str)]) = match gerenciador {
         Gerenciador::Apt => (&["apt-get", "install", "-y"], AMBIENTE_DO_APT),
@@ -731,11 +793,12 @@ fn instalar(
         // shortcut: sem -Sy, a base velha do pacman faz o download falhar; trocar quando o rolê do MVP for validado no Arch (P2), sem nunca usar -Sy sem -u.
         Gerenciador::Pacman => (&["pacman", "-S", "--needed", "--noconfirm"], &[]),
     };
-    if gerenciador == Gerenciador::Apt {
+    if gerenciador == Gerenciador::Apt && !*lista_atualizada {
         // A lista de pacotes de uma máquina recém-instalada pode estar
         // velha, e o install falha sem ela.
         let atualizar = com_nomes(&["apt-get", "update"], &[]);
         exigir(sistema.mudar(&atualizar, ambiente), &atualizar)?;
+        *lista_atualizada = true;
     }
     let argv = com_nomes(argv, nomes);
     exigir(sistema.mudar(&argv, ambiente), &argv)
@@ -1248,6 +1311,104 @@ desfazer = ["desliga", "servico"]
     }
 
     #[test]
+    fn f014_arquivo_trocado_por_link_depois_do_role_nao_trava_o_desfazer() {
+        // Quem guarda a configuração num repositório e põe um link no
+        // lugar (como o GNU stow faz) não pode travar o desfazer para
+        // sempre: o arquivo mudou depois do rolê e fica como está.
+        let (pasta, contexto, mut sistema) = maquina("executor-desfazer-link");
+        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
+        let config = contexto.pasta_pessoal.join(".config/editor/config");
+        let guardado = pasta.0.join("dotfiles-config");
+        std::fs::rename(&config, &guardado).unwrap();
+        std::os::unix::fs::symlink(&guardado, &config).unwrap();
+        let mut avisos = Vec::new();
+        let desfeito = desfazer(&contexto, None, &mut sistema, &mut |e| {
+            if let Evento::Aviso(aviso) = e {
+                avisos.push(aviso);
+            }
+        })
+        .unwrap()
+        .unwrap();
+        assert!(desfeito.falhas.is_empty(), "{:?}", desfeito.falhas);
+        assert_eq!(avisos.len(), 1);
+        assert!(avisos[0].contains("mudou depois do rolê"));
+        assert!(std::fs::symlink_metadata(&config).unwrap().is_symlink());
+        assert!(pendente(&contexto).unwrap().is_none());
+    }
+
+    #[test]
+    fn f012_desfazer_depois_de_cair_no_primeiro_passo_nao_remove_nada() {
+        // O passo dos pacotes é gravado antes do apt-get install; se ele
+        // falha, o desfazer não pode remover o que nunca foi instalado.
+        let (_pasta, contexto, mut sistema) = maquina("executor-queda-pacotes");
+        sistema.quebrados.insert("apt-get".to_string());
+        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap_err();
+        sistema.quebrados.clear();
+        sistema.mudancas.clear();
+        let desfeito = desfazer(&contexto, None, &mut sistema, &mut calado())
+            .unwrap()
+            .unwrap();
+        assert!(desfeito.falhas.is_empty());
+        assert!(sistema.mudancas.is_empty(), "{:?}", sistema.mudancas);
+        assert!(sistema.pacotes.contains("git"));
+    }
+
+    #[test]
+    fn f012_arquivo_que_ja_voltou_ao_que_era_nao_gera_aviso() {
+        // Os dois casos de quem caiu entre gravar o registro e escrever: o
+        // arquivo novo nunca foi criado, e o antigo ainda tem o original.
+        let (_pasta, contexto, mut sistema) = maquina("executor-queda-arquivos");
+        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
+        std::fs::remove_file(contexto.pasta_pessoal.join(".config/editor/config")).unwrap();
+        std::fs::write(contexto.pasta_pessoal.join(".perfil"), "perfil antigo\n").unwrap();
+        let mut avisos = Vec::new();
+        let desfeito = desfazer(&contexto, None, &mut sistema, &mut |e| {
+            if let Evento::Aviso(aviso) = e {
+                avisos.push(aviso);
+            }
+        })
+        .unwrap()
+        .unwrap();
+        assert!(desfeito.falhas.is_empty());
+        assert!(avisos.is_empty(), "{avisos:?}");
+    }
+
+    #[test]
+    fn f012_so_manda_desfazer_quando_a_aplicacao_ficou_pela_metade() {
+        let (_pasta, contexto, mut sistema) = maquina("executor-pela-metade");
+        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
+        assert!(!ficou_pela_metade(&contexto, "teste"));
+        // Outro bora com a trava: nada foi gravado, e a aplicação
+        // pendente é a anterior, que deu certo.
+        let trava = travar(&contexto).unwrap();
+        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap_err();
+        drop(trava);
+        assert!(!ficou_pela_metade(&contexto, "teste"));
+        sistema.quebrados.insert("liga".to_string());
+        aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap_err();
+        assert!(ficou_pela_metade(&contexto, "teste"));
+        assert!(!ficou_pela_metade(&contexto, "outro"));
+    }
+
+    #[test]
+    fn f012_apt_get_update_roda_uma_vez_por_aplicacao() {
+        let (_pasta, contexto, mut sistema) = maquina("executor-update");
+        let dois_passos = ROLE.replacen(
+            "[[passos]]",
+            "[[passos]]\ntipo = \"pacotes\"\ndescricao = \"Instala o tmux\"\napt = [\"tmux\"]\n\n[[passos]]",
+            1,
+        );
+        let role = role::interpretar(&dois_passos).unwrap();
+        aplicar(&role, &contexto, &mut sistema, &mut calado()).unwrap();
+        let updates = sistema
+            .mudancas
+            .iter()
+            .filter(|m| *m == "apt-get update")
+            .count();
+        assert_eq!(updates, 1, "{:?}", sistema.mudancas);
+    }
+
+    #[test]
     fn f014_desfazer_comeca_pela_aplicacao_mais_recente() {
         let (_pasta, contexto, mut sistema) = maquina("executor-pilha");
         assert_eq!(
@@ -1399,11 +1560,19 @@ desfazer = ["desliga", "servico"]
         // troca roda e chega ao programa (F-013 AC-10).
         let eu = std::fs::metadata("/proc/self").unwrap();
         let mut sistema = SistemaReal {
-            consultar_como: Some(Dono {
-                uid: eu.uid(),
-                gid: eu.gid(),
+            consultar_como: Some(Conta {
+                dono: Dono {
+                    uid: eu.uid(),
+                    gid: eu.gid(),
+                },
+                casa: PathBuf::from("/caminho/da/pessoa"),
             }),
         };
+        let argv = ["sh", "-c", "echo $HOME"].map(String::from);
+        assert_eq!(
+            sistema.consultar(&argv).unwrap().texto.trim(),
+            "/caminho/da/pessoa"
+        );
         let argv = ["id", "-u"].map(String::from);
         let saida = sistema.consultar(&argv).unwrap();
         assert!(saida.sucesso);
@@ -1504,7 +1673,7 @@ desfazer = ["desliga", "servico"]
         for (gerenciador, esperado) in esperados {
             let mut sistema = Gravador::default();
             assert!(instalado(&mut sistema, gerenciador, "vim").unwrap());
-            instalar(&mut sistema, gerenciador, &nomes).unwrap();
+            instalar(&mut sistema, gerenciador, &nomes, &mut false).unwrap();
             remover(&mut sistema, gerenciador, &nomes).unwrap();
             assert_eq!(sistema.0, esperado, "{gerenciador:?}");
         }
