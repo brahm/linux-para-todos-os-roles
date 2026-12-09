@@ -26,6 +26,7 @@ essa pessoa.
 | [`../CONTRIBUTING.md`](../CONTRIBUTING.md) | Como compilar, testar, comentar o código e mandar uma mudança |
 | [`../AGENTS.md`](../AGENTS.md) | As mesmas regras, escritas para um agente de código |
 | [`../HISTORY.md`](../HISTORY.md) | Uma linha por mudança, para quem visita |
+| [`../site/manual.html`](../site/manual.html) | O manual do `bora` para quem usa: instalar, os comandos e como escrever e aplicar um rolê ([no ar](https://brahm.github.io/linux-para-todos-os-roles/manual.html)) |
 | [`../marca/README.md`](../marca/README.md) | A marca: o logotipo, o ícone, as cores e as regras de uso |
 
 Idioma: tudo o que é do projeto é escrito em português do Brasil (D-019).

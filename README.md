@@ -19,13 +19,18 @@ projeto quer ser está em [docs/goals.md](docs/goals.md).
 
 ## Status
 
-Em 2026-12-09 o projeto está na fase P1 do [roteiro](docs/roadmap.md), o
-motor de rolês. O `bora` 0.1.0 lê um rolê de uma pasta, confere se a
-máquina serve, aplica, confere e desfaz, e tem menus de terminal para
-escolher e confirmar. Ainda não existe um rolê de verdade nem o catálogo,
-que chegam na P2, e não existe uma versão publicada para baixar.
+Em 2026-12-09 os nove itens do motor de rolês, a fase P1 do
+[roteiro](docs/roadmap.md), estão feitos. O `bora` 0.1.0 lê um rolê de
+uma pasta, confere se a máquina serve, mostra o que vai mudar, aplica,
+confere e desfaz, e tem um menu de terminal para escolher o rolê. Ele foi testado de verdade só no Ubuntu
+24.04; o Debian, o Fedora e o Arch estão no código e nos testes
+automáticos, e a validação numa máquina de cada um vem na P2, com o
+primeiro rolê de verdade, o catálogo oficial e o script de instalação.
+Ainda não existe uma versão publicada para baixar.
 
-O [painel do projeto](https://brahm.github.io/linux-para-todos-os-roles/painel/)
+O [manual do bora](https://brahm.github.io/linux-para-todos-os-roles/manual.html)
+explica como instalar em cada distro, como escrever um rolê e como usar
+cada comando. O [painel do projeto](https://brahm.github.io/linux-para-todos-os-roles/painel/)
 mostra o progresso de cada fase, e o [histórico](HISTORY.md) lista as
 mudanças.
 
@@ -40,6 +45,9 @@ cargo build --release           # o binário sai em target/release/bora
 ./target/release/bora ajuda     # os comandos que já existem
 cargo test                      # os testes
 ```
+
+As ferramentas de compilação de cada distro e o jeito de instalar o
+binário estão no [manual](site/manual.html#instalar).
 
 ## Como contribuir
 

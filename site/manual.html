@@ -1,0 +1,517 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors
+SPDX-License-Identifier: 0BSD
+
+O manual do bora (S-012): instalar, usar os comandos e escrever e aplicar
+um rolê. Como a página inicial, é HTML puro com a mesma política de
+segurança de conteúdo: o site/montar.sh só copia o arquivo para _site/.
+
+O manual descreve o bora que está na main. Quando um comando muda, esta
+página muda junto. Os exemplos de saída foram copiados de uma execução de
+verdade, num Ubuntu 24.04, e encurtados onde o apt fala demais.
+-->
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="color-scheme" content="light dark">
+  <title>Manual do bora | Linux para todos os rolês</title>
+  <meta name="description" content="Como instalar o bora no Ubuntu, no Debian, no Fedora e no Arch, e como aplicar, conferir e desfazer um rolê.">
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:title" content="Manual do bora">
+  <meta property="og:description" content="Instalar o bora, escrever um rolê e aplicar, conferir e desfazer, com caminho de volta.">
+  <meta property="og:url" content="https://brahm.github.io/linux-para-todos-os-roles/manual.html">
+  <meta property="og:image" content="https://brahm.github.io/linux-para-todos-os-roles/marca/imagem-social.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="marca/icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+  <header class="topo">
+    <a class="marca" href="./">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="marca/logotipo-horizontal-escuro.svg">
+        <img src="marca/logotipo-horizontal.svg" alt="Linux para todos os rolês, página inicial" width="420" height="57">
+      </picture>
+    </a>
+    <nav aria-label="Seções do site">
+      <a href="./">Início</a>
+      <a href="manual.html" aria-current="page">Manual</a>
+      <a href="painel/">Painel</a>
+      <a href="https://github.com/brahm/linux-para-todos-os-roles">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="conteudo">
+    <section class="abre">
+      <h1>Manual do <span class="destaque">bora</span></h1>
+      <p class="chamada">
+        Como instalar o <code>bora</code>, escrever um rolê e aplicar,
+        conferir e desfazer. Tudo pelo terminal, com você lendo o que vai
+        mudar antes de mudar.
+      </p>
+      <p class="aviso">
+        <strong>Este manual é do bora 0.1.0, que ainda está em obra.</strong>
+        Não existe versão publicada para baixar: por enquanto você compila
+        o código. Também não existe o catálogo oficial de rolês, então o
+        rolê quem escreve é você, numa pasta. E sendo bem honesto: o
+        <code>bora</code> foi testado de verdade só no Ubuntu 24.04. O
+        Debian, o Fedora e o Arch estão no código e nos testes, mas a
+        validação numa máquina de cada um chega na próxima fase.
+      </p>
+
+      <nav class="indice" aria-label="Neste manual">
+        <h2>Neste manual</h2>
+        <ol>
+          <li><a href="#instalar">Instalar o bora</a></li>
+          <li><a href="#distros">As distros e o que foi testado</a></li>
+          <li><a href="#comandos">Os comandos</a></li>
+          <li><a href="#role">O que tem dentro de um rolê</a></li>
+          <li><a href="#usar">Aplicar, conferir e desfazer</a></li>
+          <li><a href="#menu">O menu</a></li>
+          <li><a href="#por-dentro">O que o bora guarda e o que ele recusa</a></li>
+          <li><a href="#problemas">Quando algo dá errado</a></li>
+          <li><a href="#atualizar">Atualizar e remover</a></li>
+        </ol>
+      </nav>
+    </section>
+
+    <section id="instalar" aria-labelledby="titulo-instalar">
+      <h2 id="titulo-instalar">Instalar o bora</h2>
+      <p>
+        Você precisa de um computador com Linux em processador
+        <code>x86_64</code> (Intel ou AMD de 64 bits), acesso ao
+        <code>sudo</code> e internet. Placas ARM, como a do Raspberry Pi,
+        ficam para depois.
+      </p>
+      <p>
+        A instalação tem três passos: as ferramentas de compilação da sua
+        distro, o Rust e o <code>bora</code> em si. Leva uns minutos, quase
+        todos do computador compilando.
+      </p>
+
+      <h3 id="instalar-dependencias">1. As ferramentas da sua distro</h3>
+      <p>O compilador de C, o <code>git</code> e o <code>curl</code>. Rode o bloco da sua distro.</p>
+
+      <p><strong>Ubuntu e Debian</strong></p>
+      <pre class="terminal"><code><span class="pronto">$</span> sudo apt update
+<span class="pronto">$</span> sudo apt install -y build-essential git curl</code></pre>
+
+      <p><strong>Fedora</strong></p>
+      <pre class="terminal"><code><span class="pronto">$</span> sudo dnf install -y gcc git curl</code></pre>
+
+      <p><strong>Arch Linux</strong></p>
+      <pre class="terminal"><code><span class="pronto">$</span> sudo pacman -S --needed base-devel git curl</code></pre>
+
+      <h3 id="instalar-rust">2. O Rust</h3>
+      <p>
+        Pelo <a href="https://rustup.rs">rustup</a>, o instalador oficial
+        do Rust. Ele instala na sua pasta pessoal, sem <code>sudo</code>, e
+        depois lê no código do projeto qual versão do Rust usar. Aceite as
+        opções padrão quando ele perguntar.
+      </p>
+      <pre class="terminal"><code><span class="pronto">$</span> curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+<span class="pronto">$</span> . "$HOME/.cargo/env"</code></pre>
+      <p>
+        A segunda linha deixa o <code>cargo</code> disponível neste
+        terminal. Os terminais que você abrir depois já vêm com ele.
+      </p>
+
+      <h3 id="instalar-bora">3. O bora</h3>
+      <pre class="terminal"><code><span class="pronto">$</span> git clone https://github.com/brahm/linux-para-todos-os-roles.git
+<span class="pronto">$</span> cd linux-para-todos-os-roles
+<span class="pronto">$</span> cargo build --release
+<span class="pronto">$</span> sudo install -m 0755 target/release/bora /usr/local/bin/bora
+<span class="pronto">$</span> bora versao
+bora 0.1.0</code></pre>
+      <p>
+        Se apareceu <code>bora 0.1.0</code>, está instalado. No Fedora o
+        <code>sudo</code> não procura programas em <code>/usr/local/bin</code>,
+        então ali os comandos que pedem root levam o caminho inteiro, como
+        em <code>sudo /usr/local/bin/bora desfazer</code>.
+      </p>
+      <p>
+        Quando sair a primeira versão publicada, a instalação vira uma
+        linha só, com o <code>curl</code>, e o script vai conferir a soma
+        de verificação e a atestação de origem do binário antes de
+        instalar. Até lá, compilar é o caminho.
+      </p>
+    </section>
+
+    <section id="distros" aria-labelledby="titulo-distros">
+      <h2 id="titulo-distros">As distros e o que foi testado</h2>
+      <p>
+        O <code>bora</code> descobre a distro pelo
+        <code>/etc/os-release</code> e escolhe o gerenciador de pacotes por
+        ela. Uma distro derivada, como o Linux Mint ou o Pop!_OS, ganha o
+        gerenciador da família (o campo <code>ID_LIKE</code>), mas um rolê
+        só é aplicado nas distros que ele lista pelo nome: um rolê validado
+        no Ubuntu é recusado no Mint até alguém validar ali também.
+      </p>
+      <div class="tabela">
+        <table>
+          <caption>Situação de cada distro no bora 0.1.0</caption>
+          <thead>
+            <tr><th scope="col">Distro</th><th scope="col">Pacotes com</th><th scope="col">Situação</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Ubuntu 24.04 LTS</td><td><code>apt</code></td><td>Testado de verdade: aplicar, conferir e desfazer numa máquina com Ubuntu</td></tr>
+            <tr><td>Debian estável</td><td><code>apt</code></td><td>No código e nos testes automáticos; ainda não testado numa máquina</td></tr>
+            <tr><td>Fedora</td><td><code>dnf</code></td><td>No código e nos testes automáticos; ainda não testado numa máquina</td></tr>
+            <tr><td>Arch Linux</td><td><code>pacman</code></td><td>No código e nos testes automáticos; ainda não testado numa máquina</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        "Testes automáticos" quer dizer que o <code>bora</code> roda contra
+        um sistema de pacotes de mentirinha, que confere se ele chamaria o
+        gerenciador certo, com os argumentos certos. Pega muito erro, mas
+        não substitui o <code>dnf</code> e o <code>pacman</code> de
+        verdade. Se você usar numa dessas distros e algo estranhar,
+        <a href="https://github.com/brahm/linux-para-todos-os-roles/issues">conte
+        para a gente</a>.
+      </p>
+    </section>
+
+    <section id="comandos" aria-labelledby="titulo-comandos">
+      <h2 id="titulo-comandos">Os comandos</h2>
+      <p>
+        <code>bora ajuda</code> mostra esta lista no terminal. Onde está
+        escrito <code>ROLÊ</code>, vale a pasta do rolê ou o próprio
+        arquivo <code>role.toml</code>.
+      </p>
+      <div class="tabela">
+        <table>
+          <caption>Os comandos do bora 0.1.0</caption>
+          <thead>
+            <tr><th scope="col">Comando</th><th scope="col">O que faz</th><th scope="col">Precisa de sudo</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>bora menu PASTA</code></td><td>Lista os rolês da pasta, mostra a descrição de um e pergunta se aplica ou confere</td><td>Só para aplicar</td></tr>
+            <tr><td><code>bora aplicar ROLÊ</code></td><td>Confere se a máquina serve, mostra o que vai mudar, pede confirmação e aplica</td><td>Sim</td></tr>
+            <tr><td><code>bora conferir ROLÊ</code></td><td>Diz, passo a passo, se o rolê está aplicado</td><td>Não</td></tr>
+            <tr><td><code>bora desfazer</code></td><td>Mostra o que vai voltar, pede confirmação e desfaz a aplicação mais recente</td><td>Sim</td></tr>
+            <tr><td><code>bora inventario</code></td><td>Mostra o que o <code>bora</code> sabe desta máquina</td><td>Não</td></tr>
+            <tr><td><code>bora esquema</code></td><td>Mostra o esquema do rolê, em JSON Schema</td><td>Não</td></tr>
+            <tr><td><code>bora ajuda</code></td><td>Mostra a lista de comandos</td><td>Não</td></tr>
+            <tr><td><code>bora versao</code></td><td>Mostra a versão</td><td>Não</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <code>aplicar</code> e <code>desfazer</code> aceitam
+        <code>--sim</code>, que responde "sim" à confirmação sem perguntar.
+        Serve para scripts. No dia a dia, deixe o <code>bora</code>
+        perguntar: ler a revisão é metade da graça.
+      </p>
+      <p>O inventário é o que o rolê confere antes de ser aplicado:</p>
+      <pre class="terminal"><code><span class="pronto">$</span> bora inventario
+Inventário desta máquina
+
+  Distro        Ubuntu 24.04.1 LTS (ubuntu 24.04)
+  Arquitetura   x86_64
+  Kernel        6.8.0-49-generic
+  Memória       15,6 GiB
+  Disco livre   59,3 GiB em /</code></pre>
+    </section>
+
+    <section id="role" aria-labelledby="titulo-role">
+      <h2 id="titulo-role">O que tem dentro de um rolê</h2>
+      <p>
+        Um rolê é uma pasta com um arquivo <code>role.toml</code>, escrito
+        em <a href="https://toml.io/pt-br/">TOML</a>. Ele diz o nome, para
+        que serve, em que distros foi validado, o que a máquina precisa ter
+        e a lista de passos. Este é um rolê de treino, pequeno de
+        propósito:
+      </p>
+      <pre class="terminal" aria-label="O arquivo meu-primeiro-role/role.toml"><code>formato = 1
+id = "meu-primeiro-role"
+nome = "Meu primeiro rolê"
+resumo = "Instala o tree e deixa um bilhete na pasta de configuração"
+descricao = """
+Um rolê de treino: instala o tree, um comando que mostra as pastas em
+forma de árvore, e escreve um arquivo de texto em ~/.config.
+"""
+distros = [{ id = "ubuntu" }, { id = "debian" }, { id = "fedora" }, { id = "arch" }]
+requisitos = { arquiteturas = ["x86_64"], memoria_mib = 512, disco_mib = 100 }
+
+[[passos]]
+tipo = "pacotes"
+descricao = "Instala o tree"
+apt = ["tree"]
+dnf = ["tree"]
+pacman = ["tree"]
+
+[[passos]]
+tipo = "arquivo"
+descricao = "Deixa um bilhete em ~/.config/meu-primeiro-role"
+caminho = "~/.config/meu-primeiro-role/bilhete.txt"
+conteudo = "Bora! Este arquivo foi escrito por um rolê.\n"
+modo = 0o644</code></pre>
+      <p>
+        Para seguir junto, crie a pasta <code>meus-roles/meu-primeiro-role</code>
+        e salve o texto acima nela, como <code>role.toml</code>.
+      </p>
+
+      <h3 id="role-cabecalho">O começo do arquivo</h3>
+      <ul>
+        <li><code>formato</code> é a versão do formato do rolê. Hoje só existe a <code>1</code>.</li>
+        <li><code>id</code> é o nome técnico: letras minúsculas, números e hífen.</li>
+        <li><code>nome</code> e <code>resumo</code> aparecem na lista do menu; a <code>descricao</code>, quando você escolhe o rolê.</li>
+        <li><code>distros</code> são as distros em que o rolê foi validado. Sem <code>versao</code>, vale qualquer versão daquela distro; com <code>versao = "24.04"</code>, só aquela.</li>
+        <li><code>requisitos</code> são a arquitetura, a memória e o disco livre mínimos, em MiB.</li>
+      </ul>
+
+      <h3 id="role-passos">Os passos</h3>
+      <p>
+        Cada passo tem um <code>tipo</code>, e cada tipo já sabe aplicar,
+        conferir e desfazer. Assim ninguém precisa escrever o caminho de
+        volta à mão, que é onde costuma morar o erro.
+      </p>
+      <div class="tabela">
+        <table>
+          <caption>Os três tipos de passo</caption>
+          <thead>
+            <tr><th scope="col">Tipo</th><th scope="col">Aplicar</th><th scope="col">Conferir</th><th scope="col">Desfazer</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>pacotes</code></td><td>Instala os pacotes que ainda faltam</td><td>Todos estão instalados</td><td>Remove só os que este passo instalou</td></tr>
+            <tr><td><code>arquivo</code></td><td>Guarda o arquivo que existia e escreve o novo</td><td>O arquivo tem o conteúdo e as permissões do rolê</td><td>Devolve o arquivo antigo, ou apaga o que foi criado</td></tr>
+            <tr><td><code>comando</code></td><td>Roda o comando <code>aplicar</code></td><td>O comando <code>conferir</code> termina sem erro</td><td>Roda o comando <code>desfazer</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Num passo de <code>pacotes</code>, cada gerenciador ganha a sua
+        lista, porque o mesmo programa às vezes muda de nome de uma
+        família de distros para outra. Num passo de <code>arquivo</code>,
+        o <code>~/</code> é a pasta pessoal de quem chamou o
+        <code>sudo</code>, e não a do root. Um passo de
+        <code>comando</code> é uma lista com o programa e os argumentos:
+      </p>
+      <pre class="terminal"><code>[[passos]]
+tipo = "comando"
+descricao = "Liga a sincronização do relógio"
+aplicar = ["timedatectl", "set-ntp", "true"]
+conferir = ["sh", "-c", "timedatectl show -p NTP --value | grep -qx yes"]
+desfazer = ["timedatectl", "set-ntp", "false"]</code></pre>
+      <p>
+        O comando não passa por um shell. Quem precisa de um pede com
+        <code>["sh", "-c", "..."]</code>, e a revisão antes de aplicar
+        mostra a linha inteira, para não ter surpresa.
+      </p>
+      <p>
+        Todas as regras de cada campo estão no
+        <a href="https://github.com/brahm/linux-para-todos-os-roles/blob/main/docs/specs/F-010-formato-do-role.md">formato
+        do rolê</a>, e <code>bora esquema</code> mostra o mesmo em JSON
+        Schema, que um editor de texto ou um programa pode usar para
+        conferir um rolê antes de você rodar.
+      </p>
+    </section>
+
+    <section id="usar" aria-labelledby="titulo-usar">
+      <h2 id="titulo-usar">Aplicar, conferir e desfazer</h2>
+
+      <h3 id="usar-conferir-antes">Conferir antes</h3>
+      <p>
+        Conferir não muda nada e não precisa de <code>sudo</code>. É um
+        bom primeiro passo, e é a forma de saber se um rolê ainda está de
+        pé depois de meses.
+      </p>
+      <pre class="terminal"><code><span class="pronto">$</span> cd meus-roles
+<span class="pronto">$</span> bora conferir meu-primeiro-role
+Conferência do rolê "Meu primeiro rolê":
+
+  1. falta: Instala o tree
+     faltam os pacotes tree
+  2. falta: Deixa um bilhete em ~/.config/meu-primeiro-role
+     /home/voce/.config/meu-primeiro-role/bilhete.txt não existe
+
+2 de 2 passos não estão aplicados.</code></pre>
+      <p>
+        Quando algum passo falta, o comando termina com o código 1, o que
+        ajuda quem usa o <code>bora</code> dentro de um script.
+      </p>
+
+      <h3 id="usar-aplicar">Aplicar</h3>
+      <p>
+        Antes de mexer em qualquer coisa, o <code>bora</code> confere se a
+        máquina serve (a distro, a arquitetura, a memória e o disco) e
+        mostra uma linha por passo com o que vai mudar <em>nesta</em>
+        máquina: o gerenciador e os pacotes, o caminho real do arquivo, o
+        comando inteiro. Só <code>s</code> ou <code>sim</code> confirmam.
+        Enter ou qualquer outra resposta saem sem mudar nada.
+      </p>
+      <pre class="terminal"><code><span class="pronto">$</span> sudo bora aplicar meu-primeiro-role
+Meu primeiro rolê: Instala o tree e deixa um bilhete na pasta de configuração
+
+O que vai mudar nesta máquina:
+  1. Instala o tree: instala com o apt os pacotes tree
+  2. Deixa um bilhete em ~/.config/meu-primeiro-role: escreve /home/voce/.config/meu-primeiro-role/bilhete.txt (permissões 0o644); um arquivo que já exista é guardado para o desfazer
+
+Aplicar o rolê? [s/N] s
+[1/2] Instala o tree
+(o apt fala bastante aqui)
+[2/2] Deixa um bilhete em ~/.config/meu-primeiro-role
+
+Pronto: o rolê "Meu primeiro rolê" foi aplicado (aplicação 1 do registro).
+Para conferir: bora conferir &lt;pasta do rolê&gt;
+Para desfazer: sudo bora desfazer</code></pre>
+      <p>
+        Os passos rodam em ordem. Se um falhar, o <code>bora</code> para
+        ali, conta o que aconteceu e lembra do caminho de volta:
+        <code>sudo bora desfazer</code> desfaz o que chegou a ser feito.
+      </p>
+
+      <h3 id="usar-conferir-depois">Conferir depois</h3>
+      <pre class="terminal"><code><span class="pronto">$</span> bora conferir meu-primeiro-role
+Conferência do rolê "Meu primeiro rolê":
+
+  1. certo: Instala o tree
+  2. certo: Deixa um bilhete em ~/.config/meu-primeiro-role
+
+Todos os passos estão aplicados.</code></pre>
+
+      <h3 id="usar-desfazer">Desfazer</h3>
+      <p>
+        <code>desfazer</code> não pede o rolê: ele pega a aplicação mais
+        recente que ainda não foi desfeita, mostra o que vai voltar e pede
+        confirmação. Rodar de novo desfaz a anterior, e assim por diante,
+        da mais nova para a mais velha.
+      </p>
+      <pre class="terminal"><code><span class="pronto">$</span> sudo bora desfazer
+A aplicação mais recente é a 1, do rolê "Meu primeiro rolê". Desfazer vai:
+  - apaga /home/voce/.config/meu-primeiro-role/bilhete.txt
+  - remove com o apt os pacotes tree
+
+Desfazer? [s/N] s
+
+[1/2] apaga /home/voce/.config/meu-primeiro-role/bilhete.txt
+
+[2/2] remove com o apt os pacotes tree
+(o apt fala de novo)
+
+Pronto: a aplicação 1 do rolê "Meu primeiro rolê" foi desfeita.</code></pre>
+      <p>Três cuidados que o desfazer toma por você:</p>
+      <ul>
+        <li>Os passos voltam do último para o primeiro.</li>
+        <li>Só sai o pacote que o rolê instalou. Se o <code>tree</code> já estava na máquina antes, ele fica. E se outro programa que você instalou depois depende dele, o <code>bora</code> faz um ensaio antes, percebe e não remove.</li>
+        <li>Um arquivo que você editou depois do rolê fica como está. O <code>bora</code> avisa onde guardou a cópia do que existia antes, e você decide.</li>
+      </ul>
+      <p>
+        Se um passo do desfazer falhar, os outros continuam, e um novo
+        <code>sudo bora desfazer</code> tenta de novo o que ficou.
+      </p>
+    </section>
+
+    <section id="menu" aria-labelledby="titulo-menu">
+      <h2 id="titulo-menu">O menu</h2>
+      <p>
+        Para quem prefere escolher numa lista, <code>bora menu</code> lê
+        todos os rolês de uma pasta. Use com <code>sudo</code> se for
+        aplicar; para só ler e conferir, não precisa.
+      </p>
+      <pre class="terminal"><code><span class="pronto">$</span> sudo bora menu meus-roles
+
+Rolês disponíveis:
+
+  1. Meu primeiro rolê: Instala o tree e deixa um bilhete na pasta de configuração
+
+Escolha um número, ou aperte Enter para sair: 1
+
+Meu primeiro rolê
+Instala o tree e deixa um bilhete na pasta de configuração
+
+Um rolê de treino: instala o tree, um comando que mostra as pastas em
+forma de árvore, e escreve um arquivo de texto em ~/.config.
+
+Validado em: ubuntu, debian, fedora, arch.
+Passos: 2.
+Esta máquina atende ao que o rolê pede.
+
+O que fazer?
+
+  1. Aplicar
+  2. Conferir
+
+Escolha um número, ou aperte Enter para sair:</code></pre>
+      <p>
+        Um rolê com erro no arquivo aparece na lista como recusado, e
+        escolhê-lo mostra o motivo. Os menus são só texto, sem cores nem
+        tela desenhada: funcionam por SSH, com leitor de tela e dentro de
+        um script.
+      </p>
+    </section>
+
+    <section id="por-dentro" aria-labelledby="titulo-por-dentro">
+      <h2 id="titulo-por-dentro">O que o bora guarda e o que ele recusa</h2>
+      <p>
+        Cada aplicação vira uma pasta numerada em
+        <code>/var/lib/bora/aplicacoes</code>, que só o root lê. Lá ficam o
+        registro do que foi feito, a cópia de cada arquivo que o rolê
+        trocou e o que ele escreveu no lugar. O registro é gravado antes de
+        cada passo mexer na máquina, então mesmo um <code>bora</code> que
+        caiu no meio deixa o caminho de volta anotado. Uma aplicação
+        desfeita continua lá, marcada como desfeita.
+      </p>
+      <p>Para não estragar a sua máquina, o <code>bora</code> recusa:</p>
+      <ul>
+        <li>escrever, como root, num caminho que passa por um link simbólico. Um link em <code>~/.config</code> apontando para <code>/etc</code>, por exemplo, faria o root escrever onde não devia;</li>
+        <li>um rolê com campo desconhecido, texto com caractere de controle, arquivo com permissão especial (setuid, setgid) ou nome de pacote que pareça uma opção do gerenciador;</li>
+        <li>aplicar numa distro, arquitetura ou máquina que o rolê não diz que serve;</li>
+        <li>dois <code>bora</code> aplicando ou desfazendo ao mesmo tempo.</li>
+      </ul>
+    </section>
+
+    <section id="problemas" aria-labelledby="titulo-problemas">
+      <h2 id="titulo-problemas">Quando algo dá errado</h2>
+      <ul>
+        <li><strong><code>sudo: bora: command not found</code>.</strong> É o Fedora sendo cuidadoso com o <code>/usr/local/bin</code>. Use <code>sudo /usr/local/bin/bora</code>.</li>
+        <li><strong>O <code>bora</code> diz que precisa de root.</strong> <code>aplicar</code> e <code>desfazer</code> mudam o sistema: coloque <code>sudo</code> na frente.</li>
+        <li><strong>O rolê foi recusado nesta máquina.</strong> A mensagem diz o motivo, um por linha: a distro não está entre as validadas, falta memória ou disco, ou o passo de pacotes não tem a lista do seu gerenciador. Rode <code>bora inventario</code> para ver o que o <code>bora</code> enxerga.</li>
+        <li><strong>Um passo falhou no meio.</strong> Leia a mensagem do gerenciador de pacotes ou do comando logo acima. Depois, <code>sudo bora desfazer</code> volta o que chegou a ser feito.</li>
+        <li><strong>Outro <code>bora</code> está rodando.</strong> Só um aplica ou desfaz por vez. Espere o outro terminar.</li>
+      </ul>
+      <p>
+        Achou um erro que não está aqui?
+        <a href="https://github.com/brahm/linux-para-todos-os-roles/issues">Abra
+        uma issue</a> com a distro, o comando e a mensagem.
+      </p>
+    </section>
+
+    <section id="atualizar" aria-labelledby="titulo-atualizar">
+      <h2 id="titulo-atualizar">Atualizar e remover</h2>
+      <p>Para atualizar, baixe o código novo e compile de novo, na pasta do projeto:</p>
+      <pre class="terminal"><code><span class="pronto">$</span> cd linux-para-todos-os-roles
+<span class="pronto">$</span> git pull
+<span class="pronto">$</span> cargo build --release
+<span class="pronto">$</span> sudo install -m 0755 target/release/bora /usr/local/bin/bora</code></pre>
+      <p>
+        Um comando que verifica se há versão nova e atualiza o
+        <code>bora</code> sozinho, conferindo a origem do binário, está no
+        <a href="painel/">roteiro</a> da próxima fase.
+      </p>
+      <p>
+        Para remover, primeiro desfaça os rolês que quiser desfazer, porque
+        o registro do desfazer mora em <code>/var/lib/bora</code>. Depois:
+      </p>
+      <pre class="terminal"><code><span class="pronto">$</span> sudo rm /usr/local/bin/bora
+<span class="pronto">$</span> sudo rm -r /var/lib/bora</code></pre>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <p>
+      Linux para todos os rolês. Licença 0BSD.
+      <a href="manual.html">Manual</a>
+      <a href="painel/">Painel</a>
+      <a href="https://github.com/brahm/linux-para-todos-os-roles">GitHub</a>
+    </p>
+  </footer>
+</body>
+</html>

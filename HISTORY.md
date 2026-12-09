@@ -25,6 +25,10 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
   com sudo usa o `HOME` de quem chamou. (#6)
 * Added: As auditorias do fechamento da fase P1, a do repositório e a de
   segurança. (#6)
+* Added: O site ganhou o manual do `bora`: instalar no Ubuntu, no Debian,
+  no Fedora e no Arch, escrever um rolê e aplicar, conferir e desfazer.
+  A página inicial e o README contam o que a P1 entregou. (#6)
+
 * Changed: O Project Kit foi da versão 1.17.1 para a 1.23.2: painel
   novo, registro do escopo, revisão cruzada opcional, mapa do código e
   ganchos para Pi e OpenCode. (#5)

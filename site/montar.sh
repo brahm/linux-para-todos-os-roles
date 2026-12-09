@@ -4,7 +4,7 @@
 
 # Monta o site em _site/, a pasta que o GitHub Pages publica (D-007, D-022):
 #
-#   1. copia as páginas e o estilo de site/;
+#   1. copia as páginas (o início, o manual e a de erro) e o estilo de site/;
 #   2. copia de marca/ as imagens que as páginas usam (D-009);
 #   3. gera o painel do projeto em _site/painel/ (S-002);
 #   4. confere que todo link e toda imagem das páginas apontam para algo
@@ -24,7 +24,7 @@ destino=_site
 rm -rf "$destino"
 mkdir -p "$destino/marca" "$destino/painel"
 
-cp site/index.html site/404.html site/estilo.css "$destino/"
+cp site/index.html site/manual.html site/404.html site/estilo.css "$destino/"
 
 # Só as imagens que as páginas usam. O ícone ganha um nome curto porque o
 # nome original é o identificador do aplicativo, que só importa no pacote.
