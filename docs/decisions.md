@@ -24,6 +24,7 @@ scripts de conferência e o painel as leem: `Current` (em vigor), `Current
 
 | Id | Data | Decisão | Status |
 | --- | --- | --- | --- |
+| D-050 | 2026-12-10 | O Pronto para estudar supõe um ambiente gráfico já instalado e instala só dos repositórios oficiais, sem Flatpak no MVP. Uma função que não está nos repositórios das quatro distros fica inteira fora do MVP. A única configuração é o PDF abrir no leitor instalado. Requisito: 4 GB de memória. | Current |
 | D-049 | 2026-12-10 | Um passo do rolê pode ter `quando`, com os desktops (`gnome`, `plasma`, `outro`) e as distros em que vale. O `bora` acha o desktop pelas sessões instaladas, pergunta se a pessoa prefere aplicativos feitos para ele e tira do rolê os passos que não valem antes da revisão. | Current (assumed, not contested) |
 | D-048 | 2026-12-10 | A versão de teste do `bora` é uma pré-versão `v0.1.0-teste.N`, criada quando o Brahm empurra a tag. O agente pede esse passo na hora certa. | Current |
 | D-047 | 2026-12-10 | O binário do `bora` sai estático (musl, x86_64). A atestação de origem é a do GitHub (`attest-build-provenance`), e o script de instalação e o `bora atualizar` a conferem com o `cosign` numa versão fixa, conferido por sha256 e baixado só para isso. | Current |

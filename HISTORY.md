@@ -14,6 +14,9 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
+* Added: O rolê Pronto para estudar, com aplicativos para o GNOME, para o
+  Plasma ou os mais populares, só dos repositórios oficiais. O CI confere
+  que cada pacote existe nas cinco distros. (#10)
 * Added: Um passo do rolê pode valer só num desktop ou numa distro. O
   `bora` acha o GNOME ou o Plasma e pergunta se a pessoa prefere os
   aplicativos feitos para ele. (#10)

@@ -68,4 +68,21 @@ fi
 echo "== Nada mais a desfazer"
 "$bora" desfazer --sim
 
+echo "== Os nomes de pacote do Pronto para estudar existem nesta distro (R-001)"
+# O todas.sh escreve em /nomes a lista de cada distro, com nomes.py. Só
+# confere o nome exato, como o bora faz antes de instalar; não instala.
+nomes=/nomes/$ID${VERSION_ID:+-$VERSION_ID}.txt
+[ -f "$nomes" ] || falhar "não achei $nomes"
+case "$ID" in
+    ubuntu | debian) ficha() { apt-cache show --no-all-versions "$1" 2>/dev/null | grep -Fqx "Package: $1"; } ;;
+    fedora) ficha() { dnf info --quiet "$1" 2>/dev/null | grep -Eqx "Name +: $1"; } ;;
+    arch) ficha() { pacman -Si "$1" 2>/dev/null | grep -Eqx "Name +: $1"; } ;;
+    *) falhar "distro sem gerenciador conhecido: $ID" ;;
+esac
+faltam=""
+while read -r nome; do
+    ficha "$nome" || faltam="$faltam $nome"
+done <"$nomes"
+[ -z "$faltam" ] || falhar "estes pacotes não existem em $PRETTY_NAME:$faltam"
+
 echo "== Tudo certo em $PRETTY_NAME"

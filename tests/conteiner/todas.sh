@@ -17,11 +17,18 @@ if [ ${#imagens[@]} -eq 0 ]; then
     imagens=(ubuntu:24.04 ubuntu:26.04 debian:13 fedora:45 archlinux:latest)
 fi
 
+# Os nomes de pacote do Pronto para estudar de cada distro, que o
+# testar.sh confere sem instalar (R-001).
+nomes=$(mktemp -d)
+trap 'rm -rf "$nomes"' EXIT
+python3 tests/conteiner/nomes.py roles/pronto-para-estudar/role.toml "$nomes" || exit 1
+chmod -R a+rX "$nomes"
+
 falharam=()
 for imagem in "${imagens[@]}"; do
     printf '\n==> %s\n' "$imagem"
     if ! docker run --rm \
-        -v "$PWD:/repo:ro" -v "$PWD/target/release:/bora:ro" \
+        -v "$PWD:/repo:ro" -v "$PWD/target/release:/bora:ro" -v "$nomes:/nomes:ro" \
         "$imagem" /repo/tests/conteiner/testar.sh; then
         falharam+=("$imagem")
     fi

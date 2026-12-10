@@ -324,8 +324,18 @@ segundo pull request da P2 (#10) traz o catálogo:
   deles guarda a vez, e falharam 0 em 300.
 - O conteúdo do rolê mudou com as respostas do Brahm: aplicativos
   diferentes para GNOME, para Plasma e para quem não quer integração.
-  Isso pede uma condição por passo no formato (D-049), que vem com o rolê
-  no próximo pull request.
+  Isso pede uma condição por passo no formato (D-049), que entra neste
+  mesmo pull request.
+- O rolê Pronto para estudar entra no catálogo, com a escolha de cada
+  aplicativo em [R-001](specs/R-001-pronto-para-estudar.md). O Brahm
+  decidiu que só entra o que está nos repositórios oficiais das quatro
+  distros (D-050): referências, anatomia, circuitos e geometria dinâmica
+  ficaram fora do MVP.
+- O teste em contêiner confere, sem instalar, que cada nome de pacote do
+  rolê existe na distro (`tests/conteiner/nomes.py`). Os nomes do Debian,
+  do Fedora e do Arch só foram conferidos por ele, no CI.
+- Ficou para depois: aplicar o rolê inteiro numa máquina com desktop, em
+  cada distro (C-011 e R-002 a R-006, ainda nesta fase).
 
 ## Decisões, com os motivos e as consequências
 
@@ -533,6 +543,21 @@ que ninguém testou naquela distro.
 
 **Consequências.** Na P1 e na P2, quem usa outra distro recebe a
 mensagem com as distros validadas. A P5 troca a recusa pelo ajuste.
+
+### D-050: o que entra no Pronto para estudar (2026-12-10)
+
+**Decisão.** Do Brahm, em 2026-12-10: o rolê supõe um ambiente gráfico já
+instalado; só os repositórios oficiais, sem Flatpak no MVP; se uma função
+não está nos repositórios das quatro distros, a função inteira fica fora
+do MVP; a única configuração é o PDF abrir no leitor; 4 GB de memória.
+
+**Por quê.** Um rolê que só funciona em parte das distros quebra a
+promessa de validar cada uma (D-032), e o Flatpak traz outra fonte de
+pacotes para conferir e desfazer.
+
+**Consequências.** Zotero, Z-Anatomy, SimulIDE, GeoGebra, Joplin e Planify
+ficam fora. Voltam quando o Flatpak entrar. A lista de cada desktop está em
+[R-001](specs/R-001-pronto-para-estudar.md), e o CI confere os nomes.
 
 ### D-049: passos por desktop e por distro (2026-12-10, assumida)
 
