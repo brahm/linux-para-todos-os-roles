@@ -36,17 +36,17 @@ manifesto é [roles/pronto-para-estudar/role.toml](../../roles/pronto-para-estud
 | Fontes compatíveis com as do Office | Liberation, Carlito, Caladea | igual | igual |
 | PDF | Papers (Evince no Ubuntu 24.04) | Okular | Okular |
 | Anotação à mão e em cima do PDF | Xournal++ | igual | igual |
-| Notas | Iotas | Marknote (KJots no Ubuntu 24.04) | Iotas |
+| Notas | Gnote | Marknote (KJots no Ubuntu 24.04) | Gnote |
 | Flashcards | Parley | Parley | Parley |
-| Tarefas | Errands | KOrganizer | Errands |
-| Mapa mental | Minder | VYM | VYM |
+| Tarefas | Endeavour | KOrganizer | Endeavour |
+| Mapa mental | Minder (VYM no Fedora) | VYM | VYM |
 | Calculadora | Calculadora do GNOME | Qalculate! em Qt (KCalc no Ubuntu 24.04) e KAlgebra | Qalculate! |
 | Gráficos de funções | KmPlot | KmPlot | KmPlot |
 | Wikipédia sem internet | Kiwix | igual | igual |
 | Planetário | Stellarium | igual | igual |
 | Mapas e globo | Mapas do GNOME | Marble | Marble |
 | Imagem e vetor | GIMP e Inkscape | igual | igual |
-| Python para quem começa | Thonny | igual | igual |
+| Python para quem começa | Thonny (Geany no Arch) | igual | igual |
 | Vídeo | Celluloid | Haruna | VLC |
 
 Por que alguns são iguais nos três casos: não existe nos repositórios uma
@@ -54,7 +54,9 @@ alternativa à altura feita para cada desktop. O Parley e o KmPlot são do
 KDE e entram também no GNOME porque não há aplicativo de flashcards nem de
 gráficos de funções em GTK4 fora do Flathub. Notas e tarefas, sem
 preferência, usam os do GNOME porque os mais populares (Joplin e Planify)
-não estão nos repositórios.
+não estão nos repositórios. O Iotas e o Errands, mais novos, ficaram de
+fora porque o Fedora não os tem. O Arch não tem o Thonny, e o Geany roda
+Python com uma tecla.
 
 Ficam fora do MVP, pela regra das quatro distros: referências
 bibliográficas (Zotero; JabRef e KBibTeX não estão em todas), anatomia

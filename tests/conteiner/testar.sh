@@ -78,24 +78,31 @@ nomes=/nomes/$ID-${VERSION_ID:-}.txt
 case "$ID" in
     ubuntu | debian)
         ficha() { apt-cache show --no-all-versions "$1" 2>/dev/null | grep -Fqx "Package: $1"; }
-        parecidos() { apt-cache search --names-only "$1" | cut -d' ' -f1; }
+        procurar() { apt-cache search --names-only "$1" | cut -d' ' -f1; }
         ;;
     fedora)
         ficha() { dnf info --quiet "$1" 2>/dev/null | grep -Eqx "Name +: $1"; }
-        parecidos() { dnf repoquery --quiet --qf '%{name}\n' "*$1*" 2>/dev/null; }
+        procurar() { dnf repoquery --quiet --qf '%{name}\n' "*$1*" 2>/dev/null; }
         ;;
     arch)
         ficha() { pacman -Si "$1" 2>/dev/null | grep -Eqx "Name +: $1"; }
-        parecidos() { pacman -Ssq "$1"; }
+        procurar() { pacman -Ssq "$1"; }
         ;;
     *) falhar "distro sem gerenciador conhecido: $ID" ;;
 esac
+# Os nomes parecidos com um que falta: os que contêm o nome inteiro ou um
+# pedaço dele com quatro letras ou mais. Ajudam a achar o nome certo sem
+# acesso aos repositórios da distro.
+parecidos() {
+    for pedaco in "$1" $(echo "$1" | tr '_.-' '   '); do
+        [ ${#pedaco} -ge 4 ] && procurar "$pedaco"
+    done | awk '!visto[$0]++' | head -60 | tr '\n' ' '
+}
 faltam=""
 while read -r nome; do
     if ! ficha "$nome" </dev/null; then
         faltam="$faltam $nome"
-        # Os nomes parecidos ajudam a achar o certo sem acesso à distro.
-        echo "falta $nome; parecidos: $(parecidos "$nome" </dev/null | sort -u | head -8 | tr '\n' ' ')"
+        echo "falta $nome; parecidos: $(parecidos "$nome" </dev/null)"
     fi
 done <"$nomes"
 [ -z "$faltam" ] || falhar "estes pacotes não existem em $PRETTY_NAME:$faltam"

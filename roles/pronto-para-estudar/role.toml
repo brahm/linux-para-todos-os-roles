@@ -72,43 +72,58 @@ pacman = ["libreoffice-fresh", "libreoffice-fresh-pt-br", "hunspell-pt-br"]
 tipo = "pacotes"
 descricao = "Instala as fontes compatíveis com as do Office"
 apt = ["fonts-liberation", "fonts-crosextra-carlito", "fonts-crosextra-caladea"]
-dnf = ["liberation-fonts", "google-carlito-fonts", "google-caladea-fonts"]
+dnf = ["liberation-fonts-all", "google-carlito-fonts", "google-crosextra-caladea-fonts"]
 pacman = ["ttf-liberation", "ttf-carlito", "ttf-caladea"]
 
 [[passos]]
 tipo = "pacotes"
-descricao = "Instala o Xournal++, a Wikipédia offline, o planetário, o GIMP, o Inkscape e o Thonny"
+descricao = "Instala o Xournal++, a Wikipédia offline, o planetário, o GIMP, o Inkscape e o editor de Python"
 apt = ["xournalpp", "kiwix", "stellarium", "gimp", "inkscape", "thonny"]
 dnf = ["xournalpp", "kiwix-desktop", "stellarium", "gimp", "inkscape", "thonny"]
-pacman = ["xournalpp", "kiwix-desktop", "stellarium", "gimp", "inkscape", "thonny"]
+# O Arch não tem o Thonny nos repositórios oficiais; o Geany roda Python com F5.
+pacman = ["xournalpp", "kiwix-desktop", "stellarium", "gimp", "inkscape", "geany"]
 
 # --- Sem preferência de desktop, ou outro desktop: os mais populares.
 # Notas e tarefas usam os mesmos do GNOME, que rodam em qualquer desktop:
-# o Joplin e o Planify, os mais populares, não estão nos repositórios.
+# o Joplin e o Planify, os mais populares, não estão nos repositórios. O
+# Iotas e o Errands ficaram de fora porque o Fedora não os tem.
 
 [[passos]]
 tipo = "pacotes"
 descricao = "Instala o Okular, notas, o Parley (flashcards), tarefas, o VYM (mapa mental), o Qalculate!, o KmPlot, o Marble e o VLC"
-apt = ["okular", "iotas", "parley", "errands", "vym", "qalculate-gtk", "kmplot", "marble", "vlc"]
-dnf = ["okular", "iotas", "parley", "errands", "vym", "qalculate-gtk", "kmplot", "marble", "vlc"]
-pacman = ["okular", "iotas", "parley", "errands", "vym", "qalculate-gtk", "kmplot", "marble", "vlc"]
+apt = ["okular", "gnote", "parley", "endeavour", "vym", "qalculate-gtk", "kmplot", "marble", "vlc"]
+dnf = ["okular", "gnote", "parley", "endeavour", "vym", "qalculate-gtk", "kmplot", "marble", "vlc"]
+pacman = ["okular", "gnote", "parley", "endeavour", "vym", "qalculate-gtk", "kmplot", "marble", "vlc"]
 quando = { desktop = ["outro"] }
 
 # --- GNOME: GTK4 e libadwaita.
 
 [[passos]]
 tipo = "pacotes"
-descricao = "Instala os aplicativos do GNOME: PDF, notas, flashcards, tarefas, mapa mental, calculadora, gráficos, mapas e vídeo"
-apt = ["papers", "iotas", "parley", "errands", "minder", "gnome-calculator", "kmplot", "gnome-maps", "celluloid", "libreoffice-gtk3"]
-dnf = ["papers", "iotas", "parley", "errands", "minder", "gnome-calculator", "kmplot", "gnome-maps", "celluloid", "libreoffice-gtk3"]
-pacman = ["papers", "iotas", "parley", "errands", "minder", "gnome-calculator", "kmplot", "gnome-maps", "celluloid"]
+descricao = "Instala os aplicativos do GNOME: PDF, notas, flashcards, tarefas, calculadora, gráficos, mapas e vídeo"
+apt = ["papers", "gnote", "parley", "endeavour", "gnome-calculator", "kmplot", "gnome-maps", "celluloid", "libreoffice-gtk3"]
+dnf = ["papers", "gnote", "parley", "endeavour", "gnome-calculator", "kmplot", "gnome-maps", "celluloid", "libreoffice-gtk3"]
+pacman = ["papers", "gnote", "parley", "endeavour", "gnome-calculator", "kmplot", "gnome-maps", "celluloid"]
 quando = { desktop = ["gnome"], distros = [{ id = "ubuntu", versao = "26.04" }, { id = "debian", versao = "13" }, { id = "fedora", versao = "45" }, { id = "arch" }] }
 
 [[passos]]
 tipo = "pacotes"
 descricao = "Instala os aplicativos do GNOME no Ubuntu 24.04, que ainda não tem o Papers"
-apt = ["evince", "iotas", "parley", "errands", "minder", "gnome-calculator", "kmplot", "gnome-maps", "celluloid", "libreoffice-gtk3"]
+apt = ["evince", "gnote", "parley", "endeavour", "gnome-calculator", "kmplot", "gnome-maps", "celluloid", "libreoffice-gtk3"]
 quando = { desktop = ["gnome"], distros = [{ id = "ubuntu", versao = "24.04" }] }
+
+[[passos]]
+tipo = "pacotes"
+descricao = "Instala o Minder (mapa mental)"
+apt = ["minder"]
+pacman = ["minder"]
+quando = { desktop = ["gnome"], distros = [{ id = "ubuntu", versao = "24.04" }, { id = "ubuntu", versao = "26.04" }, { id = "debian", versao = "13" }, { id = "arch" }] }
+
+[[passos]]
+tipo = "pacotes"
+descricao = "Instala o VYM (mapa mental), porque o Fedora não tem o Minder"
+dnf = ["vym"]
+quando = { desktop = ["gnome"], distros = [{ id = "fedora", versao = "45" }] }
 
 # --- Plasma: Qt6.
 
