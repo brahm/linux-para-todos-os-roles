@@ -67,6 +67,9 @@ SHA-256 conferir (fronteira 5 de [architecture.md](../architecture.md)).
   falsa, cobrem AC-5 e AC-6 e conferem a pasta `roles/` do repositório.
 - Os testes `f021_` e `f022_` de `src/cli.rs` e `tests/cli.rs` cobrem a
   leitura dos comandos e a separação entre id e pasta (AC-2, AC-3, AC-4).
+- Os testes `d045_` de `src/catalogo.rs` rodam um `curl` falso e conferem
+  a ordem das travas, o corte um byte depois do limite, a falta do `curl`
+  e a falha do download (AC-7, AC-8).
 - À mão, em 2026-12-10: o `curl` de verdade baixou um arquivo da `main`,
   recusou um arquivo acima do limite, um 404 e um endereço `http://`; num
   contêiner do Ubuntu 26.04 sem `curl`, `bora lista` como `nobody` pediu

@@ -12,6 +12,7 @@
 
 use std::fmt;
 use std::io::{self, Read};
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 use serde::Deserialize;
@@ -44,12 +45,23 @@ pub trait Rede {
     fn baixar(&mut self, endereco: &str, limite: u64) -> Result<Vec<u8>, ErroDoCatalogo>;
 }
 
-/// Baixa pelo `curl` do sistema (D-045).
-pub struct Curl;
+/// Baixa pelo `curl` do sistema (D-045). `Curl::default()` roda o `curl`
+/// do PATH; os testes trocam o programa por um `curl` falso.
+pub struct Curl {
+    programa: PathBuf,
+}
+
+impl Default for Curl {
+    fn default() -> Self {
+        Self {
+            programa: PathBuf::from("curl"),
+        }
+    }
+}
 
 impl Rede for Curl {
     fn baixar(&mut self, endereco: &str, limite: u64) -> Result<Vec<u8>, ErroDoCatalogo> {
-        let mut filho = Command::new("curl")
+        let mut filho = Command::new(&self.programa)
             // O -q vem primeiro, ou não vale: o curl não lê o ~/.curlrc,
             // que com sudo pode ser o de outra conta e mudar as opções.
             .args(["-q", "--proto", "=https", "--proto-redir", "=https"])
@@ -335,8 +347,71 @@ fn toml_texto(texto: &str) -> String {
 #[cfg(test)]
 mod testes {
     use super::*;
+    use crate::arquivos::testes::Pasta;
     use std::collections::BTreeMap;
+    use std::os::unix::fs::PermissionsExt;
     use std::path::Path;
+
+    /// Um `curl` falso: um script que anota os argumentos em `args` e roda
+    /// `corpo` (o que ele escreve e com que código sai).
+    fn curl_falso(pasta: &Pasta, corpo: &str) -> Curl {
+        let programa = pasta.0.join("curl");
+        let args = pasta.0.join("args");
+        std::fs::write(
+            &programa,
+            format!(
+                "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\n{corpo}\n",
+                args.display()
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&programa, std::fs::Permissions::from_mode(0o755)).unwrap();
+        Curl { programa }
+    }
+
+    #[test]
+    fn d045_o_curl_recebe_as_travas_na_ordem_certa() {
+        let pasta = Pasta::na_vez("curl-args");
+        let mut curl = curl_falso(&pasta, "printf ola");
+        assert_eq!(curl.baixar("https://x/y", 10).unwrap(), b"ola");
+        let args = std::fs::read_to_string(pasta.0.join("args")).unwrap();
+        let args: Vec<&str> = args.lines().collect();
+        // O -q só vale como primeiro argumento; o endereço vem depois do --.
+        assert_eq!(args[0], "-q");
+        assert_eq!(
+            &args[1..5],
+            ["--proto", "=https", "--proto-redir", "=https"]
+        );
+        let limite = args.iter().position(|a| *a == "--max-filesize").unwrap();
+        assert_eq!(args[limite + 1], "10");
+        assert_eq!(&args[args.len() - 2..], ["--", "https://x/y"]);
+    }
+
+    #[test]
+    fn d045_o_curl_para_um_byte_depois_do_limite() {
+        let pasta = Pasta::na_vez("curl-grande");
+        // Um servidor que não diz o tamanho: o curl não barra, o bora barra.
+        let mut curl = curl_falso(&pasta, "head -c 100000 /dev/zero");
+        let erro = curl.baixar("https://x/y", 10).unwrap_err();
+        assert!(matches!(erro, ErroDoCatalogo::Grande { .. }), "{erro}");
+        let mut exato = curl_falso(&pasta, "printf 0123456789");
+        assert_eq!(exato.baixar("https://x/y", 10).unwrap().len(), 10);
+    }
+
+    #[test]
+    fn d045_sem_curl_e_com_falha_do_curl() {
+        let pasta = Pasta::na_vez("curl-falha");
+        let mut sumido = Curl {
+            programa: pasta.0.join("nao-existe"),
+        };
+        assert!(matches!(
+            sumido.baixar("https://x/y", 10),
+            Err(ErroDoCatalogo::SemCurl)
+        ));
+        let mut falha = curl_falso(&pasta, "echo 'curl: (22) 404' >&2; exit 22");
+        let erro = falha.baixar("https://x/y", 10).unwrap_err().to_string();
+        assert!(erro.contains("404"), "{erro}");
+    }
 
     /// Uma rede falsa: responde com o que estiver no mapa, pelo endereço.
     #[derive(Default)]

@@ -182,8 +182,10 @@ bora 0.1.0</code></pre>
       <h2 id="titulo-comandos">Os comandos</h2>
       <p>
         <code>bora ajuda</code> mostra esta lista no terminal. Onde está
-        escrito <code>ROLÊ</code>, vale a pasta do rolê ou o próprio
-        arquivo <code>role.toml</code>.
+        escrito <code>ROLÊ</code>, vale o id de um rolê do catálogo, como
+        <code>pronto-para-estudar</code>, ou o caminho de uma pasta ou de um
+        <code>role.toml</code>. Um caminho sempre tem uma barra: para uma
+        pasta aqui do lado, escreva <code>./meu-primeiro-role</code>.
       </p>
       <div class="tabela">
         <table>
@@ -192,7 +194,9 @@ bora 0.1.0</code></pre>
             <tr><th scope="col">Comando</th><th scope="col">O que faz</th><th scope="col">Precisa de sudo</th></tr>
           </thead>
           <tbody>
-            <tr><td><code>bora menu PASTA</code></td><td>Lista os rolês da pasta, mostra a descrição de um e pergunta se aplica ou confere</td><td>Só para aplicar</td></tr>
+            <tr><td><code>bora lista</code></td><td>Lista os rolês do catálogo oficial</td><td>Não</td></tr>
+            <tr><td><code>bora ver ID</code></td><td>Mostra a descrição completa de um rolê do catálogo e se ele serve nesta máquina</td><td>Não</td></tr>
+            <tr><td><code>bora menu [PASTA]</code></td><td>Lista os rolês do catálogo, ou os da pasta, mostra a descrição de um e pergunta se aplica ou confere</td><td>Só para aplicar</td></tr>
             <tr><td><code>bora aplicar ROLÊ</code></td><td>Confere se a máquina serve, mostra o que vai mudar, pede confirmação e aplica</td><td>Sim</td></tr>
             <tr><td><code>bora conferir ROLÊ</code></td><td>Diz, passo a passo, se o rolê está aplicado</td><td>Não</td></tr>
             <tr><td><code>bora desfazer</code></td><td>Mostra o que vai voltar, pede confirmação e desfaz a aplicação mais recente</td><td>Sim</td></tr>
@@ -324,7 +328,7 @@ desfazer = ["timedatectl", "set-ntp", "false"]</code></pre>
         pé depois de meses.
       </p>
       <pre class="terminal"><code><span class="pronto">$</span> cd meus-roles
-<span class="pronto">$</span> bora conferir meu-primeiro-role
+<span class="pronto">$</span> bora conferir ./meu-primeiro-role
 Conferência do rolê "Meu primeiro rolê":
 
   1. falta: Instala o tree
@@ -347,7 +351,7 @@ Conferência do rolê "Meu primeiro rolê":
         comando inteiro. Só <code>s</code> ou <code>sim</code> confirmam.
         Enter ou qualquer outra resposta saem sem mudar nada.
       </p>
-      <pre class="terminal"><code><span class="pronto">$</span> sudo bora aplicar meu-primeiro-role
+      <pre class="terminal"><code><span class="pronto">$</span> sudo bora aplicar ./meu-primeiro-role
 Meu primeiro rolê: Instala o tree e deixa um bilhete na pasta de configuração
 
 O que vai mudar nesta máquina:
@@ -360,7 +364,7 @@ Aplicar o rolê? [s/N] s
 [2/2] Deixa um bilhete em ~/.config/meu-primeiro-role
 
 Pronto: o rolê "Meu primeiro rolê" foi aplicado (aplicação 1 do registro).
-Para conferir: bora conferir &lt;pasta do rolê&gt;
+Para conferir: bora conferir &lt;rolê&gt;
 Para desfazer: sudo bora desfazer</code></pre>
       <p>
         Os passos rodam em ordem. Se um falhar, o <code>bora</code> para
@@ -369,7 +373,7 @@ Para desfazer: sudo bora desfazer</code></pre>
       </p>
 
       <h3 id="usar-conferir-depois">Conferir depois</h3>
-      <pre class="terminal"><code><span class="pronto">$</span> bora conferir meu-primeiro-role
+      <pre class="terminal"><code><span class="pronto">$</span> bora conferir ./meu-primeiro-role
 Conferência do rolê "Meu primeiro rolê":
 
   1. certo: Instala o tree
@@ -413,8 +417,9 @@ Pronto: a aplicação 1 do rolê "Meu primeiro rolê" foi desfeita.</code></pre>
       <h2 id="titulo-menu">O menu</h2>
       <p>
         Para quem prefere escolher numa lista, <code>bora menu</code> lê
-        todos os rolês de uma pasta. Use com <code>sudo</code> se for
-        aplicar; para só ler e conferir, não precisa.
+        todos os rolês de uma pasta; sem a pasta, mostra os do catálogo
+        oficial. Use com <code>sudo</code> se for aplicar; para só ler e
+        conferir, não precisa.
       </p>
       <pre class="terminal"><code><span class="pronto">$</span> sudo bora menu meus-roles
 

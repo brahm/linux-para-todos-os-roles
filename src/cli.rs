@@ -296,7 +296,7 @@ fn com_o_catalogo<T>(
     terminal: &mut Terminal,
     mut operacao: impl FnMut(&mut dyn catalogo::Rede) -> Result<T, ErroDoCatalogo>,
 ) -> Result<T, String> {
-    match operacao(&mut catalogo::Curl) {
+    match operacao(&mut catalogo::Curl::default()) {
         Err(ErroDoCatalogo::SemCurl) => {}
         outro => return outro.map_err(|erro| erro.to_string()),
     }
@@ -322,7 +322,7 @@ fn com_o_catalogo<T>(
     };
     executor::instalar_ferramenta(&mut sistema, gerenciador, "curl")
         .map_err(|erro| format!("{sem_curl}, e a instalação falhou: {erro}"))?;
-    operacao(&mut catalogo::Curl).map_err(|erro| erro.to_string())
+    operacao(&mut catalogo::Curl::default()).map_err(|erro| erro.to_string())
 }
 
 /// Lista os rolês do catálogo (F-020, F-021).
