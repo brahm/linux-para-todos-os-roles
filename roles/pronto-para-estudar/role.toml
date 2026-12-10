@@ -43,6 +43,10 @@ distros = [
 requisitos = { arquiteturas = ["x86_64"], memoria_mib = 4096, disco_mib = 10240 }
 
 # --- O que vale para todo mundo.
+# Uma função só entra se as quatro distros têm um aplicativo para ela nos
+# repositórios oficiais (decisão do Brahm). Por isso ficam fora do MVP as
+# referências (Zotero), a anatomia (Z-Anatomy), os circuitos (SimulIDE) e
+# a geometria dinâmica (GeoGebra).
 
 [[passos]]
 tipo = "pacotes"
@@ -78,36 +82,32 @@ apt = ["xournalpp", "kiwix", "stellarium", "gimp", "inkscape", "thonny"]
 dnf = ["xournalpp", "kiwix-desktop", "stellarium", "gimp", "inkscape", "thonny"]
 pacman = ["xournalpp", "kiwix-desktop", "stellarium", "gimp", "inkscape", "thonny"]
 
-[[passos]]
-tipo = "pacotes"
-descricao = "Instala o Freeplane (mapas mentais) e o SimulIDE (circuitos)"
-apt = ["freeplane", "simulide"]
-quando = { distros = [{ id = "ubuntu", versao = "24.04" }, { id = "ubuntu", versao = "26.04" }, { id = "debian", versao = "13" }] }
-
 # --- Sem preferência de desktop, ou outro desktop: os mais populares.
+# Notas e tarefas usam os mesmos do GNOME, que rodam em qualquer desktop:
+# o Joplin e o Planify, os mais populares, não estão nos repositórios.
 
 [[passos]]
 tipo = "pacotes"
-descricao = "Instala o Okular, o Parley (flashcards), o Qalculate!, o Marble e o VLC"
-apt = ["okular", "parley", "qalculate-gtk", "marble", "vlc"]
-dnf = ["okular", "parley", "qalculate-gtk", "marble", "vlc"]
-pacman = ["okular", "parley", "qalculate-gtk", "marble", "vlc"]
+descricao = "Instala o Okular, notas, o Parley (flashcards), tarefas, o VYM (mapa mental), o Qalculate!, o KmPlot, o Marble e o VLC"
+apt = ["okular", "iotas", "parley", "errands", "vym", "qalculate-gtk", "kmplot", "marble", "vlc"]
+dnf = ["okular", "iotas", "parley", "errands", "vym", "qalculate-gtk", "kmplot", "marble", "vlc"]
+pacman = ["okular", "iotas", "parley", "errands", "vym", "qalculate-gtk", "kmplot", "marble", "vlc"]
 quando = { desktop = ["outro"] }
 
 # --- GNOME: GTK4 e libadwaita.
 
 [[passos]]
 tipo = "pacotes"
-descricao = "Instala os aplicativos do GNOME: PDF, notas, flashcards, tarefas, calculadora, gráficos, mapas e vídeo"
-apt = ["papers", "iotas", "parley", "errands", "gnome-calculator", "kmplot", "gnome-maps", "celluloid", "libreoffice-gtk3"]
-dnf = ["papers", "iotas", "parley", "errands", "gnome-calculator", "kmplot", "gnome-maps", "celluloid", "libreoffice-gtk3"]
-pacman = ["papers", "iotas", "parley", "errands", "gnome-calculator", "kmplot", "gnome-maps", "celluloid"]
+descricao = "Instala os aplicativos do GNOME: PDF, notas, flashcards, tarefas, mapa mental, calculadora, gráficos, mapas e vídeo"
+apt = ["papers", "iotas", "parley", "errands", "minder", "gnome-calculator", "kmplot", "gnome-maps", "celluloid", "libreoffice-gtk3"]
+dnf = ["papers", "iotas", "parley", "errands", "minder", "gnome-calculator", "kmplot", "gnome-maps", "celluloid", "libreoffice-gtk3"]
+pacman = ["papers", "iotas", "parley", "errands", "minder", "gnome-calculator", "kmplot", "gnome-maps", "celluloid"]
 quando = { desktop = ["gnome"], distros = [{ id = "ubuntu", versao = "26.04" }, { id = "debian", versao = "13" }, { id = "fedora", versao = "45" }, { id = "arch" }] }
 
 [[passos]]
 tipo = "pacotes"
 descricao = "Instala os aplicativos do GNOME no Ubuntu 24.04, que ainda não tem o Papers"
-apt = ["evince", "iotas", "parley", "errands", "gnome-calculator", "kmplot", "gnome-maps", "celluloid", "libreoffice-gtk3"]
+apt = ["evince", "iotas", "parley", "errands", "minder", "gnome-calculator", "kmplot", "gnome-maps", "celluloid", "libreoffice-gtk3"]
 quando = { desktop = ["gnome"], distros = [{ id = "ubuntu", versao = "24.04" }] }
 
 # --- Plasma: Qt6.
@@ -123,7 +123,7 @@ quando = { desktop = ["plasma"], distros = [{ id = "ubuntu", versao = "26.04" },
 [[passos]]
 tipo = "pacotes"
 descricao = "Instala os aplicativos do Plasma no Ubuntu 24.04, que ainda não tem o Marknote nem o Qalculate! em Qt"
-apt = ["okular", "parley", "korganizer", "vym", "kcalc", "kalgebra", "kmplot", "marble", "haruna", "libreoffice-qt6"]
+apt = ["okular", "kjots", "parley", "korganizer", "vym", "kcalc", "kalgebra", "kmplot", "marble", "haruna", "libreoffice-qt6"]
 quando = { desktop = ["plasma"], distros = [{ id = "ubuntu", versao = "24.04" }] }
 
 # --- O PDF abre no leitor instalado. O /etc/xdg/mimeapps.list vale para
