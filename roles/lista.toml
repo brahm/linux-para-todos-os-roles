@@ -6,3 +6,9 @@
 # depois de mudar um rolê, e o teste confere a cópia a cada pull request.
 
 formato = 1
+
+[[roles]]
+id = "pronto-para-estudar"
+nome = "Pronto para estudar"
+resumo = "Escritório, PDF, anotações, calculadora, mapas, astronomia, imagem, Python e vídeo para a escola ou a faculdade"
+sha256 = "380d2a4e2fb1c43b4d2f8cf11121c4cb65a892531eb5aa94dbe51cac1a5408da"
