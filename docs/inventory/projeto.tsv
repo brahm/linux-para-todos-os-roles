@@ -9,7 +9,7 @@ C-005	CI	A main só recebe mudanças por pull request com as conferências passa
 C-006	CI	Revisão automática de cada pull request por um modelo que não escreveu a mudança	In	Done	-	P0	O workflow review.yml, com o token do plano do Brahm. Rodou de verdade pela primeira vez no pull request #2, em 2026-12-02: 6 arquivos lidos, nenhum apontamento
 C-007	Registros	Diagrama de arquitetura em documento próprio, linkado no README (D-016)	In	Done	-	P0	docs/architecture.md
 C-008	Marca	A marca do projeto no repositório: instruções, logotipos, ícones e as ferramentas que os geram (D-009, D-027)	In	Done	-	P0	marca/README.md; a cópia foi conferida por tamanho e por sha256 contra a pasta do projeto na defiant
-C-010	CI	Testes do rolê em contêiner, a cada pull request	In	Missing	-	P2	Nas quatro distros do MVP (D-032)
+C-010	CI	Testes do rolê em contêiner, a cada pull request	In	Partial	-	P2	Nas quatro distros do MVP (D-032). O job conteiner do checks.yml aplica, confere e desfaz um rolê de teste no Ubuntu 24.04 e 26.04, no Debian 13, no Fedora 45 e no Arch (#9); falta pôr o Pronto para estudar nele, com R-002 a R-006
 C-011	CI	Testes do rolê em máquina virtual	In	Missing	-	P2	Nas quatro distros do MVP (D-032)
 C-020	Segurança	Workflow de publicação: binário, somas de verificação e atestação de origem (D-010)	In	Missing	-	P3	-
 C-021	Segurança	Auditoria de segurança padrão do repositório inteiro antes da primeira versão pública (D-024)	In	Missing	-	P3	docs/security/README.md

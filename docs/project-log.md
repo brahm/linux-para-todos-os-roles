@@ -269,6 +269,39 @@ juntos, falhavam 10 em 300 vezes. Os testes que criam processos e os que
 pegam a trava de novo agora esperam a vez uns dos outros, e falharam 0
 em 500. O `bora` não é afetado, porque roda numa linha só.
 
+### 2026-12-09: a fase P2 começa pelo que sobrou da P1 e pelos contêineres
+
+O Brahm pediu para começar a P2. O plano tem cinco pull requests: o que
+sobrou da P1 com os testes em contêiner; o catálogo; o rolê Pronto para
+estudar nas quatro distros; a instalação pelo `curl` e a atualização; e
+o site. As perguntas sobre o conteúdo do rolê (R-001) e as decisões
+novas que o resto da fase pede foram ao Brahm no começo.
+
+O primeiro (#9):
+
+- B-012 e S-011: antes de gravar um passo de pacotes, cada nome que
+  falta precisa ter uma ficha com o nome exato (`apt-cache show`, `dnf
+  info`, `pacman -Si`), e depois do install cada nome precisa estar
+  instalado. Um nome recusado não entra no registro.
+- B-011: um arquivo que já existia com setuid, setgid ou sticky não é
+  trocado, e o registro guarda o número de cada passo que sobra, para o
+  desfazer repetido falar do mesmo passo.
+- C-010, em parte: o job `conteiner` do `checks.yml` roda
+  `tests/conteiner/testar.sh` no Ubuntu 24.04 e 26.04, no Debian 13, no
+  Fedora 45 e no Arch. Ele aplica, confere e desfaz um rolê com um passo
+  de cada tipo e confere que `tre.e`, que o `apt-get` leria como
+  expressão regular e instalaria o `tree`, é recusado. Na sessão, os dois
+  Ubuntu passaram; as outras imagens não alcançam os espelhos da distro
+  daqui e são conferidas pelo CI. O Pronto para estudar entra no mesmo
+  job quando existir (R-002 a R-006). O job é um só, e não uma matriz,
+  para a regra da `main` exigir um nome só: `scripts/configurar-github.sh`
+  já o lista, e a regra passa a exigi-lo quando o Brahm rodar o script de
+  novo. Na máquina, `BORA_CONTEINER=1 scripts/check-all.sh` roda os
+  mesmos testes.
+- Ficou para depois: o atalho do `pacman -S` sem sincronizar continua.
+  A imagem do Arch roda `pacman -Syu` antes do teste; a escolha para uma
+  máquina de verdade sai com a validação do rolê no Arch (R-006).
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)

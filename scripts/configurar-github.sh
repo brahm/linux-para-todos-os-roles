@@ -28,4 +28,5 @@ exec scripts/setup-github.sh \
     --check 'bora: formatação, clippy e testes' \
     --check 'Workflows: YAML válido e actions fixadas por SHA' \
     --check 'Site: montagem e links' \
+    --check 'Contêiner: as distros do MVP' \
     "$@"

@@ -14,6 +14,14 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
+* Added: A cada pull request, o CI aplica, confere e desfaz de verdade um
+  rolê de teste num contêiner do Ubuntu 24.04 e 26.04, do Debian 13, do
+  Fedora 45 e do Arch. (#9)
+* Fixed: O `bora` confere que cada pacote existe com o nome exato antes
+  de instalar e que ficou instalado depois. Um nome com `.` não vira mais
+  expressão regular no `apt-get`. (#9)
+* Fixed: O `bora` não troca um arquivo com setuid, setgid ou sticky, e o
+  desfazer repetido fala sempre do mesmo número de passo. (#9)
 * Fixed: Um teste do motor falhava às vezes, quando rodava junto com um
   teste que cria processos. (#8)
 * Fixed: Num shell de root sem sudo, o `bora conferir` rodava os

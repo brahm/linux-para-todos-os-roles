@@ -46,3 +46,7 @@ date	kind	id	from	to
 2026-12-09	item	S-012	missing	partial
 2026-12-09	backlog	B-010	open	done
 2026-12-09	backlog	B-013	new	open
+2026-12-09	backlog	B-011	open	done
+2026-12-09	backlog	B-012	open	done
+2026-12-09	item	C-010	missing	partial
+2026-12-09	phase	P2	not-started	in-progress
