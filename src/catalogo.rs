@@ -297,8 +297,9 @@ pub fn baixar_role(rede: &mut dyn Rede, entrada: &Entrada) -> Result<Role, ErroD
 
 /// O texto de `roles/lista.toml` para os rolês dados, em ordem de id, como
 /// o teste `r004_` o confere e o reescreve. Cada item é o texto do
-/// `role.toml` de um rolê já validado.
-pub fn escrever_lista(roles: &[(Role, Vec<u8>)]) -> String {
+/// `role.toml` de um rolê já validado. Só os testes a usam.
+#[cfg(test)]
+fn escrever_lista(roles: &[(Role, Vec<u8>)]) -> String {
     let mut ordenados: Vec<&(Role, Vec<u8>)> = roles.iter().collect();
     ordenados.sort_by(|a, b| a.0.manifesto().id.cmp(&b.0.manifesto().id));
     let mut texto = String::from(
@@ -326,6 +327,7 @@ pub fn escrever_lista(roles: &[(Role, Vec<u8>)]) -> String {
 
 /// Um texto em TOML, entre aspas e com os escapes certos. Os escapes de
 /// um texto em JSON (`\"`, `\\`, `\n`, `\u0000`) valem igual em TOML.
+#[cfg(test)]
 fn toml_texto(texto: &str) -> String {
     serde_json::Value::String(texto.to_string()).to_string()
 }
