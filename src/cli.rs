@@ -483,7 +483,7 @@ fn para_esta_maquina(
     sim: bool,
 ) -> io::Result<Role> {
     let desktop = if role.depende_do_desktop() {
-        escolher_desktop(terminal, sim)?
+        escolher_desktop(terminal, sim, &inventario::sessoes())?
     } else {
         Desktop::Outro
     };
@@ -495,8 +495,9 @@ fn para_esta_maquina(
 /// quando a pessoa não prefere, fica `outro`, com os aplicativos mais
 /// populares. Com `--sim`, um desktop só é aceito sem perguntar; com dois,
 /// fica `outro`, porque não há como saber qual a pessoa usa.
-fn escolher_desktop(terminal: &mut Terminal, sim: bool) -> io::Result<Desktop> {
-    let achados = Desktop::das_sessoes(&inventario::sessoes());
+/// `sessoes` são os nomes das sessões instaladas, de [`inventario::sessoes`].
+fn escolher_desktop(terminal: &mut Terminal, sim: bool, sessoes: &[String]) -> io::Result<Desktop> {
+    let achados = Desktop::das_sessoes(sessoes);
     let escolhido = match achados.as_slice() {
         [] => Desktop::Outro,
         [um] if sim => *um,
@@ -920,6 +921,36 @@ fn em_gib(kib: u64) -> String {
 
 #[cfg(test)]
 mod testes {
+
+    /// O desktop que `escolher_desktop` devolve com estas sessões e esta
+    /// entrada no terminal.
+    fn desktop(sessoes: &[&str], sim: bool, entrada: &str) -> Desktop {
+        let sessoes: Vec<String> = sessoes.iter().map(|s| s.to_string()).collect();
+        let mut terminal = Terminal {
+            entrada: &mut entrada.as_bytes(),
+            saida: &mut Vec::new(),
+            erro: &mut Vec::new(),
+        };
+        escolher_desktop(&mut terminal, sim, &sessoes).unwrap()
+    }
+
+    #[test]
+    fn d049_a_escolha_do_desktop_em_cada_caso() {
+        use Desktop::*;
+        // Sem GNOME nem Plasma (niri, Hyprland): os mais populares.
+        assert_eq!(desktop(&["niri"], false, ""), Outro);
+        // Um desktop: pergunta, e só "sim" fica com ele.
+        assert_eq!(desktop(&["ubuntu", "ubuntu-xorg"], false, "s\n"), Gnome);
+        assert_eq!(desktop(&["plasma"], false, "n\n"), Outro);
+        assert_eq!(desktop(&["plasma"], false, ""), Outro);
+        assert_eq!(desktop(&["plasma"], true, ""), Plasma);
+        // Dois: o menu escolhe; com --sim não há como saber qual a pessoa usa.
+        let dois = ["gnome", "plasma"];
+        assert_eq!(desktop(&dois, false, "2\n"), Plasma);
+        assert_eq!(desktop(&dois, false, "3\n"), Outro);
+        assert_eq!(desktop(&dois, false, "\n"), Outro);
+        assert_eq!(desktop(&dois, true, ""), Outro);
+    }
 
     #[test]
     fn f013_conferir_como_root_sem_sudo_nao_roda_como_root() {

@@ -1571,6 +1571,33 @@ desfazer = ["desliga", "servico"]
     }
 
     #[test]
+    fn d045_instala_a_ferramenta_e_recusa_um_nome_que_nao_existe() {
+        let mut sistema = Falso::default();
+        instalar_ferramenta(&mut sistema, Gerenciador::Apt, "curl").unwrap();
+        assert!(sistema.pacotes.contains("curl"));
+        assert!(
+            sistema
+                .mudancas
+                .iter()
+                .any(|m| m.starts_with("apt-get install") && m.ends_with("curl")),
+            "{:?}",
+            sistema.mudancas
+        );
+        let mut sem = Falso::default();
+        sem.inexistentes.insert("curl".to_string());
+        let erro = instalar_ferramenta(&mut sem, Gerenciador::Apt, "curl").unwrap_err();
+        assert!(
+            matches!(erro, ErroDoExecutor::PacoteNaoExiste { .. }),
+            "{erro}"
+        );
+        assert!(
+            !sem.mudancas
+                .iter()
+                .any(|m| m.starts_with("apt-get install"))
+        );
+    }
+
+    #[test]
     fn f012_pacote_que_nao_ficou_instalado_falha_o_passo() {
         let (_pasta, contexto, mut sistema) = maquina("executor-pacote-fantasma");
         sistema.fantasmas.insert("vim".to_string());
