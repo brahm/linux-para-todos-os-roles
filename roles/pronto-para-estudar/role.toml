@@ -66,7 +66,8 @@ tipo = "pacotes"
 descricao = "Instala o LibreOffice em português, com o corretor ortográfico"
 apt = ["libreoffice-writer", "libreoffice-calc", "libreoffice-impress", "libreoffice-l10n-pt-br", "hunspell-pt-br"]
 dnf = ["libreoffice-writer", "libreoffice-calc", "libreoffice-impress", "libreoffice-langpack-pt-BR", "hunspell-pt"]
-pacman = ["libreoffice-fresh", "libreoffice-fresh-pt-br", "hunspell-pt-br"]
+# O Arch só tem o dicionário pt-BR no AUR, fora dos repositórios oficiais.
+pacman = ["libreoffice-fresh", "libreoffice-fresh-pt-br"]
 
 [[passos]]
 tipo = "pacotes"

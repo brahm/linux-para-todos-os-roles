@@ -32,7 +32,7 @@ manifesto é [roles/pronto-para-estudar/role.toml](../../roles/pronto-para-estud
 | Função | GNOME | Plasma | Sem preferência |
 | --- | --- | --- | --- |
 | Navegador | Firefox (no Ubuntu, o que já vem; no Debian, o ESR) | igual | igual |
-| Escritório, em português, com corretor | LibreOffice com a cara do GTK | LibreOffice com a cara do Qt | LibreOffice |
+| Escritório, em português, com corretor (sem corretor no Arch) | LibreOffice com a cara do GTK | LibreOffice com a cara do Qt | LibreOffice |
 | Fontes compatíveis com as do Office | Liberation, Carlito, Caladea | igual | igual |
 | PDF | Papers (Evince no Ubuntu 24.04) | Okular | Okular |
 | Anotação à mão e em cima do PDF | Xournal++ | igual | igual |
@@ -87,6 +87,10 @@ MVP.
 
 ## O que foi assumido
 
+- O corretor ortográfico pt-BR fica no rolê onde a distro o tem, e o Arch
+  fica sem ele, porque só o AUR o tem. Ele é parte do escritório, e não uma
+  função à parte; a regra das quatro distros (D-050) tiraria o corretor de
+  todas. O Brahm confirma ou troca.
 - As escolhas da tabela que o Brahm não nomeou, com o motivo de cada uma
   acima (D-050 traz a regra; a lista é desta página).
 
