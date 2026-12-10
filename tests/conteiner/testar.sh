@@ -71,17 +71,32 @@ echo "== Nada mais a desfazer"
 echo "== Os nomes de pacote do Pronto para estudar existem nesta distro (R-001)"
 # O todas.sh escreve em /nomes a lista de cada distro, com nomes.py. Só
 # confere o nome exato, como o bora faz antes de instalar; não instala.
-nomes=/nomes/$ID${VERSION_ID:+-$VERSION_ID}.txt
-[ -f "$nomes" ] || falhar "não achei $nomes"
+# O Arch não tem versão no rolê, mas a imagem traz um VERSION_ID.
+nomes=/nomes/$ID-${VERSION_ID:-}.txt
+[ -f "$nomes" ] || nomes=/nomes/$ID.txt
+[ -f "$nomes" ] || falhar "não achei a lista de nomes de $ID em /nomes"
 case "$ID" in
-    ubuntu | debian) ficha() { apt-cache show --no-all-versions "$1" 2>/dev/null | grep -Fqx "Package: $1"; } ;;
-    fedora) ficha() { dnf info --quiet "$1" 2>/dev/null | grep -Eqx "Name +: $1"; } ;;
-    arch) ficha() { pacman -Si "$1" 2>/dev/null | grep -Eqx "Name +: $1"; } ;;
+    ubuntu | debian)
+        ficha() { apt-cache show --no-all-versions "$1" 2>/dev/null | grep -Fqx "Package: $1"; }
+        parecidos() { apt-cache search --names-only "$1" | cut -d' ' -f1; }
+        ;;
+    fedora)
+        ficha() { dnf info --quiet "$1" 2>/dev/null | grep -Eqx "Name +: $1"; }
+        parecidos() { dnf repoquery --quiet --qf '%{name}\n' "*$1*" 2>/dev/null; }
+        ;;
+    arch)
+        ficha() { pacman -Si "$1" 2>/dev/null | grep -Eqx "Name +: $1"; }
+        parecidos() { pacman -Ssq "$1"; }
+        ;;
     *) falhar "distro sem gerenciador conhecido: $ID" ;;
 esac
 faltam=""
 while read -r nome; do
-    ficha "$nome" || faltam="$faltam $nome"
+    if ! ficha "$nome" </dev/null; then
+        faltam="$faltam $nome"
+        # Os nomes parecidos ajudam a achar o certo sem acesso à distro.
+        echo "falta $nome; parecidos: $(parecidos "$nome" </dev/null | sort -u | head -8 | tr '\n' ' ')"
+    fi
 done <"$nomes"
 [ -z "$faltam" ] || falhar "estes pacotes não existem em $PRETTY_NAME:$faltam"
 
