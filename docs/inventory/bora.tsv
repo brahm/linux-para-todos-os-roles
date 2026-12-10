@@ -12,10 +12,10 @@ F-015	Segurança	Toda escrita como root dentro de uma pasta pessoal recusa links
 F-016	Menus	Menus de terminal para escolher o rolê, ler a descrição, revisar o que vai mudar e confirmar (D-013)	In	Done	-	P1	docs/specs/F-012-motor-do-role.md; bora menu, aplicar e desfazer; testes f016_ de src/menus.rs, src/executor.rs e tests/cli.rs
 F-017	Inventário	O inventário básico diz se a máquina atende ao que o rolê pede: distro, versão, arquitetura, memória e disco	In	Done	-	P1	Arquitetura pelo uname, ID_LIKE e disco livre em src/inventario.rs; requisitos em role::conferir_maquina; testes f017_. Corrige o achado 2 de docs/audits/2026-12-02.md
 F-018	Rolê	Esquema do rolê: a definição de cada campo do manifesto, com a versão do formato, que o bora usa para validar, criar e adaptar um rolê (D-031)	In	Done	-	P1	docs/specs/F-010-formato-do-role.md e docs/specs/esquema-do-role.json, gerado de src/role.rs; bora esquema; o teste f018_ confere a cópia publicada
-F-020	Catálogo	Baixar a lista de rolês do repositório oficial (D-004)	In	Missing	-	P2	-
-F-021	Catálogo	Listar os rolês com a descrição resumida e mostrar a descrição completa de um deles (D-004)	In	Missing	-	P2	-
-F-022	Catálogo	Baixar o rolê pedido e conferir a integridade antes de qualquer uso (D-004)	In	Missing	-	P2	Fronteira 5 de docs/architecture.md
-F-023	Catálogo	Dizer se o rolê foi validado para a distro e a máquina do inventário (D-005)	In	Missing	-	P2	-
+F-020	Catálogo	Baixar a lista de rolês do repositório oficial (D-004)	In	Done	-	P2	docs/specs/F-020-catalogo.md
+F-021	Catálogo	Listar os rolês com a descrição resumida e mostrar a descrição completa de um deles (D-004)	In	Done	-	P2	docs/specs/F-020-catalogo.md
+F-022	Catálogo	Baixar o rolê pedido e conferir a integridade antes de qualquer uso (D-004)	In	Done	-	P2	docs/specs/F-020-catalogo.md (fronteira 5 de docs/architecture.md)
+F-023	Catálogo	Dizer se o rolê foi validado para a distro e a máquina do inventário (D-005)	In	Done	-	P2	docs/specs/F-020-catalogo.md
 F-024	Distribuição	Script de instalação do bora, baixado com o curl (D-033)	In	Missing	-	P2	Confere a soma de verificação e a atestação antes de instalar (D-036). Conferido com a versão publicada em P3
 F-025	Distribuição	Parâmetro do bora que verifica se existe versão nova (D-033)	In	Missing	-	P2	-
 F-026	Distribuição	O bora se atualiza sozinho para a versão nova, depois de conferir a soma de verificação e a atestação (D-033, D-036)	In	Missing	-	P2	Parte atualizacao, que baixa pelo catalogo (D-038)

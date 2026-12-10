@@ -24,6 +24,10 @@ scripts de conferência e o painel as leem: `Current` (em vigor), `Current
 
 | Id | Data | Decisão | Status |
 | --- | --- | --- | --- |
+| D-048 | 2026-12-10 | A versão de teste do `bora` é uma pré-versão `v0.1.0-teste.N`, criada quando o Brahm empurra a tag. O agente pede esse passo na hora certa. | Current |
+| D-047 | 2026-12-10 | O binário do `bora` sai estático (musl, x86_64). A atestação de origem é a do GitHub (`attest-build-provenance`), e o script de instalação e o `bora atualizar` a conferem com o `cosign` numa versão fixa, conferido por sha256 e baixado só para isso. | Current |
+| D-046 | 2026-12-10 | A lista de rolês fica no repositório, em `roles/lista.toml`, com a soma sha256 de cada rolê conferida pelo CI, e o `bora` baixa a lista e os rolês do `raw.githubusercontent.com` da `main`. | Current |
+| D-045 | 2026-12-10 | O `bora` baixa pela rede chamando o `curl` do sistema, só por HTTPS e com limite de tamanho e de tempo, sem biblioteca de rede e TLS em Rust. Se o `curl` faltar, o `bora` o instala pelo gerenciador da distro e segue com o comando. | Current |
 | D-044 | 2026-12-09 | No desfazer, um pacote do qual outro passou a depender fica instalado, com um aviso, e a pendência fica gravada no registro da aplicação; o desfazer termina em vez de travar. Limpar os pacotes órfãos em lote, a pedido da pessoa, fica para depois (B-013). | Current |
 | D-043 | 2026-12-09 | Até existir o script de instalação (P2), o manual ensina a instalar o `bora` compilando o código: as ferramentas da distro, o Rust pelo rustup e o binário em `/usr/local/bin`. O manual sai antes da P2, a pedido do Brahm, e diz que só o Ubuntu 24.04 foi testado numa máquina de verdade. | Current |
 | D-042 | 2026-12-09 | O `bora` recusa link simbólico em toda leitura e escrita que faz em nome de um rolê, e não só na pasta pessoal. O registro das aplicações fica em `/var/lib/bora`, só para o root, e o desfazer deixa como está um arquivo que mudou depois do rolê. | Current |

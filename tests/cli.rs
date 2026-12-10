@@ -58,6 +58,8 @@ fn f001_sem_argumentos_mostra_a_ajuda() {
 fn f001_a_ajuda_lista_todos_os_comandos() {
     let texto = saida(&bora(&["ajuda"]));
     for comando in [
+        "lista",
+        "ver",
         "menu",
         "aplicar",
         "conferir",
@@ -184,4 +186,11 @@ fn f016_o_menu_explica_por_que_um_role_foi_recusado() {
     let resultado = bora_com_entrada(&["menu", &fixture("")], "1\n\n");
     assert_eq!(resultado.status.code(), Some(0));
     assert!(saida(&resultado).contains("foi recusado"));
+}
+
+#[test]
+fn f021_ver_recusa_um_id_fora_da_regra_sem_ir_a_rede() {
+    let resultado = bora(&["ver", "../x"]);
+    assert_eq!(resultado.status.code(), Some(2));
+    assert!(erro(&resultado).contains("letras minúsculas"));
 }

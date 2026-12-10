@@ -302,6 +302,31 @@ O primeiro (#9):
   A imagem do Arch roda `pacman -Syu` antes do teste; a escolha para uma
   máquina de verdade sai com a validação do rolê no Arch (R-006).
 
+### 2026-12-10: o catálogo de rolês
+
+O Brahm confirmou D-045 a D-048 e respondeu as perguntas do rolê. O
+segundo pull request da P2 (#10) traz o catálogo:
+
+- `src/catalogo.rs` baixa `roles/lista.toml` e o rolê pedido pelo `curl`
+  e confere a soma SHA-256 antes de interpretar (F-020 a F-023). A regra
+  está em [F-020](specs/F-020-catalogo.md).
+- Comandos novos: `bora lista` e `bora ver ID`. `aplicar`, `conferir` e
+  `menu` aceitam o id de um rolê do catálogo. Um argumento com barra
+  continua sendo uma pasta.
+- Sem o `curl`, o `bora` rodando como root o instala, como o Brahm pediu
+  na D-045. O `curl` roda sem ler o `~/.curlrc`, que com sudo pode ser o
+  de outra conta.
+- `roles/lista.toml` é gerada dos rolês da pasta pelo teste `r004`, que
+  falha quando ela está velha (R-004, `Partial` até o primeiro rolê).
+- Os testes do executor falhavam 7 em 300 vezes também na `main`. O #8
+  pôs na vez dos processos só alguns testes que pegam a trava de novo, e
+  quase todos os do executor aplicam e desfazem. Agora a pasta de cada um
+  deles guarda a vez, e falharam 0 em 300.
+- O conteúdo do rolê mudou com as respostas do Brahm: aplicativos
+  diferentes para GNOME, para Plasma e para quem não quer integração.
+  Isso pede uma condição por passo no formato (D-049), que vem com o rolê
+  no próximo pull request.
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)
@@ -508,6 +533,26 @@ que ninguém testou naquela distro.
 
 **Consequências.** Na P1 e na P2, quem usa outra distro recebe a
 mensagem com as distros validadas. A P5 troca a recusa pelo ajuste.
+
+### D-045 a D-048: a rede, o catálogo, o binário e a versão de teste (2026-12-10)
+
+**Decisões.** O agente as propôs no começo da P2, e o Brahm confirmou as
+quatro em 2026-12-10. Na D-045 ele acrescentou: "bora precisa verificar
+se o curl está instalado antes e instalar se precisar, e em seguida
+segue executando o comando".
+
+**Por quê.** O `curl` já está em quase toda distro e é o que o script de
+instalação usa; uma biblioteca de rede e TLS em Rust traria dezenas de
+dependências para um binário que roda como root (D-045). A lista no
+próprio repositório passa pelo mesmo CI e pela mesma revisão que o
+código (D-026, D-046). Um binário estático roda igual nas quatro
+distros, e o `cosign` confere a atestação do GitHub sem pedir login
+(D-047). A tag da versão de teste é um passo que só o Brahm dá (D-048).
+
+**Consequências.** O `bora` ganhou a dependência `sha2`, para a soma
+dos rolês e do binário. Sem `curl` e sem root, o `bora` pede para rodar
+com `sudo`. O `cosign` vira mais uma coisa baixada na instalação, com a
+versão e a soma fixas no script.
 
 ### D-044: o pacote de que outro depende fica, com aviso (2026-12-09)
 

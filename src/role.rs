@@ -603,6 +603,12 @@ pub fn e_caractere_proibido(letra: char) -> bool {
         )
 }
 
+/// Diz se o texto serve de `id` de um rolê: a regra do campo `id` do
+/// manifesto. O catálogo a usa para montar o endereço de um rolê.
+pub fn e_id_de_role(texto: &str) -> bool {
+    e_identificador(texto, 40)
+}
+
 /// `a-z`, `0-9` e hífens soltos no meio, com o tamanho dado: o mesmo que
 /// o padrão do esquema, `^[a-z0-9]+(-[a-z0-9]+)*$`.
 fn e_identificador(texto: &str, limite: usize) -> bool {

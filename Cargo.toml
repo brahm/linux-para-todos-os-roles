@@ -32,6 +32,11 @@ serde_json = "1.0.157"
 # link simbólico (F-015, D-010), trocar o dono, travar o registro e ler a
 # arquitetura e o disco livre da máquina (F-017).
 rustix = { version = "1.1.6", features = ["fs", "process", "system"] }
+# A soma SHA-256 que confere cada rolê baixado do catálogo contra a lista
+# (F-022, R-004, D-046) e, na P2, o binário novo da atualização (D-036).
+# É do RustCrypto; uma soma feita à mão seria código de segurança sem
+# revisão.
+sha2 = "0.11.3"
 
 [lints.rust]
 # O `bora` roda como root na máquina dos outros: nada de código inseguro.

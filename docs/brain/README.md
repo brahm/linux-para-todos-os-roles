@@ -102,6 +102,7 @@ note was last made true.
 <!-- brain:index begin -->
 | Note | Summary | Tags | Updated |
 | --- | --- | --- | --- |
+| [Catálogo de rolês](catalogo.md) | O `bora` baixa `roles/lista.toml` e `roles/<id>/role.toml` da `main` pelo `curl`, e só usa um rolê cuja soma SHA-256 bate com a da lista; um argumento sem barra é um id do catálogo. | catálogo, rede, curl, lista, sha256, roles | 2026-12-10 |
 | [GitHub](github.md) | O repositório `brahm/linux-para-todos-os-roles` foi criado em 2026-12-02 e usa SHA-256; por isso a `actions/checkout` precisa ser a 6.0.3 ou mais nova, e um clone antigo, em SHA-1, não conversa com ele. | github, ci, pages, serviço-de-fora | 2026-12-03 |
 | [Glossário](glossary.md) | As palavras do Linux para todos os rolês: o que cada uma quer dizer aqui, e com o que não confundir. | vocabulário | 2026-12-02 |
 | [Manual do bora](manual.md) | O manual para quem usa o `bora` é a página `site/manual.html`; os exemplos de saída são copiados de uma execução de verdade, e a página muda na mesma mudança que muda um comando. | manual, site, instalação, distros, sudo | 2026-12-09 |

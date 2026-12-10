@@ -4,7 +4,7 @@ id	area	item	scope	status	review	phase	note
 R-001	Pronto para estudar	Especificação do rolê: o que o computador ganha, o que muda no sistema e como cada mudança é desfeita	In	Missing	-	P2	Pede uma página em docs/specs e as respostas do Brahm sobre o conteúdo do rolê
 R-002	Pronto para estudar	O rolê com as três operações, validado no Ubuntu LTS mais novo (D-032)	In	Missing	-	P2	Trocar as cópias do os-release dos testes do inventário pelas das versões validadas, aqui e em R-003
 R-003	Pronto para estudar	O rolê validado no Debian estável (D-032)	In	Missing	-	P2	-
-R-004	Catálogo	A lista de rolês do repositório oficial, com a soma de verificação de cada rolê (D-026)	In	Missing	-	P2	-
+R-004	Catálogo	A lista de rolês do repositório oficial, com a soma de verificação de cada rolê (D-026)	In	Partial	-	P2	roles/lista.toml, gerada e conferida pelo teste r004 (D-046); fica vazia até o Pronto para estudar entrar, com R-002 a R-006
 R-005	Pronto para estudar	O rolê validado no Fedora mais novo (D-032)	In	Missing	-	P2	Inclui a cópia do os-release do Fedora nos testes do inventário
 R-006	Pronto para estudar	O rolê validado no Arch Linux (D-032)	In	Missing	-	P2	Inclui a cópia do os-release do Arch nos testes do inventário
 R-010	Mais rolês	Rolê para trabalhar	In	Missing	-	P9	-

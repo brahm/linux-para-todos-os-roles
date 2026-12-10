@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors
+# SPDX-License-Identifier: 0BSD
+
+# A lista do catálogo oficial (R-004, D-046), gerada dos rolês desta
+# pasta. Não edite à mão: rode BORA_ATUALIZAR_LISTA=1 cargo test r004
+# depois de mudar um rolê, e o teste confere a cópia a cada pull request.
+
+formato = 1

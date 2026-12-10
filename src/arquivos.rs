@@ -402,8 +402,10 @@ pub(crate) mod testes {
     use super::*;
     use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
 
-    /// Uma pasta temporária só deste teste, apagada no fim.
-    pub(crate) struct Pasta(pub PathBuf);
+    /// Uma pasta temporária só deste teste, apagada no fim. Criada por
+    /// [`Pasta::na_vez`], ela guarda também a vez de
+    /// [`sem_processos_em_paralelo`] até o fim do teste.
+    pub(crate) struct Pasta(pub PathBuf, Option<std::sync::MutexGuard<'static, ()>>);
 
     /// Separa os testes que soltam uma trava e a pegam de novo dos que
     /// criam processos. Entre o fork e o exec, o filho guarda uma cópia de
@@ -424,7 +426,18 @@ pub(crate) mod testes {
             std::fs::create_dir_all(&caminho).unwrap();
             // O temp_dir pode passar por um link (/tmp em algumas máquinas);
             // os testes precisam do caminho real.
-            Self(std::fs::canonicalize(&caminho).unwrap())
+            Self(std::fs::canonicalize(&caminho).unwrap(), None)
+        }
+
+        /// A pasta de um teste que pega a trava do registro mais de uma
+        /// vez (aplica e depois desfaz): ele espera a vez dos testes que
+        /// criam processos, ou um filho entre o fork e o exec seguraria a
+        /// trava que o teste soltou.
+        pub(crate) fn na_vez(nome: &str) -> Self {
+            let vez = sem_processos_em_paralelo();
+            let mut pasta = Self::nova(nome);
+            pasta.1 = Some(vez);
+            pasta
         }
     }
 

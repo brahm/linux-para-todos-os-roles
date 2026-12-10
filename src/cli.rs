@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use crate::arquivos::Dono;
+use crate::catalogo::{self, ErroDoCatalogo};
 use crate::executor::{self, Contexto, Evento, SistemaReal};
 use crate::inventario::{self, Inventario};
 use crate::menus;
@@ -37,23 +38,32 @@ pub enum Comando {
     Inventario,
     /// Mostra o esquema do rolê em JSON Schema (F-018).
     Esquema,
-    /// Aplica o rolê da pasta ou do manifesto (F-012). `sim` pula a
-    /// confirmação.
+    /// Aplica o rolê (F-012): o id de um rolê do catálogo, ou uma pasta ou
+    /// um manifesto, quando tem barra (veja [`id_do_catalogo`]). `sim`
+    /// pula a confirmação.
     Aplicar {
         caminho: PathBuf,
         sim: bool,
     },
-    /// Confere o rolê da pasta ou do manifesto (F-013).
+    /// Confere o rolê do catálogo, da pasta ou do manifesto (F-013).
     Conferir {
         caminho: PathBuf,
+    },
+    /// Lista os rolês do catálogo (F-020, F-021).
+    Lista,
+    /// Mostra a descrição completa de um rolê do catálogo e se ele serve
+    /// nesta máquina (F-021, F-023).
+    Ver {
+        id: String,
     },
     /// Desfaz a aplicação mais recente (F-014).
     Desfazer {
         sim: bool,
     },
-    /// Abre o menu dos rolês de uma pasta (F-016).
+    /// Abre o menu dos rolês de uma pasta, ou do catálogo quando não vem
+    /// pasta (F-016, F-021).
     Menu {
-        pasta: PathBuf,
+        pasta: Option<PathBuf>,
     },
 }
 
@@ -122,15 +132,19 @@ pub fn interpretar(args: impl IntoIterator<Item = String>) -> Result<Comando, Er
         "inventario" | "inventário" => Comando::Inventario,
         "esquema" => Comando::Esquema,
         "aplicar" => Comando::Aplicar {
-            caminho: caminho("a pasta do rolê")?,
+            caminho: caminho("o rolê")?,
             sim,
         },
         "conferir" => Comando::Conferir {
-            caminho: caminho("a pasta do rolê")?,
+            caminho: caminho("o rolê")?,
         },
         "desfazer" => Comando::Desfazer { sim },
+        "lista" => Comando::Lista,
+        "ver" => Comando::Ver {
+            id: caminho("o id do rolê")?.to_string_lossy().into_owned(),
+        },
         "menu" => Comando::Menu {
-            pasta: caminho("a pasta com os rolês")?,
+            pasta: resto.next().map(PathBuf::from),
         },
         _ => return Err(ErroDeUso::ComandoDesconhecido(nome)),
     };
@@ -187,7 +201,12 @@ pub fn executar_em(args: impl IntoIterator<Item = String>, terminal: &mut Termin
     // Uma saída fechada antes da hora só é normal num comando que só lê.
     let so_le = matches!(
         comando,
-        Comando::Ajuda | Comando::Versao | Comando::Esquema | Comando::Inventario
+        Comando::Ajuda
+            | Comando::Versao
+            | Comando::Esquema
+            | Comando::Inventario
+            | Comando::Lista
+            | Comando::Ver { .. }
     );
     let resultado = match comando {
         Comando::Ajuda => write!(terminal.saida, "{}", ajuda()).map(|()| 0),
@@ -207,7 +226,10 @@ pub fn executar_em(args: impl IntoIterator<Item = String>, terminal: &mut Termin
         }
         Comando::Conferir { caminho } => lendo_o_role(terminal, &caminho, conferir),
         Comando::Desfazer { sim } => desfazer(terminal, sim),
-        Comando::Menu { pasta } => menu(terminal, &pasta),
+        Comando::Lista => lista(terminal),
+        Comando::Ver { id } => ver(terminal, &id),
+        Comando::Menu { pasta: Some(pasta) } => menu_da_pasta(terminal, &pasta),
+        Comando::Menu { pasta: None } => menu_do_catalogo(terminal),
     };
     match resultado {
         Ok(codigo) => codigo,
@@ -223,21 +245,141 @@ pub fn executar_em(args: impl IntoIterator<Item = String>, terminal: &mut Termin
     }
 }
 
-/// Lê e valida o rolê, e só então chama a operação.
+/// O id de um rolê do catálogo, quando o argumento é um: um texto sem
+/// barra que segue a regra do id. Com barra (`./meu-role`, `roles/x`), o
+/// argumento é uma pasta ou um manifesto. Assim uma pasta com o nome de um
+/// rolê oficial nunca toma o lugar dele sem a pessoa pedir.
+fn id_do_catalogo(caminho: &Path) -> Option<&str> {
+    let texto = caminho.to_str()?;
+    (!texto.contains('/') && role::e_id_de_role(texto)).then_some(texto)
+}
+
+/// Lê e valida o rolê, do catálogo ou do disco, e só então chama a
+/// operação.
 fn lendo_o_role(
     terminal: &mut Terminal,
     caminho: &Path,
     operacao: impl FnOnce(&mut Terminal, &Role) -> io::Result<u8>,
 ) -> io::Result<u8> {
-    match role::ler(caminho) {
+    let lido = match id_do_catalogo(caminho) {
+        Some(id) => do_catalogo(terminal, id).map_err(|erro| {
+            if caminho.exists() {
+                format!("{erro}\nPara usar a pasta {id} deste computador, escreva ./{id}")
+            } else {
+                erro
+            }
+        }),
+        None => role::ler(caminho)
+            .map_err(|erro| format!("o rolê de {} foi recusado: {erro}", caminho.display())),
+    };
+    match lido {
         Ok(role) => operacao(terminal, &role),
         Err(erro) => {
-            terminal.avisar(&format!(
-                "o rolê de {} foi recusado: {erro}",
-                caminho.display()
-            ));
+            terminal.avisar(&erro);
             Ok(FALHOU)
         }
+    }
+}
+
+/// Baixa a lista e o rolê de id `id` do catálogo, já conferido.
+fn do_catalogo(terminal: &mut Terminal, id: &str) -> Result<Role, String> {
+    com_o_catalogo(terminal, |rede| {
+        let lista = catalogo::baixar_lista(rede)?;
+        let entrada = catalogo::procurar(&lista, id)?;
+        catalogo::baixar_role(rede, entrada)
+    })
+}
+
+/// Roda `operacao` com o `curl`. Se o `curl` não estiver instalado e o
+/// `bora` rodar como root, instala o `curl` pelo gerenciador da distro e
+/// tenta de novo (D-045); sem root, diz como resolver.
+fn com_o_catalogo<T>(
+    terminal: &mut Terminal,
+    mut operacao: impl FnMut(&mut dyn catalogo::Rede) -> Result<T, ErroDoCatalogo>,
+) -> Result<T, String> {
+    match operacao(&mut catalogo::Curl) {
+        Err(ErroDoCatalogo::SemCurl) => {}
+        outro => return outro.map_err(|erro| erro.to_string()),
+    }
+    let sem_curl = ErroDoCatalogo::SemCurl;
+    if !inventario::e_root() {
+        return Err(format!(
+            "{sem_curl}. Instale o curl, ou rode o mesmo comando com sudo na frente para o bora instalá-lo"
+        ));
+    }
+    let gerenciador = inventario::ler()
+        .ok()
+        .and_then(|i| Gerenciador::da_distro(&i.distro.id, &i.distro.parecida_com))
+        .ok_or_else(|| format!("{sem_curl}, e o bora não sabe instalar pacotes nesta distro"))?;
+    // O andamento é um extra; a falha de verdade aparece no resultado.
+    let _ = writeln!(
+        terminal.saida,
+        "O curl não está instalado. Instalando com o {}...",
+        gerenciador.nome()
+    );
+    // Como root e sem conta de consulta: só o gerenciador de pacotes roda.
+    let mut sistema = SistemaReal {
+        consultar_como: None,
+    };
+    executor::instalar_ferramenta(&mut sistema, gerenciador, "curl")
+        .map_err(|erro| format!("{sem_curl}, e a instalação falhou: {erro}"))?;
+    operacao(&mut catalogo::Curl).map_err(|erro| erro.to_string())
+}
+
+/// Lista os rolês do catálogo (F-020, F-021).
+fn lista(terminal: &mut Terminal) -> io::Result<u8> {
+    let lista = match com_o_catalogo(terminal, |rede| catalogo::baixar_lista(rede)) {
+        Ok(lista) => lista,
+        Err(erro) => {
+            terminal.avisar(&erro);
+            return Ok(FALHOU);
+        }
+    };
+    if lista.roles.is_empty() {
+        writeln!(terminal.saida, "O catálogo ainda não tem nenhum rolê.")?;
+        return Ok(0);
+    }
+    writeln!(terminal.saida, "Rolês do catálogo:\n")?;
+    for entrada in &lista.roles {
+        writeln!(
+            terminal.saida,
+            "  {}\n      {}: {}",
+            entrada.id, entrada.nome, entrada.resumo
+        )?;
+    }
+    writeln!(
+        terminal.saida,
+        "\nPara ler um: bora ver <id>. Para aplicar: sudo bora aplicar <id>."
+    )?;
+    Ok(0)
+}
+
+/// Mostra a descrição completa de um rolê do catálogo e se ele serve nesta
+/// máquina (F-021, F-023).
+fn ver(terminal: &mut Terminal, id: &str) -> io::Result<u8> {
+    if !role::e_id_de_role(id) {
+        terminal.avisar("o id de um rolê tem só letras minúsculas, números e hífens; \"bora lista\" mostra os que existem");
+        return Ok(SAIDA_DE_USO);
+    }
+    match do_catalogo(terminal, id) {
+        Ok(role) => {
+            let pendencias = pendencias_da_maquina(&role);
+            writeln!(terminal.saida, "{}", menus::descrever(&role, &pendencias))?;
+            Ok(0)
+        }
+        Err(erro) => {
+            terminal.avisar(&erro);
+            Ok(FALHOU)
+        }
+    }
+}
+
+/// Por que a máquina não serve para o rolê, vazio quando serve. Sem o
+/// inventário, a descrição não pode dizer que a máquina serve.
+fn pendencias_da_maquina(role: &Role) -> Vec<String> {
+    match a_maquina() {
+        Ok((maquina, _)) => role::conferir_maquina(role, &maquina),
+        Err(erro) => vec![format!("não consegui olhar a máquina: {erro}")],
     }
 }
 
@@ -398,7 +540,7 @@ fn aplicar(terminal: &mut Terminal, role: &Role, sim: bool) -> io::Result<u8> {
             writeln!(
                 terminal.saida,
                 "\nPronto: o rolê \"{}\" foi aplicado (aplicação {numero} do registro).\n\
-                 Para conferir: bora conferir <pasta do rolê>\n\
+                 Para conferir: bora conferir <rolê>\n\
                  Para desfazer: sudo bora desfazer",
                 manifesto.nome
             )?;
@@ -541,7 +683,7 @@ fn desfazer(terminal: &mut Terminal, sim: bool) -> io::Result<u8> {
 /// O menu dos rolês de uma pasta (F-016): escolher o rolê, ler a descrição
 /// e escolher entre aplicar e conferir. Volta à lista depois de cada
 /// operação, até a pessoa sair.
-fn menu(terminal: &mut Terminal, pasta: &Path) -> io::Result<u8> {
+fn menu_da_pasta(terminal: &mut Terminal, pasta: &Path) -> io::Result<u8> {
     let roles = match menus::roles_da_pasta(pasta) {
         Ok(roles) if roles.is_empty() => {
             terminal.avisar(&format!(
@@ -557,7 +699,6 @@ fn menu(terminal: &mut Terminal, pasta: &Path) -> io::Result<u8> {
             return Ok(FALHOU);
         }
     };
-    let maquina = a_maquina().map(|(maquina, _)| maquina);
     let opcoes: Vec<String> = roles
         .iter()
         .map(|(caminho, lido)| match lido {
@@ -571,38 +712,71 @@ fn menu(terminal: &mut Terminal, pasta: &Path) -> io::Result<u8> {
             .replace('\n', "?"),
         })
         .collect();
+    menu(terminal, &opcoes, |_, escolha| {
+        let (caminho, lido) = &roles[escolha];
+        match lido {
+            Ok(role) => Ok(role.clone()),
+            Err(erro) => Err(format!(
+                "O rolê de {} foi recusado: {erro}",
+                caminho.display()
+            )),
+        }
+    })
+}
+
+/// O menu dos rolês do catálogo (F-016, F-021): a lista vem do catálogo, e
+/// cada rolê é baixado e conferido quando a pessoa o escolhe.
+fn menu_do_catalogo(terminal: &mut Terminal) -> io::Result<u8> {
+    let lista = match com_o_catalogo(terminal, |rede| catalogo::baixar_lista(rede)) {
+        Ok(lista) if lista.roles.is_empty() => {
+            terminal.avisar("o catálogo ainda não tem nenhum rolê");
+            return Ok(FALHOU);
+        }
+        Ok(lista) => lista,
+        Err(erro) => {
+            terminal.avisar(&erro);
+            return Ok(FALHOU);
+        }
+    };
+    let opcoes: Vec<String> = lista
+        .roles
+        .iter()
+        .map(|entrada| format!("{}: {}", entrada.nome, entrada.resumo))
+        .collect();
+    menu(terminal, &opcoes, |terminal, escolha| {
+        com_o_catalogo(terminal, |rede| {
+            catalogo::baixar_role(rede, &lista.roles[escolha])
+        })
+    })
+}
+
+/// O laço dos menus: mostra as opções, obtém o rolê escolhido por `obter`,
+/// mostra a descrição e oferece aplicar ou conferir.
+fn menu(
+    terminal: &mut Terminal,
+    opcoes: &[String],
+    mut obter: impl FnMut(&mut Terminal, usize) -> Result<Role, String>,
+) -> io::Result<u8> {
     let mut ultimo = 0;
     while let Some(escolha) = menus::escolher(
         terminal.entrada,
         terminal.saida,
         "Rolês disponíveis:",
-        &opcoes,
+        opcoes,
     )? {
-        let (caminho, lido) = &roles[escolha];
-        let role = match lido {
+        let role = match obter(terminal, escolha) {
             Ok(role) => role,
             Err(erro) => {
-                writeln!(
-                    terminal.saida,
-                    "\n{}",
-                    menus::limpar(&format!(
-                        "O rolê de {} foi recusado: {erro}",
-                        caminho.display()
-                    ))
-                )?;
+                writeln!(terminal.saida, "\n{}", menus::limpar(&erro))?;
                 continue;
             }
         };
-        // Sem o inventário, a descrição não pode dizer que a máquina serve.
-        let pendencias = match &maquina {
-            Ok(maquina) => role::conferir_maquina(role, maquina),
-            Err(erro) => vec![format!("não consegui olhar a máquina: {erro}")],
-        };
-        writeln!(terminal.saida, "\n{}", menus::descrever(role, &pendencias))?;
+        let pendencias = pendencias_da_maquina(&role);
+        writeln!(terminal.saida, "\n{}", menus::descrever(&role, &pendencias))?;
         let acoes = ["Aplicar".to_string(), "Conferir".to_string()];
         ultimo = match menus::escolher(terminal.entrada, terminal.saida, "O que fazer?", &acoes)? {
-            Some(0) => aplicar(terminal, role, false)?,
-            Some(_) => conferir(terminal, role)?,
+            Some(0) => aplicar(terminal, &role, false)?,
+            Some(_) => conferir(terminal, &role)?,
             None => ultimo,
         };
     }
@@ -616,8 +790,10 @@ fn ajuda() -> String {
 Uso: bora <comando>
 
 Comandos:
-  menu <pasta>          escolhe um rolê da pasta, lê a descrição e aplica ou confere
-  aplicar <rolê>        aplica o rolê da pasta, depois de mostrar o que muda
+  lista                 lista os rolês do catálogo oficial
+  ver <id>              mostra o que um rolê do catálogo faz e se serve aqui
+  menu [pasta]          escolhe um rolê do catálogo, ou da pasta, e aplica ou confere
+  aplicar <rolê>        aplica o rolê, depois de mostrar o que muda
   conferir <rolê>       confere, passo a passo, se o rolê está aplicado
   desfazer              desfaz a aplicação de rolê mais recente
   inventario            mostra o que o bora sabe desta máquina
@@ -625,11 +801,14 @@ Comandos:
   ajuda                 mostra esta ajuda
   versao                mostra a versão do bora
 
+Um <rolê> é o id de um rolê do catálogo, como pronto-para-estudar, ou uma
+pasta com um role.toml, escrita com barra: ./meu-role. O bora baixa o
+catálogo com o curl e confere a soma de cada rolê antes de usá-lo.
+
 Aplicar e desfazer mudam o sistema: rode com sudo. Os dois mostram o que
 vai mudar e pedem confirmação; --sim responde que sim sem perguntar.
 
-O catálogo oficial de rolês chega numa próxima fase. O roteiro e o painel
-do projeto estão em {SITE}
+O roteiro e o painel do projeto estão em {SITE}
 "
     )
 }
@@ -800,16 +979,42 @@ mod testes {
         assert_eq!(
             pedir(&["menu", "roles"]),
             Ok(Comando::Menu {
-                pasta: PathBuf::from("roles")
+                pasta: Some(PathBuf::from("roles"))
             })
         );
         assert_eq!(
             pedir(&["aplicar"]),
             Err(ErroDeUso::FaltaArgumento {
                 comando: "aplicar".to_string(),
-                falta: "a pasta do rolê",
+                falta: "o rolê",
             })
         );
+    }
+
+    #[test]
+    fn f021_lista_ver_e_o_menu_do_catalogo() {
+        assert_eq!(pedir(&["lista"]), Ok(Comando::Lista));
+        assert_eq!(
+            pedir(&["ver", "pronto-para-estudar"]),
+            Ok(Comando::Ver {
+                id: "pronto-para-estudar".to_string()
+            })
+        );
+        assert_eq!(pedir(&["menu"]), Ok(Comando::Menu { pasta: None }));
+    }
+
+    #[test]
+    fn f022_sem_barra_e_id_do_catalogo_com_barra_e_pasta() {
+        assert_eq!(
+            id_do_catalogo(Path::new("pronto-para-estudar")),
+            Some("pronto-para-estudar")
+        );
+        assert_eq!(id_do_catalogo(Path::new("./pronto-para-estudar")), None);
+        assert_eq!(id_do_catalogo(Path::new("roles/estudar")), None);
+        assert_eq!(id_do_catalogo(Path::new("/tmp/x")), None);
+        // Fora da regra do id, o argumento é tratado como um caminho.
+        assert_eq!(id_do_catalogo(Path::new("Meu.Role")), None);
+        assert_eq!(id_do_catalogo(Path::new("..")), None);
     }
 
     #[test]
