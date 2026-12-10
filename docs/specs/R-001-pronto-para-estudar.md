@@ -38,7 +38,7 @@ manifesto é [roles/pronto-para-estudar/role.toml](../../roles/pronto-para-estud
 | Anotação à mão e em cima do PDF | Xournal++ | igual | igual |
 | Notas | Gnote | Marknote (KJots no Ubuntu 24.04) | Gnote |
 | Flashcards | Parley | Parley | Parley |
-| Tarefas | Endeavour | KOrganizer | Endeavour |
+| Tarefas | Endeavour (GNOME To Do no Fedora) | KOrganizer | Endeavour |
 | Mapa mental | Minder (VYM no Fedora) | VYM | VYM |
 | Calculadora | Calculadora do GNOME | Qalculate! em Qt (KCalc no Ubuntu 24.04) e KAlgebra | Qalculate! |
 | Gráficos de funções | KmPlot | KmPlot | KmPlot |

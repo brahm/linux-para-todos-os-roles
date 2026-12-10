@@ -92,7 +92,7 @@ pacman = ["xournalpp", "kiwix-desktop", "stellarium", "gimp", "inkscape", "geany
 tipo = "pacotes"
 descricao = "Instala o Okular, notas, o Parley (flashcards), tarefas, o VYM (mapa mental), o Qalculate!, o KmPlot, o Marble e o VLC"
 apt = ["okular", "gnote", "parley", "endeavour", "vym", "qalculate-gtk", "kmplot", "marble", "vlc"]
-dnf = ["okular", "gnote", "parley", "endeavour", "vym", "qalculate-gtk", "kmplot", "marble", "vlc"]
+dnf = ["okular", "gnote", "parley", "gnome-todo", "vym", "qalculate-gtk", "kmplot", "marble", "vlc"]
 pacman = ["okular", "gnote", "parley", "endeavour", "vym", "qalculate-gtk", "kmplot", "marble", "vlc"]
 quando = { desktop = ["outro"] }
 
@@ -102,7 +102,7 @@ quando = { desktop = ["outro"] }
 tipo = "pacotes"
 descricao = "Instala os aplicativos do GNOME: PDF, notas, flashcards, tarefas, calculadora, gráficos, mapas e vídeo"
 apt = ["papers", "gnote", "parley", "endeavour", "gnome-calculator", "kmplot", "gnome-maps", "celluloid", "libreoffice-gtk3"]
-dnf = ["papers", "gnote", "parley", "endeavour", "gnome-calculator", "kmplot", "gnome-maps", "celluloid", "libreoffice-gtk3"]
+dnf = ["papers", "gnote", "parley", "gnome-todo", "gnome-calculator", "kmplot", "gnome-maps", "celluloid", "libreoffice-gtk3"]
 pacman = ["papers", "gnote", "parley", "endeavour", "gnome-calculator", "kmplot", "gnome-maps", "celluloid"]
 quando = { desktop = ["gnome"], distros = [{ id = "ubuntu", versao = "26.04" }, { id = "debian", versao = "13" }, { id = "fedora", versao = "45" }, { id = "arch" }] }
 

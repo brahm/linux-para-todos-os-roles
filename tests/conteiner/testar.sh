@@ -95,7 +95,8 @@ esac
 # acesso aos repositórios da distro.
 parecidos() {
     for pedaco in "$1" $(echo "$1" | tr '_.-' '   '); do
-        [ ${#pedaco} -ge 4 ] && procurar "$pedaco"
+        # O || true: sem achar nada, a busca sai com erro, e o set -e pararia.
+        [ ${#pedaco} -lt 4 ] || procurar "$pedaco" 2>/dev/null || true
     done | awk '!visto[$0]++' | head -60 | tr '\n' ' '
 }
 faltam=""
