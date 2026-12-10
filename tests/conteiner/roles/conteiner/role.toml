@@ -3,7 +3,8 @@
 
 # O rolê dos testes em contêiner (C-010): um passo de cada tipo, que o
 # tests/conteiner/testar.sh aplica, confere e desfaz de verdade em cada
-# distro do MVP (D-032). O pacote tree existe com o mesmo nome nos três
+# distro do MVP (D-032), e um passo só do GNOME, que não pode valer num
+# contêiner sem desktop (D-049). O pacote tree existe com o mesmo nome nos três
 # gerenciadores e não vem nas imagens.
 formato = 1
 id = "conteiner"
@@ -31,6 +32,13 @@ tipo = "arquivo"
 descricao = "Escreve um arquivo em /etc"
 caminho = "/etc/bora-teste.conf"
 conteudo = "escrito pelo teste em contêiner\n"
+
+[[passos]]
+tipo = "arquivo"
+descricao = "Só vale com o GNOME, que o contêiner não tem (D-049)"
+caminho = "/etc/bora-teste-gnome.conf"
+conteudo = "não devia estar aqui\n"
+quando = { desktop = ["gnome"] }
 
 [[passos]]
 tipo = "comando"

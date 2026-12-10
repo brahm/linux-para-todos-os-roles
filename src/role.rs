@@ -132,6 +132,9 @@ pub struct PassoPacotes {
     /// Os nomes no pacman (Arch Linux).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pacman: Vec<String>,
+    /// Quando o passo vale; sem ele, vale sempre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quando: Option<Quando>,
 }
 
 /// Um arquivo que o passo escreve. O `bora` nunca segue um link simbólico
@@ -151,6 +154,9 @@ pub struct PassoArquivo {
     #[serde(default = "modo_padrao")]
     #[schemars(range(max = 0o777))]
     pub modo: u32,
+    /// Quando o passo vale; sem ele, vale sempre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quando: Option<Quando>,
 }
 
 fn modo_padrao() -> u32 {
@@ -174,6 +180,98 @@ pub struct PassoComando {
     /// meio.
     #[schemars(length(min = 1, max = 101))]
     pub desfazer: Vec<String>,
+    /// Quando o passo vale; sem ele, vale sempre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quando: Option<Quando>,
+}
+
+/// Quando um passo vale (D-049). Cada lista que vem restringe: o passo só
+/// vale se o desktop escolhido está em `desktop` e a distro da máquina está
+/// em `distros`. Uma lista que fica de fora não restringe nada.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Quando {
+    /// Os desktops para os quais o passo foi escolhido.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub desktop: Vec<Desktop>,
+    /// As distros em que o passo vale, com a mesma regra de `distros` do
+    /// rolê: sem `versao`, qualquer versão.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub distros: Vec<DistroValidada>,
+}
+
+/// Para qual desktop os aplicativos de um passo foram escolhidos (D-049).
+/// O `bora` descobre o desktop da máquina e pergunta se a pessoa prefere
+/// aplicativos feitos para ele; quem não prefere, ou usa outro desktop ou
+/// um gerenciador de janelas como o niri, fica com `outro`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Desktop {
+    /// O GNOME: aplicativos em GTK4 e libadwaita.
+    Gnome,
+    /// O KDE Plasma: aplicativos em Qt6.
+    Plasma,
+    /// Sem preferência: os aplicativos mais populares.
+    Outro,
+}
+
+impl Desktop {
+    /// O nome para mostrar.
+    pub fn nome(self) -> &'static str {
+        match self {
+            Self::Gnome => "GNOME",
+            Self::Plasma => "Plasma",
+            Self::Outro => "nenhum em especial",
+        }
+    }
+
+    /// Os desktops com aplicativos próprios entre as sessões instaladas,
+    /// pelo nome do arquivo `.desktop` de `/usr/share/xsessions` e
+    /// `/usr/share/wayland-sessions`, sem a extensão. O Ubuntu chama a
+    /// sessão do GNOME de `ubuntu`.
+    pub fn das_sessoes(sessoes: &[String]) -> Vec<Desktop> {
+        let mut achados = Vec::new();
+        for sessao in sessoes {
+            let desktop = if sessao.starts_with("gnome") || sessao.starts_with("ubuntu") {
+                Self::Gnome
+            } else if sessao.starts_with("plasma") {
+                Self::Plasma
+            } else {
+                continue;
+            };
+            if !achados.contains(&desktop) {
+                achados.push(desktop);
+            }
+        }
+        achados
+    }
+}
+
+impl DistroValidada {
+    /// Diz se esta entrada vale para a distro dada.
+    fn serve(&self, id: &str, versao: Option<&String>) -> bool {
+        self.id == id && self.versao.as_ref().is_none_or(|v| Some(v) == versao)
+    }
+}
+
+impl Passo {
+    /// Quando o passo vale.
+    pub fn quando(&self) -> Option<&Quando> {
+        match self {
+            Self::Pacotes(p) => p.quando.as_ref(),
+            Self::Arquivo(a) => a.quando.as_ref(),
+            Self::Comando(c) => c.quando.as_ref(),
+        }
+    }
+
+    /// Diz se o passo vale na distro e com o desktop dados.
+    fn vale(&self, distro_id: &str, versao: Option<&String>, desktop: Desktop) -> bool {
+        self.quando().is_none_or(|quando| {
+            (quando.desktop.is_empty() || quando.desktop.contains(&desktop))
+                && (quando.distros.is_empty()
+                    || quando.distros.iter().any(|d| d.serve(distro_id, versao)))
+        })
+    }
 }
 
 /// O gerenciador de pacotes de uma família de distro (D-032).
@@ -242,13 +340,10 @@ pub struct Maquina {
 pub fn conferir_maquina(role: &Role, maquina: &Maquina) -> Vec<String> {
     let manifesto = role.manifesto();
     let mut pendencias = Vec::new();
-    let distro_validada = manifesto.distros.iter().any(|distro| {
-        distro.id == maquina.distro_id
-            && distro
-                .versao
-                .as_ref()
-                .is_none_or(|versao| Some(versao) == maquina.distro_versao.as_ref())
-    });
+    let distro_validada = manifesto
+        .distros
+        .iter()
+        .any(|distro| distro.serve(&maquina.distro_id, maquina.distro_versao.as_ref()));
     if !distro_validada {
         let validadas: Vec<String> = manifesto
             .distros
@@ -291,6 +386,19 @@ pub fn conferir_maquina(role: &Role, maquina: &Maquina) -> Vec<String> {
         let Passo::Pacotes(pacotes) = passo else {
             continue;
         };
+        // Um passo de outra distro não vale aqui e não precisa dos nomes
+        // deste gerenciador. O desktop ainda não foi escolhido: os passos
+        // de todos contam.
+        let de_outra_distro = passo.quando().is_some_and(|quando| {
+            !quando.distros.is_empty()
+                && !quando
+                    .distros
+                    .iter()
+                    .any(|d| d.serve(&maquina.distro_id, maquina.distro_versao.as_ref()))
+        });
+        if de_outra_distro {
+            continue;
+        }
         match maquina.gerenciador {
             None => {
                 pendencias
@@ -320,6 +428,26 @@ impl Role {
     /// O manifesto validado.
     pub fn manifesto(&self) -> &Manifesto {
         &self.0
+    }
+
+    /// Diz se algum passo depende do desktop, e então vale perguntar à
+    /// pessoa (D-049).
+    pub fn depende_do_desktop(&self) -> bool {
+        self.0
+            .passos
+            .iter()
+            .any(|passo| passo.quando().is_some_and(|q| !q.desktop.is_empty()))
+    }
+
+    /// O rolê só com os passos que valem nesta distro e com este desktop
+    /// (D-049). É ele que vai para a revisão, o executor e o registro, e a
+    /// numeração dos passos é a dele.
+    pub fn para(&self, distro_id: &str, versao: Option<&String>, desktop: Desktop) -> Role {
+        let mut manifesto = self.0.clone();
+        manifesto
+            .passos
+            .retain(|passo| passo.vale(distro_id, versao, desktop));
+        Role(manifesto)
     }
 }
 
@@ -462,19 +590,7 @@ pub fn validar(manifesto: &Manifesto) -> Vec<String> {
         erro("distros: liste de 1 a 50 distros validadas".to_string());
     }
     for (i, distro) in manifesto.distros.iter().enumerate() {
-        if !e_palavra(&distro.id, "._-") {
-            erro(format!(
-                "distros[{i}].id \"{}\" não é um ID de os-release",
-                distro.id
-            ));
-        }
-        if let Some(versao) = &distro.versao
-            && !e_palavra(versao, "._~-")
-        {
-            erro(format!(
-                "distros[{i}].versao \"{versao}\" não é um VERSION_ID de os-release"
-            ));
-        }
+        validar_distro(&format!("distros[{i}]"), distro, &mut erro);
     }
 
     let arquiteturas = &manifesto.requisitos.arquiteturas;
@@ -499,6 +615,16 @@ pub fn validar(manifesto: &Manifesto) -> Vec<String> {
 }
 
 fn validar_passo(onde: &str, passo: &Passo, erro: &mut impl FnMut(String)) {
+    if let Some(quando) = passo.quando() {
+        if quando.desktop.is_empty() && quando.distros.is_empty() {
+            erro(format!(
+                "{onde}.quando: diga ao menos desktop ou distros, ou tire o quando"
+            ));
+        }
+        for (i, distro) in quando.distros.iter().enumerate() {
+            validar_distro(&format!("{onde}.quando.distros[{i}]"), distro, erro);
+        }
+    }
     match passo {
         Passo::Pacotes(pacotes) => {
             linha(&format!("{onde}.descricao"), &pacotes.descricao, 120, erro);
@@ -557,6 +683,23 @@ fn validar_passo(onde: &str, passo: &Passo, erro: &mut impl FnMut(String)) {
                 }
             }
         }
+    }
+}
+
+/// O `id` e a `versao` de uma distro, com as letras do `os-release(5)`.
+fn validar_distro(onde: &str, distro: &DistroValidada, erro: &mut impl FnMut(String)) {
+    if !e_palavra(&distro.id, "._-") {
+        erro(format!(
+            "{onde}.id \"{}\" não é um ID de os-release",
+            distro.id
+        ));
+    }
+    if let Some(versao) = &distro.versao
+        && !e_palavra(versao, "._~-")
+    {
+        erro(format!(
+            "{onde}.versao \"{versao}\" não é um VERSION_ID de os-release"
+        ));
     }
 }
 
@@ -904,6 +1047,105 @@ desfazer = ["systemctl", "disable", "--now", "systemd-timesyncd"]
         for texto in quebradas {
             assert!(interpretar(texto).is_err(), "{texto:?}");
         }
+    }
+
+    const COM_QUANDO: &str = r#"
+formato = 1
+id = "desktops"
+nome = "Desktops"
+resumo = "Um passo por desktop"
+descricao = "Testa o quando."
+distros = [{ id = "ubuntu", versao = "24.04" }, { id = "ubuntu", versao = "26.04" }]
+requisitos = { arquiteturas = ["x86_64"] }
+
+[[passos]]
+tipo = "pacotes"
+descricao = "Sempre"
+apt = ["firefox"]
+
+[[passos]]
+tipo = "pacotes"
+descricao = "GNOME novo"
+apt = ["papers"]
+quando = { desktop = ["gnome"], distros = [{ id = "ubuntu", versao = "26.04" }] }
+
+[[passos]]
+tipo = "pacotes"
+descricao = "GNOME no 24.04, ou sem preferência"
+apt = ["evince"]
+quando = { desktop = ["gnome", "outro"], distros = [{ id = "ubuntu", versao = "24.04" }] }
+
+[[passos]]
+tipo = "pacotes"
+descricao = "Plasma"
+apt = ["okular"]
+quando = { desktop = ["plasma"] }
+"#;
+
+    fn descricoes(role: &Role) -> Vec<&str> {
+        role.manifesto()
+            .passos
+            .iter()
+            .map(|passo| match passo {
+                Passo::Pacotes(p) => p.descricao.as_str(),
+                _ => "",
+            })
+            .collect()
+    }
+
+    #[test]
+    fn d049_o_role_para_a_maquina_so_tem_os_passos_que_valem() {
+        let role = interpretar(COM_QUANDO).unwrap();
+        assert!(role.depende_do_desktop());
+        let v24 = Some("24.04".to_string());
+        let v26 = Some("26.04".to_string());
+        assert_eq!(
+            descricoes(&role.para("ubuntu", v26.as_ref(), Desktop::Gnome)),
+            ["Sempre", "GNOME novo"]
+        );
+        assert_eq!(
+            descricoes(&role.para("ubuntu", v24.as_ref(), Desktop::Gnome)),
+            ["Sempre", "GNOME no 24.04, ou sem preferência"]
+        );
+        assert_eq!(
+            descricoes(&role.para("ubuntu", v26.as_ref(), Desktop::Plasma)),
+            ["Sempre", "Plasma"]
+        );
+        assert_eq!(
+            descricoes(&role.para("ubuntu", v26.as_ref(), Desktop::Outro)),
+            ["Sempre"]
+        );
+        assert!(!interpretar(EXEMPLO).unwrap().depende_do_desktop());
+    }
+
+    #[test]
+    fn d049_quando_vazio_ou_com_distro_errada_e_recusado() {
+        let vazio = COM_QUANDO.replace("quando = { desktop = [\"plasma\"] }", "quando = {}");
+        let erro = interpretar(&vazio).unwrap_err().to_string();
+        assert!(erro.contains("passos[3].quando"), "{erro}");
+        let errada = COM_QUANDO.replace(
+            "quando = { desktop = [\"plasma\"] }",
+            "quando = { distros = [{ id = \"a b\" }] }",
+        );
+        let erro = interpretar(&errada).unwrap_err().to_string();
+        assert!(erro.contains("passos[3].quando.distros[0].id"), "{erro}");
+        let desconhecido = COM_QUANDO.replace("\"plasma\"]", "\"xfce\"]");
+        assert!(interpretar(&desconhecido).is_err());
+    }
+
+    #[test]
+    fn d049_desktops_das_sessoes() {
+        let sessoes =
+            |nomes: &[&str]| -> Vec<String> { nomes.iter().map(|n| n.to_string()).collect() };
+        assert_eq!(
+            Desktop::das_sessoes(&sessoes(&["ubuntu", "ubuntu-xorg", "gnome"])),
+            [Desktop::Gnome]
+        );
+        assert_eq!(
+            Desktop::das_sessoes(&sessoes(&["plasma", "plasmax11", "gnome-wayland"])),
+            [Desktop::Plasma, Desktop::Gnome]
+        );
+        assert!(Desktop::das_sessoes(&sessoes(&["niri", "hyprland", "sway"])).is_empty());
     }
 
     fn maquina() -> Maquina {

@@ -14,6 +14,9 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
+* Added: Um passo do rolê pode valer só num desktop ou numa distro. O
+  `bora` acha o GNOME ou o Plasma e pergunta se a pessoa prefere os
+  aplicativos feitos para ele. (#10)
 * Added: O catálogo oficial de rolês, na pasta `roles/`. O `bora lista`
   mostra os rolês, o `bora ver` mostra um deles e se serve na máquina, e
   `aplicar`, `conferir` e `menu` aceitam o id de um rolê do catálogo. Cada

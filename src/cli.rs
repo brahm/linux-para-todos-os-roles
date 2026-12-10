@@ -19,7 +19,7 @@ use crate::catalogo::{self, ErroDoCatalogo};
 use crate::executor::{self, Contexto, Evento, SistemaReal};
 use crate::inventario::{self, Inventario};
 use crate::menus;
-use crate::role::{self, Gerenciador, Maquina, Role};
+use crate::role::{self, Desktop, Gerenciador, Maquina, Role};
 
 const VERSAO: &str = env!("CARGO_PKG_VERSION");
 const SITE: &str = "https://brahm.github.io/linux-para-todos-os-roles/";
@@ -474,6 +474,71 @@ fn conta_das_consultas(root: bool, dono: Dono, casa: &Path) -> Option<executor::
     })
 }
 
+/// O rolê desta máquina, só com os passos que valem na distro e no desktop
+/// escolhido (D-049). Um rolê que não depende do desktop não pergunta nada.
+fn para_esta_maquina(
+    terminal: &mut Terminal,
+    role: &Role,
+    maquina: &Maquina,
+    sim: bool,
+) -> io::Result<Role> {
+    let desktop = if role.depende_do_desktop() {
+        escolher_desktop(terminal, sim)?
+    } else {
+        Desktop::Outro
+    };
+    Ok(role.para(&maquina.distro_id, maquina.distro_versao.as_ref(), desktop))
+}
+
+/// Descobre o desktop pelas sessões instaladas e pergunta se a pessoa
+/// prefere aplicativos feitos para ele (D-049). Sem GNOME nem Plasma, ou
+/// quando a pessoa não prefere, fica `outro`, com os aplicativos mais
+/// populares. Com `--sim`, um desktop só é aceito sem perguntar; com dois,
+/// fica `outro`, porque não há como saber qual a pessoa usa.
+fn escolher_desktop(terminal: &mut Terminal, sim: bool) -> io::Result<Desktop> {
+    let achados = Desktop::das_sessoes(&inventario::sessoes());
+    let escolhido = match achados.as_slice() {
+        [] => Desktop::Outro,
+        [um] if sim => *um,
+        [um] => {
+            let pergunta = format!(
+                "Esta máquina tem o {}. Prefere os aplicativos feitos para ele?",
+                um.nome()
+            );
+            if menus::confirmar(terminal.entrada, terminal.saida, &pergunta)? {
+                *um
+            } else {
+                Desktop::Outro
+            }
+        }
+        _ if sim => Desktop::Outro,
+        varios => {
+            let mut opcoes: Vec<String> = varios
+                .iter()
+                .map(|d| format!("Aplicativos feitos para o {}", d.nome()))
+                .collect();
+            opcoes.push("Os aplicativos mais populares, sem preferência".to_string());
+            match menus::escolher(
+                terminal.entrada,
+                terminal.saida,
+                "Esta máquina tem mais de um desktop. Qual você prefere?",
+                &opcoes,
+            )? {
+                Some(i) if i < varios.len() => varios[i],
+                _ => Desktop::Outro,
+            }
+        }
+    };
+    if !achados.is_empty() {
+        writeln!(
+            terminal.saida,
+            "Aplicativos escolhidos para o desktop: {}.\n",
+            escolhido.nome()
+        )?;
+    }
+    Ok(escolhido)
+}
+
 /// Mostra o andamento de um passo, ou um aviso, enquanto o trabalho anda.
 fn mostrar(saida: &mut dyn Write) -> impl FnMut(Evento) + '_ {
     move |evento| {
@@ -500,6 +565,7 @@ fn aplicar(terminal: &mut Terminal, role: &Role, sim: bool) -> io::Result<u8> {
             return Ok(FALHOU);
         }
     };
+    let role = &para_esta_maquina(terminal, role, &maquina, sim)?;
     let manifesto = role.manifesto();
     let pendencias = role::conferir_maquina(role, &maquina);
     if !pendencias.is_empty() {
@@ -562,14 +628,18 @@ fn aplicar(terminal: &mut Terminal, role: &Role, sim: bool) -> io::Result<u8> {
 /// Confere cada passo do rolê e mostra o resultado (F-013). Sai com 1
 /// quando algum passo não está aplicado.
 fn conferir(terminal: &mut Terminal, role: &Role) -> io::Result<u8> {
-    let contexto = match a_maquina() {
-        Ok((_, contexto)) => contexto,
+    let (role, contexto) = match a_maquina() {
+        // shortcut: o conferir pergunta o desktop de novo, e sem terminal a resposta é não; guardar a escolha no registro quando alguém precisar conferir sem terminal um rolê aplicado com integração.
+        Ok((maquina, contexto)) => (
+            para_esta_maquina(terminal, role, &maquina, false)?,
+            contexto,
+        ),
         Err(erro) => {
             terminal.avisar(&format!("não consegui olhar a máquina: {erro}"));
             return Ok(FALHOU);
         }
     };
-    let conferencias = executor::conferir(role, &contexto, &mut sistema(&contexto));
+    let conferencias = executor::conferir(&role, &contexto, &mut sistema(&contexto));
     writeln!(
         terminal.saida,
         "Conferência do rolê \"{}\":\n",

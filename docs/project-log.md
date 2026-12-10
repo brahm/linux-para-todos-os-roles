@@ -534,6 +534,24 @@ que ninguém testou naquela distro.
 **Consequências.** Na P1 e na P2, quem usa outra distro recebe a
 mensagem com as distros validadas. A P5 troca a recusa pelo ajuste.
 
+### D-049: passos por desktop e por distro (2026-12-10, assumida)
+
+**Decisão.** Um passo pode ter `quando = { desktop = [...], distros =
+[...] }`. O `bora` acha o GNOME ou o Plasma pelas sessões instaladas,
+pergunta se a pessoa prefere os aplicativos feitos para ele, e o rolê
+perde os passos que não valem antes da revisão.
+
+**Por quê.** O Brahm pediu que o Pronto para estudar pergunte se a pessoa
+prefere aplicativos que se integram ao desktop, com GTK4 e libadwaita no
+GNOME, Qt6 no Plasma e os mais populares nos outros casos. A condição por
+distro cobre o que muda entre versões, como o Papers, que não existe no
+Ubuntu 24.04, e o Firefox, que no Debian se chama `firefox-esr`. Tirar
+os passos antes da revisão deixa o executor e o registro como estavam.
+
+**Consequências.** O esquema ganhou `Quando` e `Desktop`. O `conferir`
+pergunta o desktop de novo, e sem terminal a resposta é não; o atalho
+está marcado no código.
+
 ### D-045 a D-048: a rede, o catálogo, o binário e a versão de teste (2026-12-10)
 
 **Decisões.** O agente as propôs no começo da P2, e o Brahm confirmou as

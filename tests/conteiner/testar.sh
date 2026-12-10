@@ -49,6 +49,7 @@ echo "== Aplicar"
 tem_tree || falhar "o tree não foi instalado"
 [ -f /etc/bora-teste.conf ] || falhar "o arquivo não foi escrito"
 [ -d /var/tmp/bora-teste ] || falhar "o comando não rodou"
+[ -e /etc/bora-teste-gnome.conf ] && falhar "o passo do GNOME valeu sem GNOME"
 
 echo "== Conferir"
 "$bora" conferir "$roles/conteiner"
