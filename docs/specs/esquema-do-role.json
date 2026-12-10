@@ -71,6 +71,26 @@
     "passos"
   ],
   "$defs": {
+    "Desktop": {
+      "description": "Para qual desktop os aplicativos de um passo foram escolhidos (D-049).\nO `bora` descobre o desktop da máquina e pergunta se a pessoa prefere\naplicativos feitos para ele; quem não prefere, ou usa outro desktop ou\num gerenciador de janelas como o niri, fica com `outro`.",
+      "oneOf": [
+        {
+          "description": "O GNOME: aplicativos em GTK4 e libadwaita.",
+          "type": "string",
+          "const": "gnome"
+        },
+        {
+          "description": "O KDE Plasma: aplicativos em Qt6.",
+          "type": "string",
+          "const": "plasma"
+        },
+        {
+          "description": "Sem preferência: os aplicativos mais populares.",
+          "type": "string",
+          "const": "outro"
+        }
+      ]
+    },
     "DistroValidada": {
       "description": "Uma distro em que o rolê foi validado, como o `os-release` a descreve.",
       "type": "object",
@@ -124,6 +144,17 @@
                 "type": "string"
               }
             },
+            "quando": {
+              "description": "Quando o passo vale; sem ele, vale sempre.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Quando"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "tipo": {
               "type": "string",
               "const": "pacotes"
@@ -158,6 +189,17 @@
               "default": 420,
               "maximum": 511,
               "minimum": 0
+            },
+            "quando": {
+              "description": "Quando o passo vale; sem ele, vale sempre.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Quando"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "tipo": {
               "type": "string",
@@ -207,6 +249,17 @@
               "maxItems": 101,
               "minItems": 1
             },
+            "quando": {
+              "description": "Quando o passo vale; sem ele, vale sempre.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Quando"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "tipo": {
               "type": "string",
               "const": "comando"
@@ -222,6 +275,27 @@
           ]
         }
       ]
+    },
+    "Quando": {
+      "description": "Quando um passo vale (D-049). Cada lista que vem restringe: o passo só\nvale se o desktop escolhido está em `desktop` e a distro da máquina está\nem `distros`. Uma lista que fica de fora não restringe nada.",
+      "type": "object",
+      "properties": {
+        "desktop": {
+          "description": "Os desktops para os quais o passo foi escolhido.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Desktop"
+          }
+        },
+        "distros": {
+          "description": "As distros em que o passo vale, com a mesma regra de `distros` do\nrolê: sem `versao`, qualquer versão.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DistroValidada"
+          }
+        }
+      },
+      "additionalProperties": false
     },
     "Requisitos": {
       "description": "O que a máquina precisa ter (F-017).",

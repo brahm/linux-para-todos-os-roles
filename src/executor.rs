@@ -897,6 +897,20 @@ fn preparar(
     Ok(())
 }
 
+/// Instala um programa de que o próprio `bora` precisa, fora de qualquer
+/// rolê e sem registro para desfazer: hoje só o `curl`, que baixa o
+/// catálogo (D-045). Confere o nome exato antes e a instalação depois,
+/// como um passo de pacotes.
+pub fn instalar_ferramenta(
+    sistema: &mut dyn Sistema,
+    gerenciador: Gerenciador,
+    nome: &str,
+) -> Result<(), ErroDoExecutor> {
+    let nomes = [nome.to_string()];
+    preparar(sistema, gerenciador, &nomes, &mut false)?;
+    instalar(sistema, gerenciador, &nomes)
+}
+
 /// Instala os pacotes, já preparados por [`preparar`], e confere que cada
 /// nome ficou instalado.
 fn instalar(
@@ -1287,7 +1301,8 @@ desfazer = ["desliga", "servico"]
     /// Uma máquina limpa numa pasta temporária: a pasta pessoal com um
     /// `.perfil` que já existia, e o git já instalado.
     fn maquina(nome: &str) -> (Pasta, Contexto, Falso) {
-        let pasta = Pasta::nova(nome);
+        // Os testes daqui aplicam e desfazem, e pegam a trava de novo.
+        let pasta = Pasta::na_vez(nome);
         let casa = pasta.0.join("casa");
         std::fs::create_dir(&casa).unwrap();
         std::fs::write(casa.join(".perfil"), "perfil antigo\n").unwrap();
@@ -1556,6 +1571,33 @@ desfazer = ["desliga", "servico"]
     }
 
     #[test]
+    fn d045_instala_a_ferramenta_e_recusa_um_nome_que_nao_existe() {
+        let mut sistema = Falso::default();
+        instalar_ferramenta(&mut sistema, Gerenciador::Apt, "curl").unwrap();
+        assert!(sistema.pacotes.contains("curl"));
+        assert!(
+            sistema
+                .mudancas
+                .iter()
+                .any(|m| m.starts_with("apt-get install") && m.ends_with("curl")),
+            "{:?}",
+            sistema.mudancas
+        );
+        let mut sem = Falso::default();
+        sem.inexistentes.insert("curl".to_string());
+        let erro = instalar_ferramenta(&mut sem, Gerenciador::Apt, "curl").unwrap_err();
+        assert!(
+            matches!(erro, ErroDoExecutor::PacoteNaoExiste { .. }),
+            "{erro}"
+        );
+        assert!(
+            !sem.mudancas
+                .iter()
+                .any(|m| m.starts_with("apt-get install"))
+        );
+    }
+
+    #[test]
     fn f012_pacote_que_nao_ficou_instalado_falha_o_passo() {
         let (_pasta, contexto, mut sistema) = maquina("executor-pacote-fantasma");
         sistema.fantasmas.insert("vim".to_string());
@@ -1665,15 +1707,14 @@ desfazer = ["desliga", "servico"]
         aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap();
         assert!(!ficou_pela_metade(&contexto, "teste"));
         // Outro bora com a trava: nada foi gravado, e a aplicação
-        // pendente é a anterior, que deu certo.
-        let vez = sem_processos_em_paralelo();
+        // pendente é a anterior, que deu certo. A vez dos processos já está
+        // com a pasta da máquina.
         let trava = travar(&contexto).unwrap();
         aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap_err();
         drop(trava);
         assert!(!ficou_pela_metade(&contexto, "teste"));
         sistema.quebrados.insert("liga".to_string());
         let erro = aplicar(&role(), &contexto, &mut sistema, &mut calado()).unwrap_err();
-        drop(vez);
         assert!(matches!(erro, ErroDoExecutor::Comando { .. }), "{erro:?}");
         assert!(ficou_pela_metade(&contexto, "teste"));
         assert!(!ficou_pela_metade(&contexto, "outro"));

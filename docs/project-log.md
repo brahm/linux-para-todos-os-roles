@@ -302,6 +302,41 @@ O primeiro (#9):
   A imagem do Arch roda `pacman -Syu` antes do teste; a escolha para uma
   máquina de verdade sai com a validação do rolê no Arch (R-006).
 
+### 2026-12-10: o catálogo de rolês
+
+O Brahm confirmou D-045 a D-048 e respondeu as perguntas do rolê. O
+segundo pull request da P2 (#10) traz o catálogo:
+
+- `src/catalogo.rs` baixa `roles/lista.toml` e o rolê pedido pelo `curl`
+  e confere a soma SHA-256 antes de interpretar (F-020 a F-023). A regra
+  está em [F-020](specs/F-020-catalogo.md).
+- Comandos novos: `bora lista` e `bora ver ID`. `aplicar`, `conferir` e
+  `menu` aceitam o id de um rolê do catálogo. Um argumento com barra
+  continua sendo uma pasta.
+- Sem o `curl`, o `bora` rodando como root o instala, como o Brahm pediu
+  na D-045. O `curl` roda sem ler o `~/.curlrc`, que com sudo pode ser o
+  de outra conta.
+- `roles/lista.toml` é gerada dos rolês da pasta pelo teste `r004`, que
+  falha quando ela está velha (R-004, `Partial` até o primeiro rolê).
+- Os testes do executor falhavam 7 em 300 vezes também na `main`. O #8
+  pôs na vez dos processos só alguns testes que pegam a trava de novo, e
+  quase todos os do executor aplicam e desfazem. Agora a pasta de cada um
+  deles guarda a vez, e falharam 0 em 300.
+- O conteúdo do rolê mudou com as respostas do Brahm: aplicativos
+  diferentes para GNOME, para Plasma e para quem não quer integração.
+  Isso pede uma condição por passo no formato (D-049), que entra neste
+  mesmo pull request.
+- O rolê Pronto para estudar entra no catálogo, com a escolha de cada
+  aplicativo em [R-001](specs/R-001-pronto-para-estudar.md). O Brahm
+  decidiu que só entra o que está nos repositórios oficiais das quatro
+  distros (D-050): referências, anatomia, circuitos e geometria dinâmica
+  ficaram fora do MVP.
+- O teste em contêiner confere, sem instalar, que cada nome de pacote do
+  rolê existe na distro (`tests/conteiner/nomes.py`). Os nomes do Debian,
+  do Fedora e do Arch só foram conferidos por ele, no CI.
+- Ficou para depois: aplicar o rolê inteiro numa máquina com desktop, em
+  cada distro (C-011 e R-002 a R-006, ainda nesta fase).
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)
@@ -508,6 +543,66 @@ que ninguém testou naquela distro.
 
 **Consequências.** Na P1 e na P2, quem usa outra distro recebe a
 mensagem com as distros validadas. A P5 troca a recusa pelo ajuste.
+
+### D-050: o que entra no Pronto para estudar (2026-12-10)
+
+**Decisão.** Do Brahm, em 2026-12-10: o rolê supõe um ambiente gráfico já
+instalado; só os repositórios oficiais, sem Flatpak no MVP; se uma função
+não está nos repositórios das quatro distros, a função inteira fica fora
+do MVP; a única configuração é o PDF abrir no leitor; 4 GB de memória.
+
+**Por quê.** Um rolê que só funciona em parte das distros quebra a
+promessa de validar cada uma (D-032), e o Flatpak traz outra fonte de
+pacotes para conferir e desfazer.
+
+**Consequências.** Zotero, Z-Anatomy, SimulIDE, GeoGebra, Joplin e Planify
+ficam fora. Voltam quando o Flatpak entrar. A lista de cada desktop está em
+[R-001](specs/R-001-pronto-para-estudar.md), e o CI confere os nomes.
+
+### D-049: passos por desktop e por distro (2026-12-10, confirmada)
+
+**Decisão.** Um passo pode ter `quando = { desktop = [...], distros =
+[...] }`. O `bora` acha o GNOME ou o Plasma pelas sessões instaladas,
+pergunta se a pessoa prefere os aplicativos feitos para ele, e o rolê
+perde os passos que não valem antes da revisão.
+
+**Por quê.** O Brahm pediu que o Pronto para estudar pergunte se a pessoa
+prefere aplicativos que se integram ao desktop, com GTK4 e libadwaita no
+GNOME, Qt6 no Plasma e os mais populares nos outros casos. A condição por
+distro cobre o que muda entre versões, como o Papers, que não existe no
+Ubuntu 24.04, e o Firefox, que no Debian se chama `firefox-esr`. Tirar
+os passos antes da revisão deixa o executor e o registro como estavam.
+
+**Consequências.** O esquema ganhou `Quando` e `Desktop`. O `conferir`
+pergunta o desktop de novo, e sem terminal a resposta é não; o atalho
+está marcado no código.
+
+**Confirmação.** O Brahm confirmou em 2026-12-10: "no mvp d-049 vale".
+Para quando a regra não servir (outro desktop, outra distro), ele quer
+que o `bora` gere um prompt ou fale com um agente, e que o modelo devolva
+o rolê adaptado no formato do rolê. Isso é o ajuste com IA, já planejado
+em F-050 a F-053 (P5) e F-061 (P6), com a resposta tratada como dado não
+confiável (D-025).
+
+### D-045 a D-048: a rede, o catálogo, o binário e a versão de teste (2026-12-10)
+
+**Decisões.** O agente as propôs no começo da P2, e o Brahm confirmou as
+quatro em 2026-12-10. Na D-045 ele acrescentou: "bora precisa verificar
+se o curl está instalado antes e instalar se precisar, e em seguida
+segue executando o comando".
+
+**Por quê.** O `curl` já está em quase toda distro e é o que o script de
+instalação usa; uma biblioteca de rede e TLS em Rust traria dezenas de
+dependências para um binário que roda como root (D-045). A lista no
+próprio repositório passa pelo mesmo CI e pela mesma revisão que o
+código (D-026, D-046). Um binário estático roda igual nas quatro
+distros, e o `cosign` confere a atestação do GitHub sem pedir login
+(D-047). A tag da versão de teste é um passo que só o Brahm dá (D-048).
+
+**Consequências.** O `bora` ganhou a dependência `sha2`, para a soma
+dos rolês e do binário. Sem `curl` e sem root, o `bora` pede para rodar
+com `sudo`. O `cosign` vira mais uma coisa baixada na instalação, com a
+versão e a soma fixas no script.
 
 ### D-044: o pacote de que outro depende fica, com aviso (2026-12-09)
 

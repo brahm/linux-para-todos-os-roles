@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors
+# SPDX-License-Identifier: 0BSD
+
+# A lista do catálogo oficial (R-004, D-046), gerada dos rolês desta
+# pasta. Não edite à mão: rode BORA_ATUALIZAR_LISTA=1 cargo test r004
+# depois de mudar um rolê, e o teste confere a cópia a cada pull request.
+
+formato = 1
+
+[[roles]]
+id = "pronto-para-estudar"
+nome = "Pronto para estudar"
+resumo = "Escritório, PDF, anotações, calculadora, mapas, astronomia, imagem, Python e vídeo para a escola ou a faculdade"
+sha256 = "db6c43732f7eab8064f0d2119c2943160f9f69fbe91adfb1e3e82952b3f8d1b7"

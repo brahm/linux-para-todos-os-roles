@@ -14,6 +14,20 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
+* Added: O rolê Pronto para estudar, com aplicativos para o GNOME, para o
+  Plasma ou os mais populares, só dos repositórios oficiais. O CI confere
+  que cada pacote existe nas cinco distros. (#10)
+* Added: Um passo do rolê pode valer só num desktop ou numa distro. O
+  `bora` acha o GNOME ou o Plasma e pergunta se a pessoa prefere os
+  aplicativos feitos para ele. (#10)
+* Added: O catálogo oficial de rolês, na pasta `roles/`. O `bora lista`
+  mostra os rolês, o `bora ver` mostra um deles e se serve na máquina, e
+  `aplicar`, `conferir` e `menu` aceitam o id de um rolê do catálogo. Cada
+  rolê só é usado depois de a soma SHA-256 conferir. (#10)
+* Added: Sem o `curl`, o `bora` rodando com sudo o instala antes de
+  baixar o catálogo. (#10)
+* Fixed: Os testes do motor falhavam às vezes, quando um teste que aplica
+  e desfaz rodava junto com um que cria processos. (#10)
 * Added: A cada pull request, o CI aplica, confere e desfaz de verdade um
   rolê de teste num contêiner do Ubuntu 24.04 e 26.04, do Debian 13, do
   Fedora 45 e do Arch. (#9)

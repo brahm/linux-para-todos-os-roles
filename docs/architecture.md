@@ -4,8 +4,8 @@ Como o Linux para todos os rolês é construído, para quem vai mexer nele.
 Esta página é o documento próprio do diagrama de arquitetura (D-016): ela
 é atualizada na mesma mudança que cria, divide ou junta uma parte.
 
-Estado em 2026-12-09: o `bora` tem seis partes construídas, `cli`,
-`menus`, `inventario`, `role`, `executor` e `arquivos`. As outras estão
+Estado em 2026-12-10: o `bora` tem sete partes construídas, `cli`,
+`menus`, `inventario`, `role`, `catalogo`, `executor` e `arquivos`. As outras estão
 planejadas, cada uma com a fase do [roteiro](roadmap.md) em que nasce.
 
 ## O diagrama
@@ -62,7 +62,7 @@ flowchart TB
     inventario -.->|"só leitura"| maquina
 
     classDef planejada stroke-dasharray: 5 5
-    class catalogo,ajuste,mcp,atualizacao,instalador planejada
+    class ajuste,mcp,atualizacao,instalador planejada
 ```
 
 ## As partes
@@ -78,7 +78,7 @@ vale para o código da parte; os testes podem usar o que precisarem.
 | `role` | O formato do rolê: lê o manifesto, valida pelo esquema e recusa o que foge dele, e diz se a máquina atende ao rolê (D-031) | nenhuma | P1, construída |
 | `executor` | Roda as três operações de um rolê e mantém o registro que permite desfazer | `role`, `arquivos` | P1, construída |
 | `arquivos` | Toda escrita em disco feita em nome de um rolê ou da atualização do `bora`, com a checagem de links simbólicos | nenhuma | P1, construída |
-| `catalogo` | Baixa a lista de rolês e o rolê pedido do repositório oficial, e a versão nova do `bora` para a `atualizacao`, e confere a integridade | `role` | P2 |
+| `catalogo` | Baixa a lista de rolês e o rolê pedido do repositório oficial pelo `curl` (D-045, D-046), e a versão nova do `bora` para a `atualizacao`, e confere a integridade | `role` | P2, construída a parte dos rolês |
 | `atualizacao` | Verifica se existe versão nova do `bora` e, a pedido, troca o binário por ela, depois de conferir a soma de verificação e a atestação de origem (D-033, D-036, D-038) | `catalogo`, `arquivos` | P2 |
 | `ajuste` | Monta o prompt, lê a resposta do modelo, valida e mostra a diferença | `role`, `inventario` | P5 |
 | `mcp` | Servidor MCP local, que leva o prompt ao agente e traz a resposta | `ajuste` | P6 |
@@ -87,7 +87,7 @@ Fora do binário:
 
 | Parte | O que é | Onde |
 | --- | --- | --- |
-| Catálogo de rolês | Os rolês e a lista com a soma de verificação de cada um (D-026) | Uma pasta própria deste repositório, criada em P2 |
+| Catálogo de rolês | Os rolês e a lista com a soma de verificação de cada um (D-026, D-046) | `roles/`, com `roles/lista.toml` gerada e conferida pelo teste `r004` |
 | Script de instalação | Baixa a versão publicada do `bora`, confere a soma de verificação e a atestação de origem, e instala (D-033, D-036) | Criado em P2; a especificação dele diz de onde é servido |
 | Site | Páginas estáticas, montadas por `site/montar.sh` e publicadas no GitHub Pages (D-007, D-022) | `site/` |
 | Painel | A página de progresso, gerada por `scripts/dashboard.py` e publicada em `/painel/` | `docs/dashboard/` e `scripts/` |
@@ -145,8 +145,8 @@ troca o binário depois de a soma de verificação e a atestação de origem
 conferirem. O script de instalação faz a mesma conferência na primeira
 vez, quando ainda não existe um `bora` na máquina.
 
-Hoje existem os passos 1, 2, 4 e 5, com o rolê lido de uma pasta no
-lugar do catálogo. O passo 2 lê o inventário básico: a distro, a
+Hoje existem os passos 1 a 5. O rolê vem do catálogo, ou de uma pasta
+quando o argumento tem barra. O passo 2 lê o inventário básico: a distro, a
 arquitetura, o kernel, a memória e o disco livre.
 
 ## Extensões de padrões

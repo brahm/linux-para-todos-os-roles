@@ -132,6 +132,25 @@ pub struct Pessoa {
     pub pasta: PathBuf,
 }
 
+/// As sessões gráficas instaladas: o nome de cada arquivo `.desktop` de
+/// `/usr/share/xsessions` e `/usr/share/wayland-sessions`, sem a extensão,
+/// em ordem. Vazio numa máquina sem ambiente gráfico. Uma pasta que não
+/// existe ou não abre conta como vazia: o inventário só olha.
+pub fn sessoes() -> Vec<String> {
+    let mut nomes: Vec<String> = ["/usr/share/xsessions", "/usr/share/wayland-sessions"]
+        .iter()
+        .filter_map(|pasta| fs::read_dir(pasta).ok())
+        .flatten()
+        .filter_map(|entrada| {
+            let nome = entrada.ok()?.file_name().into_string().ok()?;
+            nome.strip_suffix(".desktop").map(str::to_string)
+        })
+        .collect();
+    nomes.sort();
+    nomes.dedup();
+    nomes
+}
+
 /// Diz se o `bora` roda como root.
 pub fn e_root() -> bool {
     rustix::process::geteuid().is_root()

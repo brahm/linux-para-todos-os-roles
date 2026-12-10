@@ -1,0 +1,167 @@
+# SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors
+# SPDX-License-Identifier: 0BSD
+
+# O primeiro rolê do catálogo, o MVP (D-001, R-001 a R-006). A escolha de
+# cada aplicativo e o porquê estão em docs/specs/R-001-pronto-para-estudar.md.
+# Depois de mudar este arquivo: BORA_ATUALIZAR_LISTA=1 cargo test r004.
+formato = 1
+id = "pronto-para-estudar"
+nome = "Pronto para estudar"
+resumo = "Escritório, PDF, anotações, calculadora, mapas, astronomia, imagem, Python e vídeo para a escola ou a faculdade"
+descricao = """
+O que faz: instala o básico para qualquer curso da escola ou da faculdade,
+sem focar numa matéria. Tem pacote de escritório em português com corretor
+ortográfico, leitor de PDF, um caderno para escrever à mão em cima do PDF,
+notas, tarefas, mapas mentais, calculadora, gráficos de funções, a
+Wikipédia sem internet, um planetário, mapas e globo, editores de imagem e
+de vetor, um editor de Python para quem está começando e um tocador de
+vídeo para as aulas gravadas. O PDF passa a abrir no leitor instalado.
+
+Como faz: só com os repositórios oficiais da sua distro, sem Flatpak e sem
+fonte de terceiros. Se a máquina tem o GNOME ou o Plasma, o bora pergunta
+se você prefere aplicativos feitos para ele: no GNOME, os de GTK4 e
+libadwaita; no Plasma, os de Qt6. Se não preferir, ou se usa outro
+desktop ou um gerenciador de janelas como o niri ou o Hyprland, ficam os
+aplicativos mais populares de cada função.
+
+Por quê: o rolê supõe que a máquina já tem um ambiente gráfico, e não
+instala um. Navegador, escritório, anotação à mão, Wikipédia offline,
+astronomia, imagem, vetor e Python ficam iguais nos três casos porque não
+existe alternativa à altura feita para cada desktop. O Ubuntu já vem com o
+Firefox, e por isso o rolê não mexe nele lá.
+
+Desfazer remove só o que o rolê instalou e devolve a configuração do PDF
+como era.
+"""
+distros = [
+    { id = "ubuntu", versao = "24.04" },
+    { id = "ubuntu", versao = "26.04" },
+    { id = "debian", versao = "13" },
+    { id = "fedora", versao = "45" },
+    { id = "arch" },
+]
+requisitos = { arquiteturas = ["x86_64"], memoria_mib = 4096, disco_mib = 10240 }
+
+# --- O que vale para todo mundo.
+# Uma função só entra se as quatro distros têm um aplicativo para ela nos
+# repositórios oficiais (decisão do Brahm). Por isso ficam fora do MVP as
+# referências (Zotero), a anatomia (Z-Anatomy), os circuitos (SimulIDE) e
+# a geometria dinâmica (GeoGebra).
+
+[[passos]]
+tipo = "pacotes"
+descricao = "Instala o Firefox"
+dnf = ["firefox"]
+pacman = ["firefox"]
+quando = { distros = [{ id = "fedora", versao = "45" }, { id = "arch" }] }
+
+[[passos]]
+tipo = "pacotes"
+descricao = "Instala o Firefox ESR, o Firefox do Debian"
+apt = ["firefox-esr"]
+quando = { distros = [{ id = "debian", versao = "13" }] }
+
+[[passos]]
+tipo = "pacotes"
+descricao = "Instala o LibreOffice em português, com o corretor ortográfico"
+apt = ["libreoffice-writer", "libreoffice-calc", "libreoffice-impress", "libreoffice-l10n-pt-br", "hunspell-pt-br"]
+dnf = ["libreoffice-writer", "libreoffice-calc", "libreoffice-impress", "libreoffice-langpack-pt-BR", "hunspell-pt"]
+# O Arch só tem o dicionário pt-BR no AUR, fora dos repositórios oficiais.
+pacman = ["libreoffice-fresh", "libreoffice-fresh-pt-br"]
+
+[[passos]]
+tipo = "pacotes"
+descricao = "Instala as fontes compatíveis com as do Office"
+apt = ["fonts-liberation", "fonts-crosextra-carlito", "fonts-crosextra-caladea"]
+dnf = ["liberation-fonts-all", "google-carlito-fonts", "google-crosextra-caladea-fonts"]
+pacman = ["ttf-liberation", "ttf-carlito", "ttf-caladea"]
+
+[[passos]]
+tipo = "pacotes"
+descricao = "Instala o Xournal++, a Wikipédia offline, o planetário, o GIMP, o Inkscape e o editor de Python"
+apt = ["xournalpp", "kiwix", "stellarium", "gimp", "inkscape", "thonny"]
+dnf = ["xournalpp", "kiwix-desktop", "stellarium", "gimp", "inkscape", "thonny"]
+# O Arch não tem o Thonny nos repositórios oficiais; o Geany roda Python com F5.
+pacman = ["xournalpp", "kiwix-desktop", "stellarium", "gimp", "inkscape", "geany"]
+
+# --- Sem preferência de desktop, ou outro desktop: os mais populares.
+# Notas e tarefas usam os mesmos do GNOME, que rodam em qualquer desktop:
+# o Joplin e o Planify, os mais populares, não estão nos repositórios. O
+# Iotas e o Errands ficaram de fora porque o Fedora não os tem.
+
+[[passos]]
+tipo = "pacotes"
+descricao = "Instala o Okular, notas, o Parley (flashcards), tarefas, o VYM (mapa mental), o Qalculate!, o KmPlot, o Marble e o VLC"
+apt = ["okular", "gnote", "parley", "endeavour", "vym", "qalculate-gtk", "kmplot", "marble", "vlc"]
+dnf = ["okular", "gnote", "parley", "gnome-todo", "vym", "qalculate-gtk", "kmplot", "marble", "vlc"]
+pacman = ["okular", "gnote", "parley", "endeavour", "vym", "qalculate-gtk", "kmplot", "marble", "vlc"]
+quando = { desktop = ["outro"] }
+
+# --- GNOME: GTK4 e libadwaita.
+
+[[passos]]
+tipo = "pacotes"
+descricao = "Instala os aplicativos do GNOME: PDF, notas, flashcards, tarefas, calculadora, gráficos, mapas e vídeo"
+apt = ["papers", "gnote", "parley", "endeavour", "gnome-calculator", "kmplot", "gnome-maps", "celluloid", "libreoffice-gtk3"]
+dnf = ["papers", "gnote", "parley", "gnome-todo", "gnome-calculator", "kmplot", "gnome-maps", "celluloid", "libreoffice-gtk3"]
+pacman = ["papers", "gnote", "parley", "endeavour", "gnome-calculator", "kmplot", "gnome-maps", "celluloid"]
+quando = { desktop = ["gnome"], distros = [{ id = "ubuntu", versao = "26.04" }, { id = "debian", versao = "13" }, { id = "fedora", versao = "45" }, { id = "arch" }] }
+
+[[passos]]
+tipo = "pacotes"
+descricao = "Instala os aplicativos do GNOME no Ubuntu 24.04, que ainda não tem o Papers"
+apt = ["evince", "gnote", "parley", "endeavour", "gnome-calculator", "kmplot", "gnome-maps", "celluloid", "libreoffice-gtk3"]
+quando = { desktop = ["gnome"], distros = [{ id = "ubuntu", versao = "24.04" }] }
+
+[[passos]]
+tipo = "pacotes"
+descricao = "Instala o Minder (mapa mental)"
+apt = ["minder"]
+pacman = ["minder"]
+quando = { desktop = ["gnome"], distros = [{ id = "ubuntu", versao = "24.04" }, { id = "ubuntu", versao = "26.04" }, { id = "debian", versao = "13" }, { id = "arch" }] }
+
+[[passos]]
+tipo = "pacotes"
+descricao = "Instala o VYM (mapa mental), porque o Fedora não tem o Minder"
+dnf = ["vym"]
+quando = { desktop = ["gnome"], distros = [{ id = "fedora", versao = "45" }] }
+
+# --- Plasma: Qt6.
+
+[[passos]]
+tipo = "pacotes"
+descricao = "Instala os aplicativos do Plasma: PDF, notas, flashcards, tarefas, mapa mental, matemática, mapas e vídeo"
+apt = ["okular", "marknote", "parley", "korganizer", "vym", "qalculate-qt", "kalgebra", "kmplot", "marble", "haruna", "libreoffice-qt6"]
+dnf = ["okular", "marknote", "parley", "korganizer", "vym", "qalculate-qt", "kalgebra", "kmplot", "marble", "haruna", "libreoffice-kf6"]
+pacman = ["okular", "marknote", "parley", "korganizer", "vym", "qalculate-qt", "kalgebra", "kmplot", "marble", "haruna"]
+quando = { desktop = ["plasma"], distros = [{ id = "ubuntu", versao = "26.04" }, { id = "debian", versao = "13" }, { id = "fedora", versao = "45" }, { id = "arch" }] }
+
+[[passos]]
+tipo = "pacotes"
+descricao = "Instala os aplicativos do Plasma no Ubuntu 24.04, que ainda não tem o Marknote nem o Qalculate! em Qt"
+apt = ["okular", "kjots", "parley", "korganizer", "vym", "kcalc", "kalgebra", "kmplot", "marble", "haruna", "libreoffice-qt6"]
+quando = { desktop = ["plasma"], distros = [{ id = "ubuntu", versao = "24.04" }] }
+
+# --- O PDF abre no leitor instalado. O /etc/xdg/mimeapps.list vale para
+# todas as contas e perde para a escolha que cada pessoa já tiver feito.
+
+[[passos]]
+tipo = "arquivo"
+descricao = "Abre o PDF no Papers"
+caminho = "/etc/xdg/mimeapps.list"
+conteudo = "[Default Applications]\napplication/pdf=org.gnome.Papers.desktop\n"
+quando = { desktop = ["gnome"], distros = [{ id = "ubuntu", versao = "26.04" }, { id = "debian", versao = "13" }, { id = "fedora", versao = "45" }, { id = "arch" }] }
+
+[[passos]]
+tipo = "arquivo"
+descricao = "Abre o PDF no Evince"
+caminho = "/etc/xdg/mimeapps.list"
+conteudo = "[Default Applications]\napplication/pdf=org.gnome.Evince.desktop\n"
+quando = { desktop = ["gnome"], distros = [{ id = "ubuntu", versao = "24.04" }] }
+
+[[passos]]
+tipo = "arquivo"
+descricao = "Abre o PDF no Okular"
+caminho = "/etc/xdg/mimeapps.list"
+conteudo = "[Default Applications]\napplication/pdf=org.kde.okular.desktop\n"
+quando = { desktop = ["plasma", "outro"] }

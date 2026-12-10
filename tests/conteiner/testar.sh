@@ -49,6 +49,7 @@ echo "== Aplicar"
 tem_tree || falhar "o tree não foi instalado"
 [ -f /etc/bora-teste.conf ] || falhar "o arquivo não foi escrito"
 [ -d /var/tmp/bora-teste ] || falhar "o comando não rodou"
+[ -e /etc/bora-teste-gnome.conf ] && falhar "o passo do GNOME valeu sem GNOME"
 
 echo "== Conferir"
 "$bora" conferir "$roles/conteiner"
@@ -66,5 +67,45 @@ fi
 
 echo "== Nada mais a desfazer"
 "$bora" desfazer --sim
+
+echo "== Os nomes de pacote do Pronto para estudar existem nesta distro (R-001)"
+# O todas.sh escreve em /nomes a lista de cada distro, com nomes.py. Só
+# confere o nome exato, como o bora faz antes de instalar; não instala.
+# O Arch não tem versão no rolê, mas a imagem traz um VERSION_ID.
+nomes=/nomes/$ID-${VERSION_ID:-}.txt
+[ -f "$nomes" ] || nomes=/nomes/$ID.txt
+[ -f "$nomes" ] || falhar "não achei a lista de nomes de $ID em /nomes"
+case "$ID" in
+    ubuntu | debian)
+        ficha() { apt-cache show --no-all-versions "$1" 2>/dev/null | grep -Fqx "Package: $1"; }
+        procurar() { apt-cache search --names-only "$1" | cut -d' ' -f1; }
+        ;;
+    fedora)
+        ficha() { dnf info --quiet "$1" 2>/dev/null | grep -Eqx "Name +: $1"; }
+        procurar() { dnf repoquery --quiet --qf '%{name}\n' "*$1*" 2>/dev/null; }
+        ;;
+    arch)
+        ficha() { pacman -Si "$1" 2>/dev/null | grep -Eqx "Name +: $1"; }
+        procurar() { pacman -Ssq "$1"; }
+        ;;
+    *) falhar "distro sem gerenciador conhecido: $ID" ;;
+esac
+# Os nomes parecidos com um que falta: os que contêm o nome inteiro ou um
+# pedaço dele com quatro letras ou mais. Ajudam a achar o nome certo sem
+# acesso aos repositórios da distro.
+parecidos() {
+    for pedaco in "$1" $(echo "$1" | tr '_.-' '   '); do
+        # O || true: sem achar nada, a busca sai com erro, e o set -e pararia.
+        [ ${#pedaco} -lt 4 ] || procurar "$pedaco" 2>/dev/null || true
+    done | awk '!visto[$0]++' | head -60 | tr '\n' ' '
+}
+faltam=""
+while read -r nome; do
+    if ! ficha "$nome" </dev/null; then
+        faltam="$faltam $nome"
+        echo "falta $nome; parecidos: $(parecidos "$nome" </dev/null)"
+    fi
+done <"$nomes"
+[ -z "$faltam" ] || falhar "estes pacotes não existem em $PRETTY_NAME:$faltam"
 
 echo "== Tudo certo em $PRETTY_NAME"

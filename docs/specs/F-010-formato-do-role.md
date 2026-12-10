@@ -60,6 +60,21 @@ desfazer não depende de alguém ter escrito um roteiro de volta certo.
 | `arquivo` | Guarda o arquivo que existia e escreve o novo, inteiro | O arquivo existe, com o conteúdo e as permissões do rolê | Devolve o arquivo que existia, ou apaga o que o passo criou |
 | `comando` | Roda `aplicar` | `conferir` sai com 0 | Roda `desfazer` |
 
+Um passo pode ter `quando`, que diz em que desktop e em que distro ele
+vale (D-049). O `bora` descobre o desktop pelas sessões instaladas e
+pergunta se a pessoa prefere os aplicativos feitos para ele; quem não
+prefere, ou não usa GNOME nem Plasma, fica com `outro`. Antes da revisão,
+o rolê perde os passos que não valem, e a numeração e o registro são os
+do rolê que sobra.
+
+```toml
+[[passos]]
+tipo = "pacotes"
+descricao = "Instala o leitor de PDF do GNOME"
+apt = ["papers"]
+quando = { desktop = ["gnome"], distros = [{ id = "ubuntu", versao = "26.04" }] }
+```
+
 Os pacotes têm o nome em cada gerenciador, `apt`, `dnf` e `pacman`,
 porque o mesmo programa muda de nome entre as famílias (D-032). Um
 comando é uma lista, o programa e os argumentos, e nunca passa por um
@@ -82,6 +97,17 @@ revisão antes de aplicar mostra isso por inteiro.
   tabulação.
 - AC-7. Um manifesto maior que 2 MiB, fora de UTF-8 ou que não é TOML é
   recusado sem derrubar o `bora`.
+- AC-9. Um passo com `quando` só vale se o desktop escolhido está em
+  `desktop` e a distro da máquina está em `distros`; uma lista que fica
+  de fora não restringe. Um `quando` sem nenhuma das duas listas, um
+  desktop desconhecido ou uma distro fora das regras é recusado. Um passo
+  de pacotes de outra distro não pede os nomes do gerenciador desta.
+- AC-10. O desktop vem das sessões de `/usr/share/xsessions` e
+  `/usr/share/wayland-sessions`: `gnome*` e `ubuntu*` são o GNOME,
+  `plasma*` é o Plasma. Com um deles, o `bora` pergunta se a pessoa
+  prefere os aplicativos feitos para ele (`--sim` responde que sim); com
+  os dois, pergunta qual (com `--sim`, fica `outro`); sem nenhum, fica
+  `outro` sem perguntar. Um rolê sem passo por desktop não pergunta.
 - AC-8. `bora esquema` mostra o esquema em JSON Schema (draft 2020-12),
   gerado dos mesmos tipos que leem o manifesto, e a cópia em
   [esquema-do-role.json](esquema-do-role.json) é conferida contra o
@@ -106,6 +132,7 @@ revisão antes de aplicar mostra isso por inteiro.
 | `conteudo` | Até 1 MiB |
 | `modo` | Até `0o777`, sem setuid, setgid nem sticky; `0o644` quando ausente |
 | `aplicar`, `conferir`, `desfazer` | O programa e até 100 argumentos, sem caractere de controle |
+| `quando` | Ao menos uma das listas; `desktop` com `gnome`, `plasma` ou `outro`; `distros` com a regra de `distros` |
 
 ## Fora deste item
 
@@ -118,8 +145,8 @@ revisão antes de aplicar mostra isso por inteiro.
 
 ## Como é conferido
 
-Os testes de `src/role.rs` (`f010_`, `f011_`, `f018_`) cobrem AC-1 a
-AC-8, com entradas quebradas e aleatórias; os de `tests/cli.rs` leem um
+Os testes de `src/role.rs` (`f010_`, `f011_`, `f018_`, `d049_`) cobrem
+AC-1 a AC-10, com entradas quebradas e aleatórias; os de `tests/cli.rs` leem um
 rolê fora do formato do disco e o esquema pelo binário.
 
 ## O que foi assumido
@@ -128,6 +155,10 @@ rolê fora do formato do disco e o esquema pelo binário.
   e o `bora` ganha as dependências que fazem isso (D-039).
 - Os passos são de três tipos que sabem desfazer, e o comando não passa
   por shell (D-040).
+- Um passo vale por desktop e por distro com `quando`, e o desktop vem
+  das sessões instaladas e da resposta da pessoa (D-049, confirmada pelo Brahm). O
+  `conferir` pergunta o desktop de novo; sem terminal, a resposta é não
+  (atalho marcado em `src/cli.rs`).
 
 ## Perguntas para o Brahm
 
