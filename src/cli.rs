@@ -38,9 +38,8 @@ pub enum Comando {
     Inventario,
     /// Mostra o esquema do rolê em JSON Schema (F-018).
     Esquema,
-    /// Aplica o rolê (F-012): o id de um rolê do catálogo, ou uma pasta ou
-    /// um manifesto, quando tem barra (sem barra é id; com barra, caminho). `sim`
-    /// pula a confirmação.
+    /// Aplica o rolê (F-012): sem barra, o id de um rolê do catálogo; com
+    /// barra, uma pasta ou um manifesto. `sim` pula a confirmação.
     Aplicar {
         caminho: PathBuf,
         sim: bool,
