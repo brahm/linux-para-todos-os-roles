@@ -27,7 +27,7 @@ F-043	Inventário	Inventário dos serviços instalados e do estado de cada um (D
 F-044	Inventário	Inventário da configuração de rede (D-003)	In	Missing	-	P4	-
 F-045	Inventário	Gravar o inventário num arquivo, com a versão do formato (D-003)	In	Missing	-	P4	-
 F-046	Inventário	Resumo do inventário sem dados sensíveis, para entrar no prompt de ajuste	In	Missing	-	P4	Fronteira 8 de docs/architecture.md
-F-050	Ajuste com IA	Gerar o prompt de ajuste: o contexto do inventário, o rolê e o formato da resposta (D-005)	In	Missing	-	P5	-
+F-050	Ajuste com IA	Gerar o prompt de ajuste: o contexto do inventário, o rolê e o formato da resposta (D-005)	In	Missing	-	P5	Inclui adaptar um rolê a um desktop ou uma distro que o quando (D-049) não cobre, com a resposta no formato do rolê (pedido do Brahm, 2026-12-10)
 F-051	Ajuste com IA	Ler a resposta do modelo e validá-la contra o formato, como dado não confiável (D-025)	In	Missing	-	P5	-
 F-052	Ajuste com IA	Caminho manual: mostrar o prompt para copiar e ler a resposta de um arquivo (D-006)	In	Missing	-	P5	-
 F-053	Ajuste com IA	Ajustar o rolê localmente, mostrar a diferença para o original e pedir a confirmação antes de executar (D-025)	In	Missing	-	P5	-

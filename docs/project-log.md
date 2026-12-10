@@ -559,7 +559,7 @@ pacotes para conferir e desfazer.
 ficam fora. Voltam quando o Flatpak entrar. A lista de cada desktop está em
 [R-001](specs/R-001-pronto-para-estudar.md), e o CI confere os nomes.
 
-### D-049: passos por desktop e por distro (2026-12-10, assumida)
+### D-049: passos por desktop e por distro (2026-12-10, confirmada)
 
 **Decisão.** Um passo pode ter `quando = { desktop = [...], distros =
 [...] }`. O `bora` acha o GNOME ou o Plasma pelas sessões instaladas,
@@ -576,6 +576,13 @@ os passos antes da revisão deixa o executor e o registro como estavam.
 **Consequências.** O esquema ganhou `Quando` e `Desktop`. O `conferir`
 pergunta o desktop de novo, e sem terminal a resposta é não; o atalho
 está marcado no código.
+
+**Confirmação.** O Brahm confirmou em 2026-12-10: "no mvp d-049 vale".
+Para quando a regra não servir (outro desktop, outra distro), ele quer
+que o `bora` gere um prompt ou fale com um agente, e que o modelo devolva
+o rolê adaptado no formato do rolê. Isso é o ajuste com IA, já planejado
+em F-050 a F-053 (P5) e F-061 (P6), com a resposta tratada como dado não
+confiável (D-025).
 
 ### D-045 a D-048: a rede, o catálogo, o binário e a versão de teste (2026-12-10)
 
