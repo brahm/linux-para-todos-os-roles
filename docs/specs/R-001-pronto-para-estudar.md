@@ -90,7 +90,7 @@ MVP.
 - O corretor ortográfico pt-BR fica no rolê onde a distro o tem, e o Arch
   fica sem ele, porque só o AUR o tem. Ele é parte do escritório, e não uma
   função à parte; a regra das quatro distros (D-050) tiraria o corretor de
-  todas. O Brahm confirma ou troca.
+  todas. O Brahm confirmou em 2026-12-10 ("manter onde existe").
 - As escolhas da tabela que o Brahm não nomeou, com o motivo de cada uma
   acima (D-050 traz a regra; a lista é desta página).
 
