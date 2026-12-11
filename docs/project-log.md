@@ -388,6 +388,13 @@ aplicativos que a revisão não mostra, pesam no disco e enchem o menu.
 **Consequências.** Um aplicativo que precise de um recomendado para
 funcionar aparece na máquina virtual, e o pacote entra no rolê pelo nome.
 
+**Resultado.** Com a D-051, Debian, Fedora, Arch e Ubuntu 26.04 passaram
+na máquina virtual, e os aplicativos que a revisão não mostrava sumiram do
+Debian. No Ubuntu 24.04 o Celluloid caiu porque o desktop mínimo do teste
+ficou sem os drivers do Mesa. Todo desktop de verdade tem esses drivers,
+então o teste passou a instalá-los com o compositor, e nenhum pacote
+entrou no rolê.
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)
