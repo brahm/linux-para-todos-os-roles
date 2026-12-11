@@ -45,9 +45,16 @@ echo "== O desktop do perfil: o compositor e a sessão, que é o que o bora olha
 case "$ID" in
     fedora) xwayland=xorg-x11-server-Xwayland ;;
     arch) xwayland=xorg-xwayland ;;
-    # Os drivers do Mesa vêm em todo desktop de verdade; aqui, sem eles, o
-    # Celluloid cai ao abrir o vídeo pela GPU.
-    *) xwayland="xwayland libgl1-mesa-dri" ;;
+    # Os drivers de vídeo por hardware (VA-API e, onde ainda existe, VDPAU)
+    # vêm em todo desktop do Ubuntu e do Debian, pelos recomendados do
+    # libva2 e do libvdpau1. Sem eles, o Celluloid do Ubuntu 24.04 cai ao
+    # procurar a decodificação por GPU. O Ubuntu 26.04 não tem mais o VDPAU.
+    *)
+        xwayland="xwayland va-driver-all"
+        if apt-cache show vdpau-driver-all >/dev/null 2>&1; then
+            xwayland+=" vdpau-driver-all"
+        fi
+        ;;
 esac
 case "$perfil-$ID" in
     gnome-fedora) instalar gnome-shell gnome-session-wayland-session xdg-utils $xwayland ;;
