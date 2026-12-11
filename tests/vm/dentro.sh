@@ -45,14 +45,16 @@ echo "== O desktop do perfil: o compositor e a sessão, que é o que o bora olha
 case "$ID" in
     fedora) xwayland=xorg-x11-server-Xwayland ;;
     arch) xwayland=xorg-xwayland ;;
-    *) xwayland=xwayland ;;
+    # Os drivers do Mesa vêm em todo desktop de verdade; aqui, sem eles, o
+    # Celluloid cai ao abrir o vídeo pela GPU.
+    *) xwayland="xwayland libgl1-mesa-dri" ;;
 esac
 case "$perfil-$ID" in
-    gnome-fedora) instalar gnome-shell gnome-session-wayland-session xdg-utils "$xwayland" ;;
-    gnome-*) instalar gnome-shell gnome-session xdg-utils "$xwayland" ;;
-    plasma-arch) instalar kwin plasma-workspace xdg-utils "$xwayland" ;;
-    plasma-*) instalar kwin-wayland plasma-workspace xdg-utils "$xwayland" ;;
-    outro-*) instalar weston xdg-utils "$xwayland" ;;
+    gnome-fedora) instalar gnome-shell gnome-session-wayland-session xdg-utils $xwayland ;;
+    gnome-*) instalar gnome-shell gnome-session xdg-utils $xwayland ;;
+    plasma-arch) instalar kwin plasma-workspace xdg-utils $xwayland ;;
+    plasma-*) instalar kwin-wayland plasma-workspace xdg-utils $xwayland ;;
+    outro-*) instalar weston xdg-utils $xwayland ;;
 esac
 
 ls /usr/share/applications >/tmp/antes.txt
