@@ -40,12 +40,19 @@ case "$ID" in
 esac
 
 echo "== O desktop do perfil: o compositor e a sessão, que é o que o bora olha"
+# O Xwayland também, como numa sessão de verdade: o GIMP 2, o Tk do Thonny
+# e outros só falam X11.
+case "$ID" in
+    fedora) xwayland=xorg-x11-server-Xwayland ;;
+    arch) xwayland=xorg-xwayland ;;
+    *) xwayland=xwayland ;;
+esac
 case "$perfil-$ID" in
-    gnome-fedora) instalar gnome-shell gnome-session-wayland-session xdg-utils ;;
-    gnome-*) instalar gnome-shell gnome-session xdg-utils ;;
-    plasma-arch) instalar kwin plasma-workspace xdg-utils ;;
-    plasma-*) instalar kwin-wayland plasma-workspace xdg-utils ;;
-    outro-*) instalar weston xdg-utils ;;
+    gnome-fedora) instalar gnome-shell gnome-session-wayland-session xdg-utils "$xwayland" ;;
+    gnome-*) instalar gnome-shell gnome-session xdg-utils "$xwayland" ;;
+    plasma-arch) instalar kwin plasma-workspace xdg-utils "$xwayland" ;;
+    plasma-*) instalar kwin-wayland plasma-workspace xdg-utils "$xwayland" ;;
+    outro-*) instalar weston xdg-utils "$xwayland" ;;
 esac
 
 ls /usr/share/applications >/tmp/antes.txt
@@ -62,16 +69,32 @@ novos=$(comm -13 /tmp/antes.txt /tmp/depois.txt | grep '\.desktop$' || true)
 [ -n "$novos" ] || falhar "o rolê não instalou nenhum aplicativo"
 
 echo "== Cada aplicativo novo abre numa sessão Wayland do perfil (AC-2)"
-export WAYLAND_DISPLAY=bora-0 GDK_BACKEND=wayland QT_QPA_PLATFORM=wayland
+# O nome de soquete de sempre: o AppArmor do Ubuntu só deixa um aplicativo
+# confinado, como o Evince, falar com um wayland-N. O X11 vem do Xwayland
+# do compositor, no :0, e o XDG_CURRENT_DESKTOP é o da sessão de verdade,
+# que o LibreOffice usa para escolher entre o GTK e o Qt.
+export WAYLAND_DISPLAY=wayland-0 DISPLAY=:0
 case "$perfil" in
-    gnome) compositor=(gnome-shell --headless --wayland --virtual-monitor 1280x800 --wayland-display "$WAYLAND_DISPLAY") ;;
-    plasma) compositor=(kwin_wayland --virtual --width 1280 --height 800 --socket "$WAYLAND_DISPLAY") ;;
-    outro) compositor=(weston --backend=headless --socket="$WAYLAND_DISPLAY") ;;
+    gnome)
+        export XDG_CURRENT_DESKTOP=GNOME
+        compositor=(gnome-shell --headless --wayland --virtual-monitor 1280x800 --wayland-display "$WAYLAND_DISPLAY")
+        ;;
+    plasma)
+        export XDG_CURRENT_DESKTOP=KDE
+        compositor=(kwin_wayland --virtual --xwayland --width 1280 --height 800 --socket "$WAYLAND_DISPLAY")
+        ;;
+    outro) compositor=(weston --backend=headless --xwayland --socket="$WAYLAND_DISPLAY") ;;
 esac
 # O compositor e os aplicativos usam o barramento de sessão da conta, que
-# o systemd abre no login por SSH.
+# o systemd abre no login por SSH. A imagem do Debian vem sem ele (sem o
+# dbus-user-session), e então o teste abre um.
 : "${XDG_RUNTIME_DIR:?o login não abriu uma sessão do systemd}"
-export DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}
+if [ -S "$XDG_RUNTIME_DIR/bus" ]; then
+    export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
+else
+    DBUS_SESSION_BUS_ADDRESS=$(dbus-daemon --session --fork --print-address=1)
+    export DBUS_SESSION_BUS_ADDRESS
+fi
 "${compositor[@]}" >/tmp/compositor.log 2>&1 &
 compositor_pid=$!
 for _ in $(seq 60); do
@@ -79,6 +102,11 @@ for _ in $(seq 60); do
     sleep 1
 done
 [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] || { tail -30 /tmp/compositor.log; falhar "o compositor não abriu"; }
+for _ in $(seq 30); do
+    [ -S /tmp/.X11-unix/X0 ] && break
+    sleep 1
+done
+[ -S /tmp/.X11-unix/X0 ] || { tail -30 /tmp/compositor.log; falhar "o compositor não abriu o Xwayland no :0"; }
 
 for arquivo in $novos; do
     caminho=/usr/share/applications/$arquivo
@@ -88,9 +116,15 @@ for arquivo in $novos; do
     setsid sh -c "exec $comando" >"/tmp/app-$arquivo.log" 2>&1 &
     pid=$!
     sleep 20
+    # Um aplicativo que se registra no D-Bus pode passar o pedido para a
+    # instância que o barramento abriu e sair: vale se o nome dele tem dono.
+    nome=${arquivo%.desktop}
     if kill -0 "$pid" 2>/dev/null; then
         echo "abriu: $arquivo"
         kill -- "-$pid" 2>/dev/null || true
+    elif busctl --address="$DBUS_SESSION_BUS_ADDRESS" status "$nome" >/dev/null 2>&1; then
+        echo "abriu pelo D-Bus: $arquivo"
+        pkill -f "$nome" 2>/dev/null || true
     else
         wait "$pid" && codigo=0 || codigo=$?
         echo "CAIU: $arquivo (saiu com $codigo): $(tail -5 "/tmp/app-$arquivo.log" | tr '\n' ' ')"
