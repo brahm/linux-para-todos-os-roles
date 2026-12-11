@@ -14,6 +14,8 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
+* Changed: O `bora` instala os pacotes de um rolê sem os recomendados
+  pela distro. (#12)
 * Added: Um workflow sobe uma máquina virtual de cada distro com o desktop
   de verdade, aplica o Pronto para estudar e abre cada aplicativo. (#12)
 * Changed: O `bora conferir` usa o desktop escolhido no `aplicar`, em vez

@@ -1,7 +1,7 @@
 # O Pronto para estudar numa máquina virtual de cada distro, com o desktop
 # do perfil de verdade (C-011, docs/specs/C-011-maquina-virtual.md). Roda
-# quando alguém o chama, antes de uma versão, e quando mudam os scripts dele
-# ou os rolês. Não é um check obrigatório: leva bem mais que o contêiner.
+# quando alguém o chama, antes de uma versão, e quando mudam os scripts dele,
+# os rolês ou o código do bora. Não é um check obrigatório: leva bem mais que o contêiner.
 #
 # Toda action é fixada pelo SHA do commit, com a versão no comentário
 # (D-010).
@@ -13,6 +13,8 @@ on:
     paths:
       - tests/vm/**
       - roles/**
+      - src/**
+      - Cargo.lock
       - .github/workflows/maquina-virtual.yml
 
 permissions:

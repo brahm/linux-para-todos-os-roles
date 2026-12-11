@@ -376,6 +376,18 @@ numa sessão Wayland sem tela e desfaz.
   de documentação do TeX, o visualizador do ImageMagick, o mpv e
   ferramentas de GPS no Arch). Foi ao Brahm como decisão.
 
+### D-051: sem os pacotes recomendados (2026-12-11)
+
+**Decisão.** Do Brahm, no cartão de decisão: o `bora` instala sem os
+recomendados (`--no-install-recommends` no apt,
+`install_weak_deps=False` no dnf).
+
+**Por quê.** A máquina virtual mostrou que os recomendados trazem
+aplicativos que a revisão não mostra, pesam no disco e enchem o menu.
+
+**Consequências.** Um aplicativo que precise de um recomendado para
+funcionar aparece na máquina virtual, e o pacote entra no rolê pelo nome.
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)

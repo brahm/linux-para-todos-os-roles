@@ -26,7 +26,8 @@ antes de uma versão, como [verification.md](../verification.md) pede.
 - O workflow `.github/workflows/maquina-virtual.yml` roda uma máquina por
   distro, com o mesmo perfil do contêiner: GNOME no Ubuntu 24.04 e no
   Fedora, Plasma no Ubuntu 26.04 e no Arch, sem preferência no Debian. Ele
-  roda quando alguém o chama e quando muda um arquivo de `tests/vm/`. Não
+  roda quando alguém o chama e quando mudam `tests/vm/`, `roles/` ou o
+  código do `bora`. Não
   é um check obrigatório de todo pull request, porque leva bem mais que o
   contêiner.
 

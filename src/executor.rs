@@ -924,8 +924,17 @@ fn instalar(
     nomes: &[String],
 ) -> Result<(), ErroDoExecutor> {
     let (argv, ambiente): (&[&str], &[(&str, &str)]) = match gerenciador {
-        Gerenciador::Apt => (&["apt-get", "install", "-y"], AMBIENTE_DO_APT),
-        Gerenciador::Dnf => (&["dnf", "install", "-y"], &[]),
+        // Sem os pacotes recomendados (D-051): o rolê instala o que a
+        // revisão mostra, e não os extras que a distro sugere. O pacman não
+        // instala as dependências opcionais por conta própria.
+        Gerenciador::Apt => (
+            &["apt-get", "install", "-y", "--no-install-recommends"],
+            AMBIENTE_DO_APT,
+        ),
+        Gerenciador::Dnf => (
+            &["dnf", "install", "-y", "--setopt=install_weak_deps=False"],
+            &[],
+        ),
         // shortcut: sem -Sy, a base velha do pacman faz o download falhar; trocar quando o rolê do MVP for validado no Arch (P2), sem nunca usar -Sy sem -u.
         Gerenciador::Pacman => (&["pacman", "-S", "--needed", "--noconfirm"], &[]),
     };
@@ -1206,7 +1215,7 @@ mod testes {
                     self.pacotes.extend(
                         argv[3..]
                             .iter()
-                            .filter(|nome| !fantasmas.contains(*nome))
+                            .filter(|nome| !nome.starts_with('-') && !fantasmas.contains(*nome))
                             .cloned(),
                     );
                 }
@@ -1345,7 +1354,11 @@ desfazer = ["desliga", "servico"]
         // Só o pacote que faltava foi instalado.
         assert_eq!(
             sistema.mudancas,
-            ["apt-get update", "apt-get install -y vim", "liga servico"]
+            [
+                "apt-get update",
+                "apt-get install -y --no-install-recommends vim",
+                "liga servico"
+            ]
         );
         let config = contexto.pasta_pessoal.join(".config/editor/config");
         assert_eq!(std::fs::read_to_string(&config).unwrap(), "novo\n");
@@ -2070,7 +2083,7 @@ desfazer = ["desliga", "servico"]
                     "apt-get update",
                     "apt-cache show --no-all-versions vim",
                     "apt-cache show --no-all-versions git",
-                    "apt-get install -y vim git",
+                    "apt-get install -y --no-install-recommends vim git",
                     "dpkg-query -W -f=${db:Status-Status}\\n vim",
                     "dpkg-query -W -f=${db:Status-Status}\\n git",
                     "dpkg --dry-run --remove vim git",
@@ -2083,7 +2096,7 @@ desfazer = ["desliga", "servico"]
                     "rpm -q --quiet vim",
                     "dnf info --quiet vim",
                     "dnf info --quiet git",
-                    "dnf install -y vim git",
+                    "dnf install -y --setopt=install_weak_deps=False vim git",
                     "rpm -q --quiet vim",
                     "rpm -q --quiet git",
                     "rpm -e --test vim git",

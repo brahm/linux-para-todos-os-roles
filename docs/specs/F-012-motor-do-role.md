@@ -55,7 +55,9 @@ confirmação, para scripts e testes.
   exato (`apt-cache show`, `dnf info`, `pacman -Si`), porque o `apt-get`
   lê como expressão regular um nome com `.` ou `+` que não existe
   (S-011). Depois do install, cada nome precisa estar instalado, ou o
-  passo falha (B-012).
+  passo falha (B-012). O install não traz os pacotes recomendados:
+  `--no-install-recommends` no apt e `--setopt=install_weak_deps=False`
+  no dnf; o pacman já não instala as dependências opcionais (D-051).
 - AC-7. Um arquivo que já existia mantém o dono. Um arquivo que já
   existia com setuid, setgid ou sticky não é trocado, e o passo falha
   antes de mexer nele: o desfazer não devolveria esses bits (B-011). Um
