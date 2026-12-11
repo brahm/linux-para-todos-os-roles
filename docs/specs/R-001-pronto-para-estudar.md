@@ -88,8 +88,9 @@ MVP.
   sessão, e o teste confere que o leitor de PDF do `mimeapps.list` foi
   instalado e saiu no desfazer. Em 2026-12-11 passaram aqui o Ubuntu 24.04
   e o 26.04; os outros, no CI.
-- Falta abrir os aplicativos numa sessão gráfica de verdade: a máquina
-  virtual de cada distro (C-011), antes de uma versão.
+- Na máquina virtual de cada distro (C-011), com o mesmo perfil, cada
+  aplicativo novo abriu numa sessão Wayland do desktop e o PDF abre no
+  leitor do perfil. As cinco passaram em 2026-12-11 (#12).
 
 ## O que foi assumido
 

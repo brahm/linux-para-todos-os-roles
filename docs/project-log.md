@@ -366,6 +366,15 @@ numa sessão Wayland sem tela e desfaz.
   chamado e quando mudam os scripts ou os rolês, pelo tempo que leva.
 - Assumido: "abre e continua aberto por 20 segundos" prova que o
   aplicativo funciona; foto da tela fica de fora.
+- As cinco máquinas passaram depois de três ajustes na sessão de teste,
+  e não no rolê: o Xwayland com a autorização dele (o GIMP 2, o Tk do
+  Thonny e os apps Qt 5 do Ubuntu 24.04 falam X11), o nome de soquete
+  `wayland-0` (o AppArmor do Ubuntu barra o Evince em outro nome) e um
+  barramento de sessão no Debian, cuja imagem vem sem ele.
+- Achado: os pacotes recomendados trazem aplicativos que o rolê não pediu
+  (as Configurações e o KDE Connect no Debian sem preferência, o leitor
+  de documentação do TeX, o visualizador do ImageMagick, o mpv e
+  ferramentas de GPS no Arch). Foi ao Brahm como decisão.
 
 ## Decisões, com os motivos e as consequências
 

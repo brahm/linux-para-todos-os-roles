@@ -10,7 +10,7 @@ C-006	CI	Revisão automática de cada pull request por um modelo que não escrev
 C-007	Registros	Diagrama de arquitetura em documento próprio, linkado no README (D-016)	In	Done	-	P0	docs/architecture.md
 C-008	Marca	A marca do projeto no repositório: instruções, logotipos, ícones e as ferramentas que os geram (D-009, D-027)	In	Done	-	P0	marca/README.md; a cópia foi conferida por tamanho e por sha256 contra a pasta do projeto na defiant
 C-010	CI	Testes do rolê em contêiner, a cada pull request	In	Done	-	P2	Nas quatro distros do MVP (D-032). O job conteiner do checks.yml aplica, confere e desfaz um rolê de teste e o Pronto para estudar inteiro, com um perfil de desktop por imagem, no Ubuntu 24.04 e 26.04, no Debian 13, no Fedora 45 e no Arch (#9, #11)
-C-011	CI	Testes do rolê em máquina virtual	In	Partial	-	P2	docs/specs/C-011-maquina-virtual.md; workflow maquina-virtual.yml, uma máquina por distro com o perfil do contêiner (#12)
+C-011	CI	Testes do rolê em máquina virtual	In	Done	-	P2	docs/specs/C-011-maquina-virtual.md; workflow maquina-virtual.yml, uma máquina por distro com o perfil do contêiner; as cinco passaram em 2026-12-11 (#12)
 C-020	Segurança	Workflow de publicação: binário, somas de verificação e atestação de origem (D-010)	In	Missing	-	P3	-
 C-021	Segurança	Auditoria de segurança padrão do repositório inteiro antes da primeira versão pública (D-024)	In	Missing	-	P3	docs/security/README.md
 C-030	Segurança	Auditoria de segurança padrão antes de liberar o ajuste com IA e o MCP numa versão (D-024)	In	Missing	-	P7	docs/security/README.md
