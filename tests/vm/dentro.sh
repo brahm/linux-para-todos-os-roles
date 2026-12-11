@@ -107,6 +107,14 @@ for _ in $(seq 30); do
     sleep 1
 done
 [ -S /tmp/.X11-unix/X0 ] || { tail -30 /tmp/compositor.log; falhar "o compositor não abriu o Xwayland no :0"; }
+# O Mutter e o KWin protegem o Xwayland com um arquivo de autorização, que
+# numa sessão de verdade chega aos aplicativos pelo XAUTHORITY.
+for _ in $(seq 10); do
+    autorizacao=$(ls -t "$XDG_RUNTIME_DIR"/.mutter-Xwaylandauth.* "$XDG_RUNTIME_DIR"/xauth_* 2>/dev/null | head -1 || true)
+    [ -n "$autorizacao" ] && break
+    sleep 1
+done
+[ -n "$autorizacao" ] && export XAUTHORITY=$autorizacao
 
 for arquivo in $novos; do
     caminho=/usr/share/applications/$arquivo
