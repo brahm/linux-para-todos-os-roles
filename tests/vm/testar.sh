@@ -90,10 +90,9 @@ qemu-system-x86_64 -enable-kvm -cpu host -m 6144 -smp 4 \
     -daemonize -pidfile "$pasta/qemu.pid"
 trap 'kill "$(cat "$pasta/qemu.pid")" 2>/dev/null || true; rm -rf "$pasta"' EXIT
 
-ssh_vm() {
-    ssh -q -i "$pasta/chave" -p $porta -o StrictHostKeyChecking=no \
-        -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 teste@127.0.0.1 "$@"
-}
+ssh_vm=(ssh -q -i "$pasta/chave" -p "$porta" -o StrictHostKeyChecking=no
+    -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 teste@127.0.0.1)
+ssh_vm() { "${ssh_vm[@]}" "$@"; }
 for _ in $(seq 120); do
     ssh_vm true 2>/dev/null && break
     sleep 5
@@ -108,4 +107,9 @@ tar -C . -cf - roles/pronto-para-estudar tests/vm/dentro.sh |
 ssh_vm 'cat > /tmp/bora-vm/bora && chmod 755 /tmp/bora-vm/bora' <target/release/bora
 
 echo "== Rodando o teste dentro da máquina"
-ssh_vm bash /tmp/bora-vm/tests/vm/dentro.sh "$perfil"
+# Um teste que trava falha com o fim do console, em vez de esperar o fim
+# do tempo do job.
+if ! timeout 60m "${ssh_vm[@]}" bash /tmp/bora-vm/tests/vm/dentro.sh "$perfil"; then
+    tail -20 "$pasta/console.log"
+    falhar "o teste dentro da máquina falhou ou passou de 60 minutos"
+fi

@@ -135,7 +135,9 @@ kill "$compositor_pid" 2>/dev/null || true
 
 echo "== O PDF abre no leitor do rolê (AC-3)"
 leitor=$(sed -n 's/^application\/pdf=//p' /etc/xdg/mimeapps.list)
-padrao=$(env -u XDG_CURRENT_DESKTOP xdg-mime query default application/pdf)
+# Fora da sessão de teste, que já fechou: com o DISPLAY de um Xwayland que
+# não existe mais, o xdg-mime fica esperando para sempre.
+padrao=$(env -u XDG_CURRENT_DESKTOP -u DISPLAY -u WAYLAND_DISPLAY timeout 60 xdg-mime query default application/pdf)
 echo "mimeapps.list: $leitor; xdg-mime: $padrao"
 [ "$padrao" = "$leitor" ] || falhar "o xdg-mime diz $padrao, e o rolê escreveu $leitor"
 [ -f "/usr/share/applications/$leitor" ] || falhar "$leitor não foi instalado"
