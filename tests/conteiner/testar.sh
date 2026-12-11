@@ -108,4 +108,36 @@ while read -r nome; do
 done <"$nomes"
 [ -z "$faltam" ] || falhar "estes pacotes não existem em $PRETTY_NAME:$faltam"
 
+# O rolê inteiro, com o perfil de desktop que o todas.sh escolheu para esta
+# imagem (R-002 a R-006). O contêiner não tem desktop: a sessão finge um,
+# que é como o bora o acha (D-049).
+perfil=${BORA_PERFIL:-}
+if [ -n "$perfil" ]; then
+    echo "== O Pronto para estudar inteiro, com o perfil $perfil"
+    case "$perfil" in
+        gnome | plasma)
+            mkdir -p /usr/share/wayland-sessions
+            echo '[Desktop Entry]' >"/usr/share/wayland-sessions/$perfil.desktop"
+            ;;
+    esac
+    [ -e /etc/xdg/mimeapps.list ] && falhar "a imagem já tem /etc/xdg/mimeapps.list"
+    "$bora" aplicar --sim /repo/roles/pronto-para-estudar
+
+    echo "== O PDF abre num leitor que foi instalado"
+    leitor=$(sed -n 's/^application\/pdf=//p' /etc/xdg/mimeapps.list)
+    [ -n "$leitor" ] || falhar "o mimeapps.list não diz o leitor de PDF"
+    [ -f "/usr/share/applications/$leitor" ] || falhar "$leitor não existe em /usr/share/applications"
+
+    echo "== Conferir sem terminal usa o desktop do aplicar (B-014)"
+    "$bora" conferir /repo/roles/pronto-para-estudar </dev/null
+
+    echo "== Desfazer o Pronto para estudar"
+    "$bora" desfazer --sim
+    [ -e /etc/xdg/mimeapps.list ] && falhar "o mimeapps.list continua lá"
+    [ -f "/usr/share/applications/$leitor" ] && falhar "o leitor $leitor continua instalado"
+    if "$bora" conferir /repo/roles/pronto-para-estudar </dev/null; then
+        falhar "o conferir disse que o rolê desfeito está aplicado"
+    fi
+fi
+
 echo "== Tudo certo em $PRETTY_NAME"

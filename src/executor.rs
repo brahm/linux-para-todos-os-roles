@@ -23,7 +23,7 @@ use std::process::{Command, Stdio};
 use serde::{Deserialize, Serialize};
 
 use crate::arquivos::{self, Dono, ErroDeArquivo, Metadados};
-use crate::role::{self, Gerenciador, Passo, Role};
+use crate::role::{self, Desktop, Gerenciador, Passo, Role};
 
 /// A pasta do registro numa máquina de verdade.
 pub const PASTA_DO_REGISTRO: &str = "/var/lib/bora";
@@ -203,6 +203,10 @@ pub struct Registro {
     /// ordem, e só o desfazer que deixa passos para trás preenche a lista.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub numeros: Vec<usize>,
+    /// O desktop escolhido no aplicar, quando o rolê depende dele (D-049),
+    /// para o `conferir` usar a mesma escolha sem perguntar (B-014).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub desktop: Option<Desktop>,
 }
 
 impl Registro {
@@ -398,6 +402,7 @@ pub fn aplicar(
         passos: Vec::new(),
         pendencias: Vec::new(),
         numeros: Vec::new(),
+        desktop: role.desktop(),
     };
     salvar(&pasta, &registro)?;
 
@@ -1568,6 +1573,26 @@ desfazer = ["desliga", "servico"]
         );
         // Nada mudou: a aplicação não fica pendente para o desfazer.
         assert!(pendente(&contexto).unwrap().is_none());
+    }
+
+    #[test]
+    fn b014_o_registro_guarda_o_desktop_escolhido() {
+        let (_pasta, contexto, mut sistema) = maquina("executor-desktop");
+        let com_desktop = format!(
+            "{ROLE}\n[[passos]]\ntipo = \"pacotes\"\ndescricao = \"Só no GNOME\"\napt = [\"papers\"]\nquando = {{ desktop = [\"gnome\"] }}\n"
+        );
+        let gnome = role::interpretar(&com_desktop)
+            .unwrap()
+            .para("ubuntu", None, Desktop::Gnome);
+        aplicar(&gnome, &contexto, &mut sistema, &mut calado()).unwrap();
+        let (_, registro) = pendente(&contexto).unwrap().unwrap();
+        assert_eq!(registro.desktop, Some(Desktop::Gnome));
+        // Um rolê que não depende do desktop não grava nenhum.
+        desfazer(&contexto, None, &mut sistema, &mut calado()).unwrap();
+        let sem = role().para("ubuntu", None, Desktop::Gnome);
+        assert_eq!(sem.desktop(), None);
+        aplicar(&sem, &contexto, &mut sistema, &mut calado()).unwrap();
+        assert_eq!(pendente(&contexto).unwrap().unwrap().1.desktop, None);
     }
 
     #[test]

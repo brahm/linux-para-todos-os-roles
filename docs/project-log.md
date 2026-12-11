@@ -337,6 +337,22 @@ segundo pull request da P2 (#10) traz o catálogo:
 - Ficou para depois: aplicar o rolê inteiro numa máquina com desktop, em
   cada distro (C-011 e R-002 a R-006, ainda nesta fase).
 
+### 2026-12-11: o Pronto para estudar inteiro em cada distro
+
+O Brahm pediu para seguir com a P2 depois do #10. Este pull request (#11):
+
+- Faz o registro guardar o desktop escolhido no `aplicar`, e o `conferir`
+  o usa quando a aplicação que o desfazer voltaria é do mesmo rolê
+  (B-014). Sem isso, o `conferir` sem terminal olhava os aplicativos de
+  outro perfil.
+- Põe o rolê inteiro no teste em contêiner: aplica, confere sem terminal
+  e desfaz, com um perfil de desktop por imagem, e confere que o leitor
+  de PDF do `mimeapps.list` existe e sai no desfazer (C-010, R-002 a
+  R-006). Um perfil por imagem, e não os três em todas, porque cada
+  aplicação leva de quatro a cinco minutos.
+- Ficou para depois: a máquina virtual com uma sessão gráfica de verdade
+  (C-011), antes da versão de teste.
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)

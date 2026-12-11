@@ -630,11 +630,28 @@ fn aplicar(terminal: &mut Terminal, role: &Role, sim: bool) -> io::Result<u8> {
 /// quando algum passo não está aplicado.
 fn conferir(terminal: &mut Terminal, role: &Role) -> io::Result<u8> {
     let (role, contexto) = match a_maquina() {
-        // shortcut: o conferir pergunta o desktop de novo, e sem terminal a resposta é não; guardar a escolha no registro quando alguém precisar conferir sem terminal um rolê aplicado com integração.
-        Ok((maquina, contexto)) => (
-            para_esta_maquina(terminal, role, &maquina, false)?,
-            contexto,
-        ),
+        Ok((maquina, contexto)) => {
+            // O desktop da aplicação deste rolê que o desfazer voltaria,
+            // para conferir o que foi aplicado sem perguntar de novo
+            // (B-014). Sem aplicação, ou de outro rolê, pergunta.
+            let aplicado = executor::pendente(&contexto)
+                .ok()
+                .flatten()
+                .filter(|(_, registro)| registro.role_id == role.manifesto().id)
+                .and_then(|(_, registro)| registro.desktop);
+            let role = match aplicado {
+                Some(desktop) if role.depende_do_desktop() => {
+                    writeln!(
+                        terminal.saida,
+                        "Aplicativos do desktop escolhido ao aplicar: {}.\n",
+                        desktop.nome()
+                    )?;
+                    role.para(&maquina.distro_id, maquina.distro_versao.as_ref(), desktop)
+                }
+                _ => para_esta_maquina(terminal, role, &maquina, false)?,
+            };
+            (role, contexto)
+        }
         Err(erro) => {
             terminal.avisar(&format!("não consegui olhar a máquina: {erro}"));
             return Ok(FALHOU);

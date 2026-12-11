@@ -81,9 +81,15 @@ MVP.
 ## Como é conferido
 
 - AC-2: o job "Contêiner: as distros do MVP" do CI, nas cinco imagens.
-- AC-1, AC-3, AC-4 e AC-5 pedem uma máquina com desktop: a validação em
-  máquina virtual de cada distro (C-011), registrada em
-  [verification.md](../verification.md) quando for feita.
+- AC-1, AC-3, AC-4 e AC-5: o mesmo job aplica, confere e desfaz o rolê
+  inteiro uma vez em cada imagem, com um perfil de desktop por imagem
+  (GNOME no Ubuntu 24.04 e no Fedora, Plasma no Ubuntu 26.04 e no Arch,
+  sem preferência no Debian). O desktop é fingido por um arquivo de
+  sessão, e o teste confere que o leitor de PDF do `mimeapps.list` foi
+  instalado e saiu no desfazer. Em 2026-12-11 passaram aqui o Ubuntu 24.04
+  e o 26.04; os outros, no CI.
+- Falta abrir os aplicativos numa sessão gráfica de verdade: a máquina
+  virtual de cada distro (C-011), antes de uma versão.
 
 ## O que foi assumido
 
