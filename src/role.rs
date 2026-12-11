@@ -421,13 +421,21 @@ pub fn conferir_maquina(role: &Role, maquina: &Maquina) -> Vec<String> {
 /// Um rolê que passou pela validação. Só [`interpretar`] e [`ler`] criam
 /// um, e por isso quem recebe um `Role` pode confiar no formato
 /// (fronteira 3 de `docs/architecture.md`).
+///
+/// O segundo campo é o desktop escolhido por [`Role::para`], quando o rolê
+/// depende dele; o registro o guarda para o `conferir` (B-014).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Role(Manifesto);
+pub struct Role(Manifesto, Option<Desktop>);
 
 impl Role {
     /// O manifesto validado.
     pub fn manifesto(&self) -> &Manifesto {
         &self.0
+    }
+
+    /// O desktop escolhido por [`Role::para`], quando o rolê depende dele.
+    pub fn desktop(&self) -> Option<Desktop> {
+        self.1
     }
 
     /// Diz se algum passo depende do desktop, e então vale perguntar à
@@ -447,7 +455,7 @@ impl Role {
         manifesto
             .passos
             .retain(|passo| passo.vale(distro_id, versao, desktop));
-        Role(manifesto)
+        Role(manifesto, self.depende_do_desktop().then_some(desktop))
     }
 }
 
@@ -551,7 +559,7 @@ pub fn interpretar(texto: &str) -> Result<Role, ErroDoRole> {
         toml::from_str(texto).map_err(|erro| ErroDoRole::Forma(erro.to_string()))?;
     let problemas = validar(&manifesto);
     if problemas.is_empty() {
-        Ok(Role(manifesto))
+        Ok(Role(manifesto, None))
     } else {
         Err(ErroDoRole::Problemas(problemas))
     }

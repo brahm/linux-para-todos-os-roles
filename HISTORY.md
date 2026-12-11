@@ -14,6 +14,10 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
+* Changed: O `bora conferir` usa o desktop escolhido no `aplicar`, em vez
+  de perguntar de novo. (#11)
+* Added: O CI aplica, confere e desfaz o Pronto para estudar inteiro nas
+  cinco distros, com um perfil de desktop em cada uma. (#11)
 * Added: O rolê Pronto para estudar, com aplicativos para o GNOME, para o
   Plasma ou os mais populares, só dos repositórios oficiais. O CI confere
   que cada pacote existe nas cinco distros. (#10)

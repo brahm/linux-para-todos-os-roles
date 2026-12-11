@@ -156,9 +156,10 @@ rolê fora do formato do disco e o esquema pelo binário.
 - Os passos são de três tipos que sabem desfazer, e o comando não passa
   por shell (D-040).
 - Um passo vale por desktop e por distro com `quando`, e o desktop vem
-  das sessões instaladas e da resposta da pessoa (D-049, confirmada pelo Brahm). O
-  `conferir` pergunta o desktop de novo; sem terminal, a resposta é não
-  (atalho marcado em `src/cli.rs`).
+  das sessões instaladas e da resposta da pessoa (D-049, confirmada pelo
+  Brahm). O registro guarda o desktop escolhido, e o `conferir` usa o da
+  aplicação que o desfazer voltaria, se for do mesmo rolê; sem ela,
+  pergunta (B-014).
 
 ## Perguntas para o Brahm
 
