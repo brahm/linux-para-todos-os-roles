@@ -353,6 +353,20 @@ O Brahm pediu para seguir com a P2 depois do #10. Este pull request (#11):
 - Ficou para depois: a máquina virtual com uma sessão gráfica de verdade
   (C-011), antes da versão de teste.
 
+### 2026-12-11: a máquina virtual de cada distro
+
+O Brahm pediu para seguir para a C-011 depois do #11. Este pull request
+(#12) traz a especificação [C-011](specs/C-011-maquina-virtual.md) e o
+workflow `maquina-virtual.yml`: a imagem de nuvem oficial de cada distro,
+conferida pela soma, sobe no QEMU com KVM; dentro dela, o teste instala o
+compositor e a sessão do perfil, aplica o rolê, abre cada aplicativo novo
+numa sessão Wayland sem tela e desfaz.
+
+- Assumido: o workflow fica fora dos checks obrigatórios e roda quando
+  chamado e quando mudam os scripts ou os rolês, pelo tempo que leva.
+- Assumido: "abre e continua aberto por 20 segundos" prova que o
+  aplicativo funciona; foto da tela fica de fora.
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)

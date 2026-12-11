@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors
+# SPDX-License-Identifier: 0BSD
+#
+# Roda dentro da máquina virtual, como a conta de teste, que tem sudo
+# (C-011). Instala o mínimo do desktop do perfil, aplica o Pronto para
+# estudar, abre cada aplicativo novo numa sessão Wayland sem tela desse
+# desktop, confere o leitor de PDF e desfaz. O tests/vm/testar.sh copia
+# este script, o bora e o rolê para /tmp/bora-vm.
+#
+# Nunca rode fora de uma máquina descartável: instala e remove pacotes.
+set -euo pipefail
+
+perfil=${1:?diga o perfil}
+aqui=/tmp/bora-vm
+bora=$aqui/bora
+role=$aqui/roles/pronto-para-estudar
+falhas=0
+
+falhar() {
+    echo "FALHOU: $*" >&2
+    exit 1
+}
+
+. /etc/os-release
+echo "== $PRETTY_NAME, perfil $perfil"
+
+instalar() {
+    case "$ID" in
+        ubuntu | debian) sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q "$@" ;;
+        fedora) sudo dnf install -y -q "$@" ;;
+        arch) sudo pacman -S --noconfirm --needed "$@" ;;
+    esac
+}
+# A lista de pacotes da imagem é velha; no Arch, só se sincroniza junto com
+# a atualização inteira.
+case "$ID" in
+    ubuntu | debian) sudo apt-get update -q ;;
+    arch) sudo pacman -Syu --noconfirm ;;
+esac
+
+echo "== O desktop do perfil: o compositor e a sessão, que é o que o bora olha"
+case "$perfil-$ID" in
+    gnome-fedora) instalar gnome-shell gnome-session-wayland-session xdg-utils ;;
+    gnome-*) instalar gnome-shell gnome-session xdg-utils ;;
+    plasma-arch) instalar kwin plasma-workspace xdg-utils ;;
+    plasma-*) instalar kwin-wayland plasma-workspace xdg-utils ;;
+    outro-*) instalar weston xdg-utils ;;
+esac
+
+ls /usr/share/applications >/tmp/antes.txt
+
+echo "== Aplicar (AC-1)"
+sudo "$bora" aplicar --sim "$role" | tee /tmp/aplicar.txt
+case "$perfil" in
+    gnome) grep -q 'desktop: GNOME' /tmp/aplicar.txt || falhar "o bora não escolheu o GNOME" ;;
+    plasma) grep -q 'desktop: Plasma' /tmp/aplicar.txt || falhar "o bora não escolheu o Plasma" ;;
+esac
+
+ls /usr/share/applications >/tmp/depois.txt
+novos=$(comm -13 /tmp/antes.txt /tmp/depois.txt | grep '\.desktop$' || true)
+[ -n "$novos" ] || falhar "o rolê não instalou nenhum aplicativo"
+
+echo "== Cada aplicativo novo abre numa sessão Wayland do perfil (AC-2)"
+export WAYLAND_DISPLAY=bora-0 GDK_BACKEND=wayland QT_QPA_PLATFORM=wayland
+case "$perfil" in
+    gnome) compositor=(gnome-shell --headless --wayland --virtual-monitor 1280x800 --wayland-display "$WAYLAND_DISPLAY") ;;
+    plasma) compositor=(kwin_wayland --virtual --width 1280 --height 800 --socket "$WAYLAND_DISPLAY") ;;
+    outro) compositor=(weston --backend=headless --socket="$WAYLAND_DISPLAY") ;;
+esac
+# O compositor e os aplicativos usam o barramento de sessão da conta, que
+# o systemd abre no login por SSH.
+: "${XDG_RUNTIME_DIR:?o login não abriu uma sessão do systemd}"
+export DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}
+"${compositor[@]}" >/tmp/compositor.log 2>&1 &
+compositor_pid=$!
+for _ in $(seq 60); do
+    [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] && break
+    sleep 1
+done
+[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] || { tail -30 /tmp/compositor.log; falhar "o compositor não abriu"; }
+
+for arquivo in $novos; do
+    caminho=/usr/share/applications/$arquivo
+    # Um .desktop escondido é de uso interno, e não um aplicativo do menu.
+    grep -qx 'NoDisplay=true' "$caminho" && continue
+    comando=$(sed -n 's/^Exec=//p' "$caminho" | head -1 | sed 's/ %[A-Za-z]//g')
+    setsid sh -c "exec $comando" >"/tmp/app-$arquivo.log" 2>&1 &
+    pid=$!
+    sleep 20
+    if kill -0 "$pid" 2>/dev/null; then
+        echo "abriu: $arquivo"
+        kill -- "-$pid" 2>/dev/null || true
+    else
+        wait "$pid" && codigo=0 || codigo=$?
+        echo "CAIU: $arquivo (saiu com $codigo): $(tail -5 "/tmp/app-$arquivo.log" | tr '\n' ' ')"
+        falhas=$((falhas + 1))
+    fi
+done
+kill "$compositor_pid" 2>/dev/null || true
+
+echo "== O PDF abre no leitor do rolê (AC-3)"
+leitor=$(sed -n 's/^application\/pdf=//p' /etc/xdg/mimeapps.list)
+padrao=$(env -u XDG_CURRENT_DESKTOP xdg-mime query default application/pdf)
+echo "mimeapps.list: $leitor; xdg-mime: $padrao"
+[ "$padrao" = "$leitor" ] || falhar "o xdg-mime diz $padrao, e o rolê escreveu $leitor"
+[ -f "/usr/share/applications/$leitor" ] || falhar "$leitor não foi instalado"
+
+echo "== Conferir e desfazer (AC-4)"
+sudo "$bora" conferir "$role" </dev/null
+sudo "$bora" desfazer --sim
+[ -e /etc/xdg/mimeapps.list ] && falhar "o mimeapps.list continua lá"
+[ -e "/usr/share/applications/$leitor" ] && falhar "o leitor $leitor continua instalado"
+
+[ "$falhas" -eq 0 ] || falhar "$falhas aplicativos não ficaram abertos"
+echo "== Tudo certo em $PRETTY_NAME, perfil $perfil"
