@@ -268,11 +268,15 @@ LABELS = {
         'lf-early': 'There is no basis for an estimate yet: it takes one item done and one session recorded.',
         'lf-tasks': 'The tasks that cost the most', 'lf-tasks-note': 'A task is the git branch the session worked on.',
         'tr-title': 'Trust', 'tr-k': 'what stands behind an item called done',
-        'tr-lede': 'Four layers stand between the agent saying "done" and you counting on it.',
+        'tr-lede': 'Five layers stand between the agent saying "done" and you counting on it.',
         'tr-1': '1 · Automatic tests', 'tr-1-note': '{a} of {b} sessions that ran tests ended with them passing.',
         'tr-2': '2 · Code review', 'tr-2-note': 'In the last 30 days, {p}% of the files planned were read.',
         'tr-2-none': 'No review recorded in the last 30 days.', 'tr-3': '3 · Security',
         'tr-4': '4 · Done, to review', 'tr-4-none': 'Nothing done waits for a second look.',
+        'tr-5': '5 · Evidence', 'tr-5-note': 'Items done that point to a test, a parity document or a capture.',
+        'tr-5-legacy': ('{n} was done before the check and has none yet.', '{n} were done before the check and have none yet.'),
+        'tr-5-missing': ('{n} item done shows nothing that it works.', '{n} items done show nothing that they work.'),
+        'tr-5-none': 'The check of evidence has not run yet.',
         'rk-title': 'Risks on the radar', 'rk-count': ('{n} risk', '{n} risks'),
         'rk-lede': 'What the records show could get in the way, and what to do about each.',
         'rk-none': 'Nothing on the radar today.', 'rk-do': 'What to do',
@@ -547,11 +551,15 @@ LABELS = {
         'lf-early': 'Ainda não há base para estimar: é preciso um item pronto e uma sessão registrada.',
         'lf-tasks': 'As tarefas que mais custaram', 'lf-tasks-note': 'Uma tarefa é o ramo do git em que a sessão trabalhou.',
         'tr-title': 'Confiança', 'tr-k': 'o que garante que o pronto funciona',
-        'tr-lede': 'Quatro camadas ficam entre o agente dizer "pronto" e você poder contar com isso.',
+        'tr-lede': 'Cinco camadas ficam entre o agente dizer "pronto" e você poder contar com isso.',
         'tr-1': '1 · Testes automáticos', 'tr-1-note': '{a} de {b} sessões que rodaram testes terminaram com eles passando.',
         'tr-2': '2 · Revisão de código', 'tr-2-note': 'Nos últimos 30 dias, {p}% dos arquivos previstos foram lidos.',
         'tr-2-none': 'Nenhuma revisão registrada nos últimos 30 dias.', 'tr-3': '3 · Segurança',
         'tr-4': '4 · Prontos a rever', 'tr-4-none': 'Nada pronto espera uma segunda olhada.',
+        'tr-5': '5 · Evidência', 'tr-5-note': 'Itens prontos que apontam um teste, um documento de paridade ou uma captura.',
+        'tr-5-legacy': ('{n} ficou pronto antes da verificação e ainda não tem.', '{n} ficaram prontos antes da verificação e ainda não têm.'),
+        'tr-5-missing': ('{n} item pronto não mostra que funciona.', '{n} itens prontos não mostram que funcionam.'),
+        'tr-5-none': 'A verificação de evidência ainda não rodou.',
         'rk-title': 'Riscos no radar', 'rk-count': ('{n} risco', '{n} riscos'),
         'rk-lede': 'O que os registros mostram que pode atrapalhar, e o que fazer em cada caso.',
         'rk-none': 'Nada no radar hoje.', 'rk-do': 'O que fazer',
@@ -1170,12 +1178,22 @@ def item_rows(t, rows, limit=10):
     return out
 
 
+def evidence_coverage():
+    """What scripts/check-evidence.py counts: items done, with evidence, legacy, missing; None before it ran."""
+    import runpy
+    try:
+        return runpy.run_path(str(ROOT / 'scripts' / 'check-evidence.py'))['coverage']()
+    except Exception:       # an older project without the script, or a register it cannot read
+        return None
+
+
 def prepare(c):
     """Works out once what more than one block of the page shows."""
     t = c.t
     c.scope = [i for i in c.items if i['state'] in STATES]
     c.totals = collections.Counter(i['state'] for i in c.scope)
     c.n_scope, c.n_done = len(c.scope), c.totals['done']
+    c.evidence = evidence_coverage()
     c.open_items = [b for b in c.backlog if b['status'] == 'open']
     c.current = [p for p in c.phases if p['status'] == 'in-progress']
     c.upcoming = next_phases(c.phases)
@@ -1926,6 +1944,12 @@ def trust_block(c, days=30):
     o.append(fig(t['tr-4'], len(again), '; '.join(f'{esc(i["item"])} ({esc(i["review"])})' for i in again[:3])
                  + (' ' + t.pl('and-more', len(again) - 3) if len(again) > 3 else '') if again else t['tr-4-none'],
                  'warn' if again else 'ok'))
+    ev = c.evidence
+    o.append(fig(t['tr-5'], t['of'].format(a=ev['evidence'], b=ev['done']) if ev else '–',
+                 ' '.join([t['tr-5-note']] + [t.pl(key, ev[n]) for key, n in (('tr-5-missing', 'missing'),
+                                                                               ('tr-5-legacy', 'legacy')) if ev[n]])
+                 if ev else t['tr-5-none'],
+                 '' if not ev else 'bad' if ev['missing'] else 'warn' if ev['legacy'] else 'ok'))
     return ('<section class="blk wrap" id="dk-trust">' + head(t, t['tr-title'], t['tr-k'], t['tr-lede'])
             + '<div class="figs">' + ''.join(o) + '</div></section>')
 

@@ -194,10 +194,10 @@ owner's choice of level for the project is a decision.
 ## When something is left undone
 
 17. **Nothing is dropped silently.** If you do not finish something you were
-    asked to do, or you move it to a later phase, add a row to
-    [docs/backlog/deferred.tsv](docs/backlog/README.md) with the reason and
-    the phase it moves to, run `python3 scripts/check-backlog.py`, and **say
-    so plainly in your report**: which item, and to which phase it moved.
+    asked to do, or you move it to a later phase, record it in
+    [the backlog](docs/backlog/README.md) with the reason and the phase it
+    moves to (`scripts/kit.py defer`), and **say so plainly in your
+    report**: which item, and to which phase it moved.
 18. **A phase closes with its backlog at zero.** Before a phase is marked
     done, every open backlog row that moved to it, or to `end-of-phase`, is
     done, or moves to a named later phase with the owner told.

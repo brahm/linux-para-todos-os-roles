@@ -18,8 +18,9 @@ whole life of the project.
    with a trigger (`ponytail-debt`).
 2. **Inventory**: set the status of every row you touched
    (`docs/inventory/*.tsv`). Done means `status` Done and `review` `-`,
-   and only after `validate-against-reference`. Leave the phase in
-   `phase`.
+   and only after `validate-against-reference`:
+   `python3 scripts/kit.py done F-nnn` sets both and says where its
+   evidence is. Leave the phase in `phase`.
 3. **Phases**: update `docs/dashboard/phases.tsv` if a phase started
    (`in-progress`, `started` = today) or ended (use `close-phase`).
 4. **Backlog**: every unfinished piece has a row (`defer-work`); rows you

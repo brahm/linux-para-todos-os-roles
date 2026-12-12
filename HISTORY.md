@@ -14,6 +14,15 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
+* Added: Testes do catálogo pelo binário, com um `curl` falso, e do
+  instalador como root no CI, nos caminhos em que ele deve recusar. (#18)
+* Changed: A revisão automática lê as regras da branch base, roda o
+  Python isolado e não instala mais o `ocr` pelo npm (D-056). (#18)
+* Added: Testes para a recusa de arquitetura do `atualizar`, para o sudo
+  pedido antes da pergunta do desktop e para o aviso do `conferir`. (#18)
+* Changed: O kit de agentes foi atualizado para a versão 1.28.3: entram o
+  `kit.py`, a conferência de evidências e o hook de parada; a revisão
+  local continua em toda tarefa (D-030). (#18)
 * Changed: O script de instalação foi para `install/instalar.sh`, e o
   endereço do `curl` mudou junto. (#17)
 * Fixed: O `bora atualizar` funciona numa conexão lenta: o download só

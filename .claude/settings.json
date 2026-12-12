@@ -1,12 +1,29 @@
 {
   "permissions": {
     "allow": [
+      "Bash(python3 scripts/kit.py defer *)",
+      "Bash(python3 scripts/kit.py decide *)",
+      "Bash(python3 scripts/kit.py lesson *)",
+      "Bash(python3 scripts/kit.py done *)",
+      "Bash(python3 scripts/kit.py status *)",
+      "Bash(python3 scripts/kit.py brain *)",
+      "Bash(python3 scripts/kit.py backlog *)",
+      "Bash(python3 scripts/kit.py docs *)",
+      "Bash(python3 scripts/kit.py evidence *)",
+      "Bash(python3 scripts/kit.py records *)",
+      "Bash(python3 scripts/kit.py check *)",
+      "Bash(python3 scripts/kit.py dashboard --record)",
+      "Bash(python3 scripts/kit.py dashboard --check)",
+      "Bash(python3 scripts/kit.py review classify *)",
+      "Bash(python3 scripts/kit.py security check)",
+      "Bash(python3 scripts/kit.py security status)",
       "Bash(python3 scripts/status.py *)",
       "Bash(python3 scripts/brain.py *)",
       "Bash(python3 scripts/dashboard.py --record)",
       "Bash(python3 scripts/dashboard.py --check)",
       "Bash(python3 scripts/check-backlog.py *)",
       "Bash(python3 scripts/check-docs.py *)",
+      "Bash(python3 scripts/check-evidence.py *)",
       "Bash(python3 scripts/check-records.py *)",
       "Bash(scripts/check-all.sh *)",
       "Bash(scripts/code-graph.sh *)",
@@ -15,6 +32,7 @@
       "Bash(python3 scripts/review.py prepare)",
       "Bash(python3 scripts/review.py record *)",
       "Bash(python3 scripts/review.py gate *)",
+      "Bash(python3 scripts/review.py classify *)",
       "Bash(python3 scripts/security.py check)",
       "Bash(python3 scripts/security.py check *)",
       "Bash(python3 scripts/security.py status)",
@@ -38,6 +56,15 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PROJECT_DIR:-.}/scripts/brain.py\" nudge 2>/dev/null || true"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PROJECT_DIR:-.}/scripts/check-records.py\" --stop 2>/dev/null || true",
+            "timeout": 60
           }
         ]
       },

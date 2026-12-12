@@ -38,8 +38,12 @@ written plan.
    moved to this phase: they are part of the work.
 6. **Find what was not said.** For each piece whose behaviour no
    reference defines, use `specify-work`. What the owner left open and
-   the work needs, you settle and record (rule 3 of AGENTS.md); only what
-   belongs to the owner becomes a question. Name the skills the pieces
+   the work needs (a size, a limit, a behaviour they would notice), you
+   settle and record in `docs/decisions.md` as assumed (rule 3 of
+   AGENTS.md, `kit.py decide --assumed`), not only in a note, a specification
+   or the code; a line of the scope ledger it causes cites it
+   (`--decision D-nnn`). Only what belongs to the owner becomes a
+   question. Name the skills the pieces
    call for and run each at its step, unasked (a prototype is proposed
    first): a goal too vague to plan (`interview-owner`), a screen or rule
    the owner has not seen (`build-prototype`), a bug whose cause is not

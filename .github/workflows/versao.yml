@@ -43,12 +43,7 @@ jobs:
       - name: A tag bate com o Cargo.toml
         env:
           TAG: ${{ github.ref_name }}
-        run: |
-          versao=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
-          case "$TAG" in
-            "v$versao" | "v$versao"-*) ;;
-            *) echo "A tag $TAG não começa por v$versao, a versão do Cargo.toml." >&2; exit 1 ;;
-          esac
+        run: sh install/conferir-tag.sh "$TAG"
       - name: Rust do projeto, com o alvo estático
         run: |
           rustup toolchain install

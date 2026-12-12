@@ -8,22 +8,15 @@ description: Use whenever something you were asked to do is not finished, is ski
 Nothing is dropped silently. Each time a piece of the task is not done, or
 is moved to a later phase:
 
-1. **Add a row** to `docs/backlog/deferred.tsv` (tab-separated, keep the
-   `#` header lines), in the same change:
-   - `id`: the next free `B-nnn` (never reuse one);
-   - `date`: today, `YYYY-MM-DD`;
-   - `item`: what was not done, in one sentence;
-   - `rows`: the inventory ids it belongs to, or `-`;
-   - `task_set`: this pull request, phase or thread;
-   - `reason`: why, honestly (no time, blocked on X, needs a decision);
-   - `from_phase`: the phase it belonged to;
-   - `to_phase`: the phase it moves to, or `end-of-phase`;
-   - `status`: `open`; `closed_by`: `-`.
+1. **Record it**: `python3 scripts/kit.py defer "<what was not done>"
+   --reason "<why, honestly: no time, blocked on X, needs a decision>"
+   --to <phase or end-of-phase> --rows <inventory ids>`. It takes the
+   next free `B-nnn`, writes the row of `docs/backlog/deferred.tsv` and
+   runs `scripts/check-backlog.py`; fix what that reports.
 2. **Mark the code only with the row.** A `TODO` left in the code cites
    it, `TODO(B-nnn)`; a bare `TODO` fails the check.
-3. **Run** `python3 scripts/check-backlog.py` and fix what it reports.
-4. **Update the inventory row** if its status or phase changed.
-5. **Tell the owner** in the report, explicitly, in a line of its own:
+3. **Update the inventory row** if its status or phase changed.
+4. **Tell the owner** in the report, explicitly, in a line of its own:
    "Left undone: <item> (B-nnn), moved to phase <phase>, because <reason>."
    Do this for every row, even small ones. Never bury it in a summary.
 

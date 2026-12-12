@@ -10,6 +10,8 @@ Usage:
   scripts/review.py cross [--by claude|codex]              (a second opinion from another provider)
   scripts/review.py gate [--format plain|cursor|copilot]   (a hook: reads the tool call on stdin)
   scripts/review.py check                                  (the pre-push hook: warns only)
+  scripts/review.py checked pass|fail [--step NAME]        (check-all.sh records its result)
+  scripts/review.py classify [--base REF] [--head REF] [--ci-review yes|no] [--require]
 
 `prepare` lists the files of the change against the main branch and the
 review rules of each, with the `ocr` CLI in delegation mode when it is
@@ -33,6 +35,20 @@ high finding left open. It never blocks anything else, and an error of its
 own lets the command through. `check` says the same before a push, for
 every agent and for people, without blocking it.
 
+`classify` says whether the change needs a review here before its pull
+request, by `docs/review.toml`: every change of code does while the
+pull requests have no automatic review (`ci_review`); with it, only a
+change of more lines of code than `local_review_lines`, one that touches
+a path of `sensitive_paths`, a dependency or a migration. `gate` and
+`check` follow it, and the CI runs it with `--require`, which fails when
+the change needs a local review and `docs/dashboard/reviews.tsv` has
+none of it.
+
+`checked` is how `scripts/check-all.sh` leaves its last result, with the
+fingerprint of the change, in `.review/checks.json` (not committed): the
+state report opens the next session with it, and `gate` also refuses a
+pull request while the checks have not passed on the change as it is.
+
 The change is known by its fingerprint: a hash of its diff against the
 merge base, without `docs/` and `HISTORY.md`, so that the records written
 after the review do not make it stale while a fix to the code does.
@@ -55,6 +71,7 @@ import zoneinfo
 
 ROOT = pathlib.Path(os.environ.get('REVIEW_ROOT') or pathlib.Path(__file__).resolve().parent.parent)  # the CI runs a copy
 LEDGER = ROOT / 'docs/dashboard/reviews.tsv'
+CHECKS = ROOT / '.review' / 'checks.json'
 COLUMNS = ['date', 'source', 'pr', 'head', 'fingerprint', 'engine', 'files', 'reviewed', 'skipped',
            'critical', 'high', 'medium', 'low', 'fixed', 'deferred', 'dismissed', 'open',
            'open_blocking', 'behavior_changes', 'categories']
@@ -154,10 +171,11 @@ def base_ref(given=None):
     raise RuntimeError('no main branch found; give --base')
 
 
-def fingerprint(base):
-    """The hash of the change against the merge base (working tree included), or '' for no change."""
-    merge = git('merge-base', base, 'HEAD').strip()
-    diff = git('diff', '--no-ext-diff', '--no-textconv', '--no-color', merge, '--', '.', *NOT_REVIEWED)
+def fingerprint(base, head=None):
+    """The hash of the change against the merge base (working tree included, or up to head), or '' for no change."""
+    merge = git('merge-base', base, head or 'HEAD').strip()
+    diff = git('diff', '--no-ext-diff', '--no-textconv', '--no-color', merge, *([head] if head else []),
+               '--', '.', *NOT_REVIEWED)
     return hashlib.sha256(diff.encode()).hexdigest()[:16] if diff.strip() else ''
 
 
@@ -238,12 +256,98 @@ def prepare(args):
     return 0
 
 
+# A change to one of these adds or moves a dependency; a folder of these holds migrations.
+DEPENDENCIES = ('package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lockb',
+                'requirements*.txt', 'requirements*.in', 'constraints*.txt', 'pyproject.toml', 'poetry.lock', 'uv.lock',
+                'Pipfile', 'Pipfile.lock', 'setup.py', 'setup.cfg', 'Cargo.toml', 'Cargo.lock', 'go.mod', 'go.sum',
+                'Gemfile', 'Gemfile.lock', '*.gemspec', 'composer.json', 'composer.lock', 'pom.xml', 'build.gradle',
+                'build.gradle.kts', 'settings.gradle*', 'libs.versions.toml', '*.csproj', 'packages.lock.json',
+                'Directory.Packages.props', 'pubspec.yaml', 'pubspec.lock', 'mix.exs', 'mix.lock', 'Package.swift',
+                'Package.resolved', 'Podfile', 'Podfile.lock', 'deno.json', 'deno.lock')
+MIGRATIONS = ('migrations', 'migration', 'migrate', 'alembic')
+LOCAL_LINES = 200                      # the default of local_review_lines
+PROSE = ('*.md', '*.txt', '*.rst')     # text, not code: its lines are not counted
+
+
+def settings():
+    """docs/review.toml as a dict; empty when the file is missing or wrong."""
+    try:
+        return tomllib.loads(SETTINGS.read_text(encoding='utf-8'))
+    except (OSError, tomllib.TOMLDecodeError):
+        return {}
+
+
+def matches(path, glob):
+    """A glob of review.toml: ** for any folders, none included; * within one name."""
+    rx = re.escape(glob).replace(r'\*\*/', '(?:.*/)?').replace(r'\*\*', '.*').replace(r'\*', '[^/]*').replace(r'\?', '[^/]')
+    return re.fullmatch(rx, path) is not None
+
+
+def classify(base, head=None, ci_review=None):
+    """The reasons why the change needs a local review (none: the review of the pull request covers it),
+    and the lines of code it changes. head None: the working tree, as fingerprint() sees it."""
+    merge = git('merge-base', base, head or 'HEAD').strip()
+    rows = git('diff', '--numstat', '--no-renames', '-z', merge, *([head] if head else []),
+               '--', '.', *NOT_REVIEWED).split('\0')
+    conf = settings()
+    if ci_review is None:
+        ci_review = conf.get('ci_review') is True
+    limit = conf.get('local_review_lines', LOCAL_LINES)
+    limit = limit if isinstance(limit, int) and not isinstance(limit, bool) and limit >= 0 else LOCAL_LINES
+    sensitive = [g for g in conf.get('sensitive_paths', []) if isinstance(g, str)] \
+        if isinstance(conf.get('sensitive_paths'), list) else []
+    lines, code, reasons = 0, [], []
+    for row in rows:
+        added, _, deleted_path = row.partition('\t')
+        deleted, _, path = deleted_path.partition('\t')
+        if not path or fnmatch.fnmatch(path, GENERATED):
+            continue
+        name = path.rsplit('/', 1)[-1]
+        if not any(fnmatch.fnmatch(name, g) for g in PROSE):
+            code.append(path)
+            lines += int(added) + int(deleted) if added.isdigit() and deleted.isdigit() else 0
+        hit = next((g for g in sensitive if matches(path, g)), None)
+        if hit:
+            reasons.append(f'{path} is a sensitive path ({hit})')
+        elif any(fnmatch.fnmatch(name, g) for g in DEPENDENCIES):
+            reasons.append(f'{path} changes the dependencies')
+        elif any(part in MIGRATIONS for part in path.split('/')[:-1]):
+            reasons.append(f'{path} is a migration')
+    if code and not ci_review:
+        reasons.insert(0, 'the pull requests have no automatic review (ci_review in docs/review.toml)')
+    if lines > limit:
+        reasons.insert(0, f'{lines} lines of code changed, more than {limit} (local_review_lines)')
+    return reasons, lines
+
+
+def classify_cmd(args):
+    base = base_ref(args.base)
+    ci = {'yes': True, 'no': False}.get(args.ci_review)
+    reasons, lines = classify(base, args.head, ci)
+    if not reasons:
+        print(f'review: no local review needed ({lines} lines of code, nothing sensitive); '
+              'the automatic review of the pull request covers it.')
+        return 0
+    print('review: this change needs a local review (open-code-review) before its pull request:')
+    for r in reasons:
+        print(f'  - {r}')
+    if not args.require:
+        return 0
+    print_ = fingerprint(base, args.head)
+    rows = [r for r in read_ledger() if r.get('source') == 'local' and r.get('fingerprint') == print_]
+    if not rows:
+        print('review: docs/dashboard/reviews.tsv has no local review of this change as it is.', file=sys.stderr)
+        return 1
+    if int(rows[-1].get('open_blocking') or 0):
+        print('review: the local review of this change left a critical or high finding open.', file=sys.stderr)
+        return 1
+    print('review: the local review of this change is recorded.')
+    return 0
+
+
 def cross_enabled():
     """Whether docs/review.toml turns the cross review on; off when the file is missing or wrong."""
-    try:
-        return tomllib.loads(SETTINGS.read_text(encoding='utf-8')).get('cross_review') is True
-    except (OSError, tomllib.TOMLDecodeError):
-        return False
+    return settings().get('cross_review') is True
 
 
 # What points an agent to a provider other than its own, or bills by use: the
@@ -500,18 +604,62 @@ def record(args):
 
 def verdict(base=None):
     """None when the change may go to a pull request, else the reason why not."""
-    print_ = fingerprint(base_ref(base))
+    base = base_ref(base)
+    print_ = fingerprint(base)
     if not print_:
         return None
     rows = [r for r in read_ledger() if r.get('source') == 'local' and r.get('fingerprint') == print_]
-    if not rows:
-        return ('this change has no code review recorded. Follow the open-code-review skill: '
-                'python3 scripts/review.py prepare, review every file, then python3 scripts/review.py record RESULT.json. '
-                'A change made after the review needs a new one.')
-    if int(rows[-1].get('open_blocking') or 0):
+    reasons = classify(base)[0] if not rows else []
+    if reasons:
+        return ('this change has no code review recorded, and it needs one here: ' + '; '.join(reasons) + '. '
+                'Follow the open-code-review skill: python3 scripts/review.py prepare, review every file, '
+                'then python3 scripts/review.py record RESULT.json. A change made after the review needs a new one.')
+    if rows and int(rows[-1].get('open_blocking') or 0):
         return ('the last review of this change left findings open; fix every critical or high one, '
                 'or move it to the backlog (defer-work), and record the review again.')
+    last = last_checks()
+    if not last or not last['current'] or last.get('result') != 'pass':
+        return ('scripts/check-all.sh has not passed on this change as it is. Run it, fix what it reports, '
+                'and run it again until it passes.')
     return None
+
+
+def checked(args):
+    """Records the result of scripts/check-all.sh for the change as it is now."""
+    try:
+        print_ = fingerprint(base_ref())
+    except RuntimeError:            # no main branch to compare with: nothing to tie the result to
+        print_ = None
+    CHECKS.parent.mkdir(exist_ok=True)
+    CHECKS.write_text(json.dumps({'fingerprint': print_, 'result': args.result, 'step': args.step,
+                                  'at': datetime.datetime.now().astimezone().isoformat(timespec='minutes')}) + '\n',
+                      encoding='utf-8')
+    return 0
+
+
+def last_checks():
+    """The last result of check-all.sh, with 'current' telling whether it is of the change as it is now; or None."""
+    try:
+        last = json.loads(CHECKS.read_text(encoding='utf-8'))
+        last['current'] = last.get('fingerprint') is not None and last['fingerprint'] == fingerprint(base_ref())
+        return last
+    except (OSError, ValueError, RuntimeError, AttributeError):
+        return None
+
+
+def checks_line():
+    """One line for the state report about the last run of check-all.sh, or None."""
+    last = last_checks()
+    if not last:
+        return None
+    when = str(last.get('at', ''))[:16].replace('T', ' ')
+    if not last['current']:
+        return (f'Checks: the last run of scripts/check-all.sh ({when}) was on an earlier state of the change; '
+                'run it again before the pull request.')
+    if last.get('result') == 'pass':
+        return f'Checks: scripts/check-all.sh passed on the change as it is ({when}).'
+    return (f'Checks: scripts/check-all.sh failed on the change as it is ({when}), at "{last.get("step")}": '
+            'fix that before anything else.')
 
 
 def command_of(payload):
@@ -576,9 +724,19 @@ def main():
     g = sub.add_parser('gate')
     g.add_argument('--format', choices=['plain', 'cursor', 'copilot'], default='plain')
     sub.add_parser('check')
+    k = sub.add_parser('checked')
+    k.add_argument('result', choices=['pass', 'fail'])
+    k.add_argument('--step', default='-')
+    s = sub.add_parser('classify')
+    s.add_argument('--base')
+    s.add_argument('--head', help='the last commit of the change, instead of the working tree (the CI)')
+    s.add_argument('--ci-review', choices=['yes', 'no'], help='whether the pull requests have the automatic review, '
+                                                              'instead of ci_review in docs/review.toml')
+    s.add_argument('--require', action='store_true', help='fail when the change needs a local review not recorded')
     args = parser.parse_args()
     try:
-        return {'prepare': prepare, 'record': record, 'cross': cross, 'gate': gate, 'check': check}[args.cmd](args)
+        return {'prepare': prepare, 'record': record, 'cross': cross, 'gate': gate, 'check': check,
+                'checked': checked, 'classify': classify_cmd}[args.cmd](args)
     except (RuntimeError, subprocess.CalledProcessError) as e:
         print(f'review: {getattr(e, "stderr", "") or e}', file=sys.stderr)
         return 2

@@ -24,7 +24,8 @@ with its reference and the result is recorded.
    compared, version and machine, date, what matched, what did not, and
    the row id. Keep it where `docs/verification.md` says.
 5. **Record the result** in the inventory row: `status` `Done` and
-   `review` `-` only if it matched; otherwise `Partial` with what differs
+   `review` `-` only if it matched (`python3 scripts/kit.py done F-nnn`);
+   otherwise `Partial` with what differs
    in `note`, or a reason in `review`.
 6. **Report** what was checked, against what, and what did not match.
 

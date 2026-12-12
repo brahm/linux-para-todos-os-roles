@@ -24,6 +24,7 @@ scripts de conferência e o painel as leem: `Current` (em vigor), `Current
 
 | Id | Data | Decisão | Status |
 | --- | --- | --- | --- |
+| D-056 | 2026-12-12 | A revisão automática do CI não instala o `ocr` pelo npm: os arquivos são escolhidos pelo git. Fecha a B-003. | Current |
 | D-055 | 2026-12-12 | O script de instalação fica em `install/instalar.sh`, e não na raiz. O resto da D-052 continua: o workflow que publica as versões (`versao.yml`) nasce na P2, para a versão de teste, e a C-020 é conferida com a versão publicada na P3. | Current |
 | D-054 | 2026-12-12 | No GNOME do Ubuntu 24.04, o Pronto para estudar instala o VLC no lugar do Celluloid, que cai às vezes ao abrir numa sessão sem placa de vídeo (B-015). | Current |
 | D-053 | 2026-12-12 | No Arch, o `bora` não sincroniza a base do pacman nem atualiza o sistema. Se a instalação falha, o erro pede para a pessoa rodar `sudo pacman -Syu` e o `bora` de novo. | Current |

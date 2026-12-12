@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors
 # SPDX-License-Identifier: 0BSD
 id	verdict	severity	class	where	found	source	backlog	status	closed	fingerprint
-S-001	needs_validation	-	Mutable and unbound build inputs	.github/workflows	2026-12-02	audit 2026-12-02	B-003	open	-	d9e0843c2b54
+S-001	needs_validation	-	Mutable and unbound build inputs	.github/workflows	2026-12-02	audit 2026-12-02	B-003	fixed	2026-12-12 #18	d9e0843c2b54
 S-002	needs_validation	-	Untrusted code in a privileged workflow	.github/workflows	2026-12-02	audit 2026-12-02	B-007	rejected	2026-12-03 #2	e8d2bf810c91
 S-003	needs_validation	-	Indirect injection through retrieved or ingested content	.github/workflows	2026-12-02	audit 2026-12-02	B-007	rejected	2026-12-03 #2	4316f9d62e73
 S-004	needs_validation	-	Access control	.github/workflows	2026-12-02	audit 2026-12-02	B-007	rejected	2026-12-03 #2	aed5c5f9621f
