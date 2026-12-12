@@ -86,12 +86,31 @@ impl Versao {
         match self.numeros.cmp(&outra.numeros) {
             std::cmp::Ordering::Equal => match (&self.sufixo, &outra.sufixo) {
                 (None, Some(_)) => true,
-                (Some(a), Some(b)) => a > b,
+                (Some(a), Some(b)) => sufixo_maior(a, b),
                 _ => false,
             },
             ordem => ordem.is_gt(),
         }
     }
+}
+
+/// Compara os sufixos como o semver: parte por parte, separadas por ponto,
+/// números como números (`teste.10` vem depois de `teste.9`) e um número
+/// antes de um texto.
+fn sufixo_maior(a: &str, b: &str) -> bool {
+    use std::cmp::Ordering;
+    let ordem = a
+        .split('.')
+        .zip(b.split('.'))
+        .map(|(x, y)| match (x.parse::<u64>(), y.parse::<u64>()) {
+            (Ok(x), Ok(y)) => x.cmp(&y),
+            (Ok(_), Err(_)) => Ordering::Less,
+            (Err(_), Ok(_)) => Ordering::Greater,
+            (Err(_), Err(_)) => x.cmp(y),
+        })
+        .find(|ordem| ordem.is_ne())
+        .unwrap_or_else(|| a.split('.').count().cmp(&b.split('.').count()));
+    ordem.is_gt()
 }
 
 impl fmt::Display for Versao {
@@ -267,8 +286,11 @@ fn instalar_com(
     soma_do_cosign: &str,
 ) -> Result<(), ErroDaAtualizacao> {
     arquivos::criar_pasta(pasta, 0o700)?;
+    // Duas atualizações ao mesmo tempo dividiriam a mesma pasta: a segunda
+    // para aqui, com o erro de ocupado.
+    let _trava = arquivos::travar(&pasta.join("trava"))?;
     let resultado = instalar_em(rede, conferidor, versao, pasta, destino, soma_do_cosign);
-    for nome in [ARQUIVO, "bundle.json", "cosign"] {
+    for nome in [ARQUIVO, "bundle.json", "cosign", "trava"] {
         // A limpeza não esconde o erro da instalação, que importa mais.
         let _ = arquivos::apagar(&pasta.join(nome));
     }
@@ -358,6 +380,9 @@ mod testes {
         assert!(v("v0.10.0").mais_nova_que(&v("v0.9.0")));
         assert!(v("v0.1.0").mais_nova_que(&v("v0.1.0-teste.2")));
         assert!(v("v0.1.0-teste.2").mais_nova_que(&v("v0.1.0-teste.1")));
+        assert!(v("v0.1.0-teste.10").mais_nova_que(&v("v0.1.0-teste.9")));
+        assert!(v("v0.1.0-teste.1.1").mais_nova_que(&v("v0.1.0-teste.1")));
+        assert!(v("v0.1.0-teste").mais_nova_que(&v("v0.1.0-1")));
         assert!(!v("v0.1.0").mais_nova_que(&v("v0.1.0")));
         assert!(!v("v0.1.0-teste.1").mais_nova_que(&v("v0.1.0")));
     }
