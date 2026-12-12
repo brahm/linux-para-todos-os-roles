@@ -70,6 +70,20 @@ class Evidencias(unittest.TestCase):
             self.assertNotIn(f'{OUTRO}\tsrc/exemplo.rs', feito.stdout)
             self.assertIn(f'{OUTRO} is Done and nothing shows it works', feito.stderr)
 
+    def test_mod_testes_em_outro_arquivo_nao_faz_o_resto_virar_teste(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            raiz = copia(pasta)
+            inventario = raiz / 'docs' / 'inventory' / 'bora.tsv'
+            inventario.write_text(inventario.read_text(encoding='utf-8')
+                                  + f'{OUTRO}\tBase\tItem de teste\tIn\tDone\t-\tP4\t-\n', encoding='utf-8')
+            (raiz / 'src').mkdir()
+            (raiz / 'src' / 'lib.rs').write_text(
+                f'#[cfg(test)]\nmod testes;\n\n/// Faz o {OUTRO}, mas isto é código.\npub fn f() {{}}\n',
+                encoding='utf-8')
+            feito = subprocess.run([sys.executable, 'scripts/check-evidence.py', '--list'], cwd=raiz,
+                                   capture_output=True, text=True)
+            self.assertNotIn(f'{OUTRO}\tsrc/lib.rs', feito.stdout)
+
 
 class Decisoes(unittest.TestCase):
     def decide(self, raiz, *args):

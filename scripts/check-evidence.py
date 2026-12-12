@@ -49,7 +49,7 @@ SKIP_DIRS = {'.git', 'graphify-out', 'node_modules', 'target', 'dist', 'build', 
 TEST_DIRS = {'test', 'tests', '__tests__', 'e2e'}
 TEST_NAME = re.compile(r'^test_|_test\.|\.test\.|\.spec\.|_spec\.|[a-z0-9]Tests?\.')
 # A test module inside a source file: what follows the marker is test code (Rust's `#[cfg(test)] mod tests`).
-INLINE_TEST = {'.rs': re.compile(r'^[ \t]*#\[cfg\(test\)\]\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+', re.M)}
+INLINE_TEST = {'.rs': re.compile(r'^[ \t]*#\[cfg\(test\)\]\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+\s*\{', re.M)}
 CRITERION = re.compile(r'^\s*[-*]?\s*(AC-\d+)\b', re.M)
 LEGACY_HEAD = ('# Items done before scripts/check-evidence.py existed, written by its first run.\n'
                '# They are not asked for evidence. An id leaves when its item gets its evidence;\n'
