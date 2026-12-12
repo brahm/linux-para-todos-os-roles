@@ -109,8 +109,10 @@ quando = { desktop = ["gnome"], distros = [{ id = "ubuntu", versao = "26.04" }, 
 
 [[passos]]
 tipo = "pacotes"
-descricao = "Instala os aplicativos do GNOME no Ubuntu 24.04, que ainda não tem o Papers"
-apt = ["evince", "gnote", "parley", "endeavour", "gnome-calculator", "kmplot", "gnome-maps", "celluloid", "libreoffice-gtk3"]
+descricao = "Instala os aplicativos do GNOME no Ubuntu 24.04, que ainda não tem o Papers, com o VLC no lugar do Celluloid"
+# O Celluloid do 24.04 cai às vezes ao abrir, dentro da libva, numa sessão
+# sem placa de vídeo (B-015); o VLC é o player da versão sem preferência.
+apt = ["evince", "gnote", "parley", "endeavour", "gnome-calculator", "kmplot", "gnome-maps", "vlc", "libreoffice-gtk3"]
 quando = { desktop = ["gnome"], distros = [{ id = "ubuntu", versao = "24.04" }] }
 
 [[passos]]

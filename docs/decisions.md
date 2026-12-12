@@ -24,6 +24,7 @@ scripts de conferência e o painel as leem: `Current` (em vigor), `Current
 
 | Id | Data | Decisão | Status |
 | --- | --- | --- | --- |
+| D-054 | 2026-12-12 | No GNOME do Ubuntu 24.04, o Pronto para estudar instala o VLC no lugar do Celluloid, que cai às vezes ao abrir numa sessão sem placa de vídeo (B-015). | Current |
 | D-053 | 2026-12-12 | No Arch, o `bora` não sincroniza a base do pacman nem atualiza o sistema. Se a instalação falha, o erro pede para a pessoa rodar `sudo pacman -Syu` e o `bora` de novo. | Current |
 | D-052 | 2026-12-12 | O workflow que publica as versões (`versao.yml`) nasce na P2, junto do script de instalação, para a versão de teste da D-036 e da D-048; a C-020 fica parcial e é conferida com a versão publicada na P3. O script fica na raiz, como `instalar.sh`. | Current (assumed, not contested) |
 | D-051 | 2026-12-11 | O `bora` instala os pacotes de um rolê sem os recomendados: `--no-install-recommends` no apt e `install_weak_deps=False` no dnf. | Current |

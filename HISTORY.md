@@ -14,6 +14,8 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
+* Changed: No GNOME do Ubuntu 24.04, o Pronto para estudar instala o
+  VLC no lugar do Celluloid. (#16)
 * Added: O site ganhou o catálogo de rolês e a página do Pronto para
   estudar, com o que ele faz, como, por quê e como fazer na mão. (#15)
 * Changed: O manual ensina a instalar pelo script e a atualizar com o
