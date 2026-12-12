@@ -4,8 +4,10 @@
 #
 # Confere, como root e com a rede, o que o instalar.sh faz quando uma
 # conferência falha e quando tudo confere (F-024 AC-3 a AC-5). Usa a
-# pré-versão v0.1.0-teste.1 de verdade e um curl falso na frente do PATH,
-# que estraga um download de cada vez.
+# versão v0.1.0 de verdade e um curl falso na frente do PATH,
+# que estraga um download de cada vez. A instalação que dá certo é também
+# a prova da versão publicada (F-030) e do workflow que a publica com a
+# soma e a atestação de origem (C-020).
 #
 # Instala o bora em /usr/local/bin: roda só numa máquina descartável, como
 # o runner do CI, e só com BORA_TESTE_RAIZ=1.
@@ -20,7 +22,7 @@ set -eu
 raiz=$(cd "$(dirname "$0")/../.." && pwd)
 script=$raiz/install/instalar.sh
 destino=/usr/local/bin/bora
-versao=v0.1.0-teste.1
+versao=v0.1.0
 curl_real=$(command -v curl)
 falsos=$(mktemp -d)
 trap 'rm -rf "$falsos"' EXIT
@@ -88,7 +90,7 @@ echo marcador >"$destino"
 caso "soma errada" 1 "a soma do binário não confere" MODO=soma BORA_VERSAO=$versao
 # F-024 AC-4: o cosign que não tem a soma fixa não roda, e a pasta temporária some.
 caso "cosign errado" 1 "a soma do cosign não confere" MODO=cosign BORA_VERSAO=$versao
-# F-024 AC-3: a atestação é da tag v0.1.0-teste.1, e não da tag pedida.
+# F-024 AC-3: a atestação é da tag v0.1.0, e não da tag pedida.
 caso "atestação de outra tag" 1 "a atestação de origem não confere" BORA_VERSAO=v0.1.0-outra
 [ "$(cat "$destino")" = marcador ] || { echo "FALHOU: um caso com erro trocou o $destino"; falhas=$((falhas + 1)); }
 [ -e "$destino.novo" ] && { echo "FALHOU: um caso com erro deixou o $destino.novo"; falhas=$((falhas + 1)); }

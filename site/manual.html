@@ -57,10 +57,8 @@ verdade, num Ubuntu 24.04, e encurtados onde o apt fala demais.
         mudar antes de mudar.
       </p>
       <p class="aviso">
-        <strong>Este manual é do bora 0.1.0, que ainda está em obra.</strong>
-        A primeira versão publicada para todo mundo sai na próxima fase. Por
-        enquanto existe uma versão de teste, a <code>v0.1.0-teste.1</code>,
-        que você instala com uma linha. O catálogo oficial já tem o primeiro
+        <strong>Este manual é do bora 0.1.0, a primeira versão publicada.</strong>
+        Você a instala com uma linha. O catálogo oficial já tem o primeiro
         rolê, o Pronto para estudar, validado no Ubuntu, no Debian, no
         Fedora e no Arch.
       </p>
@@ -92,12 +90,11 @@ verdade, num Ubuntu 24.04, e encurtados onde o apt fala demais.
       <p>
         A instalação é uma linha só. O script baixa o <code>bora</code>,
         confere a soma de verificação e a atestação de origem do binário e
-        só então o instala em <code>/usr/local/bin</code>. Enquanto não sai
-        a primeira versão publicada, diga a versão de teste em
-        <code>BORA_VERSAO</code>:
+        só então o instala em <code>/usr/local/bin</code>. Sem
+        <code>BORA_VERSAO</code>, ele instala a versão mais nova:
       </p>
-      <pre class="terminal"><code><span class="pronto">$</span> curl -fsSL https://raw.githubusercontent.com/brahm/linux-para-todos-os-roles/main/install/instalar.sh | sudo BORA_VERSAO=v0.1.0-teste.1 sh
-Instalando o bora v0.1.0-teste.1.
+      <pre class="terminal"><code><span class="pronto">$</span> curl -fsSL https://raw.githubusercontent.com/brahm/linux-para-todos-os-roles/main/install/instalar.sh | sudo sh
+Instalando o bora v0.1.0.
 A soma SHA-256 confere.
 A atestação de origem confere: o binário saiu do workflow de versões do brahm/linux-para-todos-os-roles.
 bora 0.1.0
@@ -515,13 +512,12 @@ Escolha um número, ou aperte Enter para sair:</code></pre>
       </p>
       <pre class="terminal"><code><span class="pronto">$</span> bora atualizar --verificar</code></pre>
       <p>
-        Para trocar pela mais nova, ou por uma versão pelo nome, como a de
-        teste:
+        Para trocar pela mais nova, ou por uma versão pelo nome:
       </p>
       <pre class="terminal"><code><span class="pronto">$</span> sudo bora atualizar
-<span class="pronto">$</span> sudo bora atualizar v0.1.0-teste.1
-Baixando o bora v0.1.0-teste.1 e conferindo a soma e a atestação de origem...
-Pronto: /usr/local/bin/bora agora é o bora v0.1.0-teste.1 (era o v0.1.0).</code></pre>
+<span class="pronto">$</span> sudo bora atualizar v0.1.0
+Baixando o bora v0.1.0 e conferindo a soma e a atestação de origem...
+Pronto: /usr/local/bin/bora agora é o bora v0.1.0 (era o v0.1.0).</code></pre>
       <p>
         Uma versão pedida pelo nome é instalada mesmo que seja mais velha:
         é assim que se volta atrás. Se você compilou o <code>bora</code>,
