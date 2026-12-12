@@ -591,7 +591,9 @@ fato fora do código:
   atualizar` aceita, e o repositório não tem regra para tags. Mudar o
   workflow não resolve, porque ele roda a partir do commit da tag. Hoje só
   o Brahm escreve no repositório; a correção é uma regra de tags no
-  GitHub, que fica com ele (B-018).
+  GitHub. O acesso deste ambiente não deixa criar regras, então o Brahm
+  criou a "Tags de versão: só o dono": criar, mudar e apagar uma tag
+  `v*` só para o admin (B-018).
 
 As 32 notas de endurecimento (sem fronteira atravessada) ficam no
 relatório; nenhuma virou trabalho nesta fase.

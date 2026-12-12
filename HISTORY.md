@@ -19,6 +19,8 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 * Fixed: A revisão automática falha num pull request para outra branch que
   não a main, para não passar verde e depois ser trocado para a main
   (`S-012`). (#19)
+* Added: Uma regra do GitHub deixa só o dono criar, mudar ou apagar uma
+  tag `v*`, que publica uma versão (`S-014`). (#19)
 * Added: A auditoria de segurança padrão da P3, sem achado confirmado e
   com três pistas. (#19)
 * Added: Testes do catálogo pelo binário, com um `curl` falso, e do

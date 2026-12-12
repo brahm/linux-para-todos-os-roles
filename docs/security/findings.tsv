@@ -14,4 +14,4 @@ S-010	confirmed	high	Access control (privilege drop of unreviewed commands)	src	
 S-011	confirmed	low	Business logic (review versus execution)	src	2026-12-09	audit 2026-12-09	B-012	fixed	2026-12-09 #9	aba544923a6a
 S-012	needs_validation	-	Access control	.github/workflows	2026-12-12	audit 2026-12-12	-	fixed	2026-12-12 #19	4b2db1d0593a
 S-013	needs_validation	-	Access control	src	2026-12-12	audit 2026-12-12	-	fixed	2026-12-12 #19	deb68d27b98b
-S-014	needs_validation	-	Access control	.github/workflows	2026-12-12	audit 2026-12-12	B-018	open	-	9840ad503081
+S-014	needs_validation	-	Access control	.github/workflows	2026-12-12	audit 2026-12-12	B-018	fixed	2026-12-12 #19	9840ad503081
