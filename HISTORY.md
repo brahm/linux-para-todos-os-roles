@@ -14,6 +14,9 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
+* Added: `bora atualizar --verificar` diz se existe versão nova, e
+  `sudo bora atualizar` troca o `bora` por ela depois de conferir a soma e
+  a atestação de origem. (#14)
 * Changed: No Arch, quando a instalação falha, o `bora` pede para
   atualizar o sistema com `sudo pacman -Syu`. (#13)
 * Added: O script `instalar.sh` instala o `bora` com uma linha do `curl`,

@@ -421,6 +421,24 @@ pela soma e apagado no fim (D-036, D-047), e só então troca o
   `pacman -S` falha, o erro pede o `sudo pacman -Syu`. Com isso saiu o
   atalho do executor que esperava o Arch ser validado.
 
+### 2026-12-12: o bora se atualiza
+
+O Brahm fez o merge do #13. Este pull request (#14) traz a parte
+`atualizacao` e o comando `bora atualizar` ([F-025 e
+F-026](specs/F-025-atualizacao.md)). Ele faz as mesmas conferências do
+`instalar.sh`: a soma do binário e a atestação de origem, com o mesmo
+`cosign` fixado pela soma.
+
+- Assumido: uma versão pedida pelo nome é instalada mesmo quando não é
+  mais nova, para voltar a uma versão anterior ou testar uma pré-versão.
+- Assumido: o que a atualização baixa fica em `/var/lib/bora/atualizacao`,
+  só do root, e não em `/tmp`, onde outra conta poderia criar a pasta
+  antes.
+- Assumido: a fronteira 5 da arquitetura passa a dizer que o `cosign`,
+  rodado pela `atualizacao`, busca sozinho a raiz de confiança do Sigstore,
+  como a D-047 já previa.
+- Ficou para a tag de teste: a troca de ponta a ponta, no `versao.yml`.
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)

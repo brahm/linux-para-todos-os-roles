@@ -17,8 +17,8 @@ F-021	Catálogo	Listar os rolês com a descrição resumida e mostrar a descriç
 F-022	Catálogo	Baixar o rolê pedido e conferir a integridade antes de qualquer uso (D-004)	In	Done	-	P2	docs/specs/F-020-catalogo.md (fronteira 5 de docs/architecture.md)
 F-023	Catálogo	Dizer se o rolê foi validado para a distro e a máquina do inventário (D-005)	In	Done	-	P2	docs/specs/F-020-catalogo.md
 F-024	Distribuição	Script de instalação do bora, baixado com o curl (D-033)	In	Partial	-	P2	instalar.sh e docs/specs/F-024-instalacao.md (#13). A recusa sem rede nem root é testada no CI; a instalação de ponta a ponta roda no versao.yml com a versão de teste (D-048)
-F-025	Distribuição	Parâmetro do bora que verifica se existe versão nova (D-033)	In	Missing	-	P2	-
-F-026	Distribuição	O bora se atualiza sozinho para a versão nova, depois de conferir a soma de verificação e a atestação (D-033, D-036)	In	Missing	-	P2	Parte atualizacao, que baixa pelo catalogo (D-038)
+F-025	Distribuição	Parâmetro do bora que verifica se existe versão nova (D-033)	In	Done	-	P2	src/atualizacao.rs, `bora atualizar --verificar` (#14); docs/specs/F-025-atualizacao.md
+F-026	Distribuição	O bora se atualiza sozinho para a versão nova, depois de conferir a soma de verificação e a atestação (D-033, D-036)	In	Partial	-	P2	src/atualizacao.rs, `sudo bora atualizar [versão]` (#14); a troca de ponta a ponta roda no versao.yml com a versão de teste (D-048)
 F-030	Distribuição	Versão 0.1.0 publicada: binário, somas de verificação e atestação de origem (D-010)	In	Missing	-	P3	A publicação é um passo do Brahm (D-012). O script de instalação e a autoatualização são conferidos com esta versão (D-036)
 F-040	Inventário	Inventário das especificações técnicas: processador, memória, discos e placa de vídeo (D-003)	In	Missing	-	P4	-
 F-041	Inventário	Inventário da distro e da configuração do sistema (D-003)	In	Missing	-	P4	Um os-release que não é UTF-8 derruba o inventário: achado 3 de docs/audits/2026-12-02.md
