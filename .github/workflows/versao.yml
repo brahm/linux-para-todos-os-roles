@@ -99,3 +99,11 @@ jobs:
           command -v bora
           bora versao
           bora ajuda
+      # A autoatualização pela mesma versão (F-026): baixa, confere a soma
+      # e a atestação e troca o binário instalado.
+      - name: O bora se atualiza pela versão da tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          sudo bora atualizar "$TAG"
+          bora versao

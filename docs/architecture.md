@@ -4,8 +4,9 @@ Como o Linux para todos os rolês é construído, para quem vai mexer nele.
 Esta página é o documento próprio do diagrama de arquitetura (D-016): ela
 é atualizada na mesma mudança que cria, divide ou junta uma parte.
 
-Estado em 2026-12-10: o `bora` tem sete partes construídas, `cli`,
-`menus`, `inventario`, `role`, `catalogo`, `executor` e `arquivos`. As outras estão
+Estado em 2026-12-12: o `bora` tem oito partes construídas, `cli`,
+`menus`, `inventario`, `role`, `catalogo`, `executor`, `arquivos` e
+`atualizacao`. As outras estão
 planejadas, cada uma com a fase do [roteiro](roadmap.md) em que nasce.
 
 ## O diagrama
@@ -62,7 +63,7 @@ flowchart TB
     inventario -.->|"só leitura"| maquina
 
     classDef planejada stroke-dasharray: 5 5
-    class ajuste,mcp,atualizacao planejada
+    class ajuste,mcp planejada
 ```
 
 ## As partes
@@ -79,7 +80,7 @@ vale para o código da parte; os testes podem usar o que precisarem.
 | `executor` | Roda as três operações de um rolê e mantém o registro que permite desfazer | `role`, `arquivos` | P1, construída |
 | `arquivos` | Toda escrita em disco feita em nome de um rolê ou da atualização do `bora`, com a checagem de links simbólicos | nenhuma | P1, construída |
 | `catalogo` | Baixa a lista de rolês e o rolê pedido do repositório oficial pelo `curl` (D-045, D-046), e a versão nova do `bora` para a `atualizacao`, e confere a integridade | `role` | P2, construída a parte dos rolês |
-| `atualizacao` | Verifica se existe versão nova do `bora` e, a pedido, troca o binário por ela, depois de conferir a soma de verificação e a atestação de origem (D-033, D-036, D-038) | `catalogo`, `arquivos` | P2 |
+| `atualizacao` | Verifica se existe versão nova do `bora` e, a pedido, troca o binário por ela, depois de conferir a soma de verificação e a atestação de origem (D-033, D-036, D-038) | `catalogo`, `arquivos` | P2, construída ([F-025 e F-026](specs/F-025-atualizacao.md)) |
 | `ajuste` | Monta o prompt, lê a resposta do modelo, valida e mostra a diferença | `role`, `inventario` | P5 |
 | `mcp` | Servidor MCP local, que leva o prompt ao agente e traz a resposta | `ajuste` | P6 |
 
@@ -114,7 +115,9 @@ precise quebrar uma delas é uma decisão do Brahm.
    (D-010).
 5. Só o `catalogo` fala com a rede, e nada do que ele baixa é usado antes
    de a soma de verificação conferir. Uma versão nova do `bora` pede
-   também a atestação de origem (D-036).
+   também a atestação de origem (D-036), conferida pelo `cosign`, que a
+   `atualizacao` roda e que busca sozinho a raiz de confiança do Sigstore
+   (D-047).
 6. A resposta de um modelo de IA é dado não confiável. Só `ajuste` a lê,
    e um rolê ajustado nunca é executado sem a diferença mostrada e a
    confirmação da pessoa (D-025).

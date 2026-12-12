@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use crate::arquivos::Dono;
+use crate::atualizacao::{self, Versao};
 use crate::catalogo::{self, ErroDoCatalogo};
 use crate::executor::{self, Contexto, Evento, SistemaReal};
 use crate::inventario::{self, Inventario};
@@ -55,6 +56,13 @@ pub enum Comando {
     Ver {
         id: String,
     },
+    /// Verifica se existe versão nova do `bora` (F-025) e, sem
+    /// `so_verificar`, troca o binário por ela, ou pela `versao` pedida
+    /// (F-026).
+    Atualizar {
+        versao: Option<Versao>,
+        so_verificar: bool,
+    },
     /// Desfaz a aplicação mais recente (F-014).
     Desfazer {
         sim: bool,
@@ -78,6 +86,8 @@ pub enum ErroDeUso {
         comando: String,
         falta: &'static str,
     },
+    /// O `bora atualizar` recebeu uma versão fora do formato das tags.
+    VersaoInvalida(String),
 }
 
 impl fmt::Display for ErroDeUso {
@@ -92,6 +102,10 @@ impl fmt::Display for ErroDeUso {
             Self::FaltaArgumento { comando, falta } => {
                 write!(f, "o comando \"{comando}\" precisa de {falta}")
             }
+            Self::VersaoInvalida(texto) => write!(
+                f,
+                "\"{texto}\" não é uma versão; use uma tag como v0.1.0 ou v0.1.0-teste.1"
+            ),
         }
     }
 }
@@ -141,6 +155,20 @@ pub fn interpretar(args: impl IntoIterator<Item = String>) -> Result<Comando, Er
         "lista" => Comando::Lista,
         "ver" => Comando::Ver {
             id: caminho("o id do rolê")?.to_string_lossy().into_owned(),
+        },
+        "atualizar" => match resto.next() {
+            None => Comando::Atualizar {
+                versao: None,
+                so_verificar: false,
+            },
+            Some(arg) if arg == "--verificar" => Comando::Atualizar {
+                versao: None,
+                so_verificar: true,
+            },
+            Some(arg) => Comando::Atualizar {
+                versao: Some(Versao::ler(&arg).ok_or(ErroDeUso::VersaoInvalida(arg))?),
+                so_verificar: false,
+            },
         },
         "menu" => Comando::Menu {
             pasta: resto.next().map(PathBuf::from),
@@ -206,6 +234,10 @@ pub fn executar_em(args: impl IntoIterator<Item = String>, terminal: &mut Termin
             | Comando::Inventario
             | Comando::Lista
             | Comando::Ver { .. }
+            | Comando::Atualizar {
+                so_verificar: true,
+                ..
+            }
     );
     let resultado = match comando {
         Comando::Ajuda => write!(terminal.saida, "{}", ajuda()).map(|()| 0),
@@ -229,6 +261,10 @@ pub fn executar_em(args: impl IntoIterator<Item = String>, terminal: &mut Termin
         Comando::Ver { id } => ver(terminal, &id),
         Comando::Menu { pasta: Some(pasta) } => menu_da_pasta(terminal, &pasta),
         Comando::Menu { pasta: None } => menu_do_catalogo(terminal),
+        Comando::Atualizar {
+            versao,
+            so_verificar,
+        } => atualizar(terminal, versao, so_verificar),
     };
     match resultado {
         Ok(codigo) => codigo,
@@ -323,6 +359,75 @@ fn com_o_catalogo<T>(
     executor::instalar_ferramenta(&mut sistema, gerenciador, "curl")
         .map_err(|erro| format!("{sem_curl}, e a instalação falhou: {erro}"))?;
     operacao(&mut catalogo::Curl::default()).map_err(|erro| erro.to_string())
+}
+
+/// Verifica se existe versão nova (F-025) e, a pedido, instala a mais nova
+/// ou a versão dada (F-026). Uma versão dada é instalada mesmo quando não é
+/// mais nova: é o jeito de voltar para uma versão anterior ou de testar uma
+/// pré-versão.
+fn atualizar(
+    terminal: &mut Terminal,
+    versao: Option<Versao>,
+    so_verificar: bool,
+) -> io::Result<u8> {
+    let atual = atualizacao::atual();
+    let mut rede = catalogo::Curl::default();
+    let versao = match versao {
+        Some(versao) => versao,
+        None => match atualizacao::verificar(&mut rede) {
+            Ok(None) => {
+                writeln!(terminal.saida, "Este bora ({atual}) é a versão mais nova.")?;
+                return Ok(0);
+            }
+            Ok(Some(nova)) if so_verificar => {
+                writeln!(
+                    terminal.saida,
+                    "Existe uma versão nova do bora: {nova} (esta é a {atual}).\nPara instalar: sudo bora atualizar"
+                )?;
+                return Ok(0);
+            }
+            Ok(Some(nova)) => nova,
+            Err(erro) => {
+                terminal.avisar(&format!("não consegui ver a versão mais nova: {erro}"));
+                return Ok(FALHOU);
+            }
+        },
+    };
+    if !inventario::e_root() {
+        terminal.avisar("a atualização troca o binário do bora, que só o root escreve. Rode com sudo: sudo bora atualizar");
+        return Ok(FALHOU);
+    }
+    let destino = match atualizacao::este_binario() {
+        Ok(destino) => destino,
+        Err(erro) => {
+            terminal.avisar(&format!("não achei o binário deste bora: {erro}"));
+            return Ok(FALHOU);
+        }
+    };
+    writeln!(
+        terminal.saida,
+        "Baixando o bora {versao} e conferindo a soma e a atestação de origem..."
+    )?;
+    match atualizacao::instalar(
+        &mut rede,
+        &mut atualizacao::Cosign,
+        &versao,
+        Path::new(atualizacao::PASTA_DE_TRABALHO),
+        &destino,
+    ) {
+        Ok(()) => {
+            writeln!(
+                terminal.saida,
+                "Pronto: {} agora é o bora {versao} (era o {atual}).",
+                destino.display()
+            )?;
+            Ok(0)
+        }
+        Err(erro) => {
+            terminal.avisar(&format!("a atualização não aconteceu: {erro}"));
+            Ok(FALHOU)
+        }
+    }
 }
 
 /// Lista os rolês do catálogo (F-020, F-021).
@@ -887,12 +992,15 @@ Comandos:
   esquema               mostra o esquema do rolê, em JSON Schema
   ajuda                 mostra esta ajuda
   versao                mostra a versão do bora
+  atualizar [--verificar | <versão>]
+                        troca o bora pela versão mais nova, ou pela pedida;
+                        --verificar só diz se existe versão nova
 
 Um <rolê> é o id de um rolê do catálogo, como pronto-para-estudar, ou uma
 pasta com um role.toml, escrita com barra: ./meu-role. O bora baixa o
 catálogo com o curl e confere a soma de cada rolê antes de usá-lo.
 
-Aplicar e desfazer mudam o sistema: rode com sudo. Os dois mostram o que
+Aplicar, desfazer e atualizar mudam o sistema: rode com sudo. Os dois mostram o que
 vai mudar e pedem confirmação; --sim responde que sim sem perguntar.
 
 O roteiro e o painel do projeto estão em {SITE}
@@ -1035,6 +1143,39 @@ mod testes {
         for nome in ["inventario", "inventário"] {
             assert_eq!(pedir(&[nome]), Ok(Comando::Inventario), "{nome}");
         }
+    }
+
+    #[test]
+    fn f025_f026_atualizar_le_a_versao_ou_o_verificar() {
+        assert_eq!(
+            pedir(&["atualizar"]),
+            Ok(Comando::Atualizar {
+                versao: None,
+                so_verificar: false
+            })
+        );
+        assert_eq!(
+            pedir(&["atualizar", "--verificar"]),
+            Ok(Comando::Atualizar {
+                versao: None,
+                so_verificar: true
+            })
+        );
+        assert_eq!(
+            pedir(&["atualizar", "v0.1.0-teste.1"]),
+            Ok(Comando::Atualizar {
+                versao: Versao::ler("v0.1.0-teste.1"),
+                so_verificar: false
+            })
+        );
+        assert_eq!(
+            pedir(&["atualizar", "../x"]),
+            Err(ErroDeUso::VersaoInvalida("../x".to_string()))
+        );
+        assert!(matches!(
+            pedir(&["atualizar", "--verificar", "v1.0.0"]),
+            Err(ErroDeUso::ArgumentoSobrando { .. })
+        ));
     }
 
     #[test]
