@@ -1,0 +1,243 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors
+SPDX-License-Identifier: 0BSD
+
+A página do rolê Pronto para estudar (S-011, D-008): o que ele faz, como
+faz e por que foi planejado assim, com os comandos para fazer na mão. Os
+pacotes vêm de roles/pronto-para-estudar/role.toml; quem muda o rolê muda
+esta página na mesma mudança.
+-->
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="color-scheme" content="light dark">
+  <title>Pronto para estudar | Linux para todos os rolês</title>
+  <meta name="description" content="O rolê que deixa o Linux pronto para a escola ou a faculdade: o que instala, como e por quê, e como fazer na mão.">
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:title" content="Pronto para estudar">
+  <meta property="og:description" content="Escritório, PDF, anotações, calculadora, mapas, astronomia, imagem, Python e vídeo, só dos repositórios oficiais.">
+  <meta property="og:url" content="https://brahm.github.io/linux-para-todos-os-roles/pronto-para-estudar.html">
+  <meta property="og:image" content="https://brahm.github.io/linux-para-todos-os-roles/marca/imagem-social.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="marca/icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+  <header class="topo">
+    <a class="marca" href="./">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="marca/logotipo-horizontal-escuro.svg">
+        <img src="marca/logotipo-horizontal.svg" alt="Linux para todos os rolês, página inicial" width="420" height="57">
+      </picture>
+    </a>
+    <nav aria-label="Seções do site">
+      <a href="./">Início</a>
+      <a href="roles.html">Rolês</a>
+      <a href="manual.html">Manual</a>
+      <a href="painel/">Painel</a>
+      <a href="https://github.com/brahm/linux-para-todos-os-roles">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="conteudo">
+    <section class="abre">
+      <h1>Pronto para <span class="destaque">estudar</span></h1>
+      <p class="chamada">
+        O básico para qualquer curso da escola ou da faculdade, sem focar
+        numa matéria: escritório, PDF, anotações, calculadora, mapas,
+        astronomia, imagem, Python e vídeo. Tudo dos repositórios oficiais
+        da sua distro.
+      </p>
+      <nav class="indice" aria-label="Nesta página">
+        <h2>Nesta página</h2>
+        <ol>
+          <li><a href="#o-que-faz">O que faz</a></li>
+          <li><a href="#como-faz">Como faz</a></li>
+          <li><a href="#por-que">Por que foi planejado assim</a></li>
+          <li><a href="#na-mao">Fazer na mão, sem o bora</a></li>
+          <li><a href="#com-o-bora">Com o bora</a></li>
+        </ol>
+      </nav>
+    </section>
+
+    <section id="o-que-faz" aria-labelledby="titulo-o-que-faz">
+      <h2 id="titulo-o-que-faz">O que faz</h2>
+      <p>
+        Instala um aplicativo para cada função de estudo. Se a máquina tem
+        o GNOME ou o Plasma, o <code>bora</code> pergunta se você prefere
+        aplicativos feitos para ele. Se não preferir, ou se usa outro
+        desktop, ficam os mais populares de cada função.
+      </p>
+      <div class="tabela">
+        <table>
+          <caption>Um aplicativo para cada função</caption>
+          <thead>
+            <tr><th scope="col">Função</th><th scope="col">Sem preferência</th><th scope="col">No GNOME</th><th scope="col">No Plasma</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Navegador</td><td colspan="3">Firefox (o Ubuntu já vem com ele)</td></tr>
+            <tr><td>Escritório</td><td colspan="3">LibreOffice em português, com corretor ortográfico e fontes compatíveis com as do Office</td></tr>
+            <tr><td>Escrever à mão no PDF</td><td colspan="3">Xournal++</td></tr>
+            <tr><td>Wikipédia sem internet</td><td colspan="3">Kiwix</td></tr>
+            <tr><td>Planetário</td><td colspan="3">Stellarium</td></tr>
+            <tr><td>Imagem e vetor</td><td colspan="3">GIMP e Inkscape</td></tr>
+            <tr><td>Python para começar</td><td colspan="3">Thonny (no Arch, o Geany)</td></tr>
+            <tr><td>Ler PDF</td><td>Okular</td><td>Papers (no Ubuntu 24.04, o Evince)</td><td>Okular</td></tr>
+            <tr><td>Notas</td><td>Gnote</td><td>Gnote</td><td>Marknote (no Ubuntu 24.04, o KJots)</td></tr>
+            <tr><td>Flashcards</td><td colspan="3">Parley</td></tr>
+            <tr><td>Tarefas</td><td>Endeavour</td><td>Endeavour</td><td>KOrganizer</td></tr>
+            <tr><td>Mapa mental</td><td>VYM</td><td>Minder (no Fedora, o VYM)</td><td>VYM</td></tr>
+            <tr><td>Calculadora</td><td>Qalculate!</td><td>Calculadora do GNOME</td><td>Qalculate! (no Ubuntu 24.04, o KCalc)</td></tr>
+            <tr><td>Gráficos de funções</td><td>KmPlot</td><td>KmPlot</td><td>KmPlot e KAlgebra</td></tr>
+            <tr><td>Mapas e globo</td><td>Marble</td><td>Mapas do GNOME</td><td>Marble</td></tr>
+            <tr><td>Vídeo das aulas</td><td>VLC</td><td>Celluloid</td><td>Haruna</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        E o PDF passa a abrir no leitor instalado. Se você já tinha
+        escolhido outro, a sua escolha continua valendo.
+      </p>
+    </section>
+
+    <section id="como-faz" aria-labelledby="titulo-como-faz">
+      <h2 id="titulo-como-faz">Como faz</h2>
+      <p>
+        O rolê é um arquivo de texto, o
+        <a href="https://github.com/brahm/linux-para-todos-os-roles/blob/main/roles/pronto-para-estudar/role.toml"><code>role.toml</code></a>,
+        com uma lista de passos. Cada passo diz os pacotes para cada
+        gerenciador (<code>apt</code>, <code>dnf</code> ou
+        <code>pacman</code>) e, quando precisa, em que desktop e em que
+        distro ele vale. Não tem mágica escondida: o que o <code>bora</code>
+        faz é o que está ali.
+      </p>
+      <ul>
+        <li>
+          <strong>Onde roda:</strong> Ubuntu 24.04 e 26.04, Debian 13,
+          Fedora 45 e Arch Linux, em computadores <code>x86_64</code> com
+          pelo menos 4 GiB de memória e 10 GiB livres no disco.
+        </li>
+        <li>
+          <strong>Os pacotes:</strong> instalados sem os recomendados da
+          distro. Assim entra só o que a revisão mostrou, e não uma penca de
+          extras que ninguém pediu.
+        </li>
+        <li>
+          <strong>O PDF:</strong> o rolê escreve
+          <code>/etc/xdg/mimeapps.list</code>, que diz qual aplicativo abre
+          o PDF para todas as contas da máquina. A escolha que cada pessoa
+          já fez na própria conta vence esse arquivo.
+        </li>
+        <li>
+          <strong>O desfazer:</strong> remove só o que o rolê instalou e
+          devolve o <code>mimeapps.list</code> como era. Um pacote de que
+          outro programa passou a depender fica, com um aviso.
+        </li>
+      </ul>
+    </section>
+
+    <section id="por-que" aria-labelledby="titulo-por-que">
+      <h2 id="titulo-por-que">Por que foi planejado assim</h2>
+      <ul>
+        <li>
+          <strong>Só repositórios oficiais.</strong> Sem Flatpak e sem fonte
+          de terceiros: os pacotes vêm de quem já cuida das atualizações de
+          segurança da sua distro. Por isso uma função só entra se as quatro
+          distros têm um aplicativo para ela. Ficaram de fora, por enquanto,
+          o gerenciador de referências (Zotero), a anatomia (Z-Anatomy), os
+          circuitos (SimulIDE) e a geometria dinâmica (GeoGebra).
+        </li>
+        <li>
+          <strong>Um ambiente gráfico já instalado.</strong> O rolê não
+          instala desktop. Quem escolheu o GNOME, o Plasma, o Xfce ou um
+          gerenciador de janelas como o Hyprland já fez a escolha mais
+          pessoal da máquina.
+        </li>
+        <li>
+          <strong>Aplicativos que combinam com o desktop.</strong> No GNOME,
+          os de GTK4 e libadwaita; no Plasma, os de Qt6. Ficam com a mesma
+          cara, o mesmo tema e os mesmos atalhos. Quando não existe uma
+          alternativa à altura feita para o desktop, como no escritório,
+          na anotação à mão e no planetário, o aplicativo é o mesmo para
+          todo mundo.
+        </li>
+        <li>
+          <strong>Nada de apagar o que você já tem.</strong> O rolê só
+          acrescenta. Se um aplicativo já estava instalado, o desfazer não
+          o remove.
+        </li>
+      </ul>
+    </section>
+
+    <section id="na-mao" aria-labelledby="titulo-na-mao">
+      <h2 id="titulo-na-mao">Fazer na mão, sem o bora</h2>
+      <p>
+        A ideia do projeto é você entender a própria máquina. Estes são os
+        comandos da versão "sem preferência", que serve em qualquer desktop.
+        Para a do GNOME ou do Plasma, troque os nomes pelos da tabela, que
+        estão no <code>role.toml</code>.
+      </p>
+
+      <p><strong>Ubuntu</strong> (o Firefox já vem instalado):</p>
+      <pre class="terminal"><code><span class="pronto">$</span> sudo apt update
+<span class="pronto">$</span> sudo apt install --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-l10n-pt-br hunspell-pt-br fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea xournalpp kiwix stellarium gimp inkscape thonny okular gnote parley endeavour vym qalculate-gtk kmplot marble vlc</code></pre>
+
+      <p><strong>Debian 13:</strong> os mesmos do Ubuntu, mais o <code>firefox-esr</code>.</p>
+
+      <p><strong>Fedora 45:</strong></p>
+      <pre class="terminal"><code><span class="pronto">$</span> sudo dnf install --setopt=install_weak_deps=False firefox libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-langpack-pt-BR hunspell-pt liberation-fonts-all google-carlito-fonts google-crosextra-caladea-fonts xournalpp kiwix-desktop stellarium gimp inkscape thonny okular gnote parley gnome-todo vym qalculate-gtk kmplot marble vlc</code></pre>
+
+      <p><strong>Arch Linux</strong> (com o sistema atualizado antes, pelo <code>sudo pacman -Syu</code>):</p>
+      <pre class="terminal"><code><span class="pronto">$</span> sudo pacman -S --needed firefox libreoffice-fresh libreoffice-fresh-pt-br ttf-liberation ttf-carlito ttf-caladea xournalpp kiwix-desktop stellarium gimp inkscape geany okular gnote parley endeavour vym qalculate-gtk kmplot marble vlc</code></pre>
+
+      <p>
+        Para o PDF abrir no Okular para todas as contas, crie o
+        <code>/etc/xdg/mimeapps.list</code> com este conteúdo (se ele já
+        existir, guarde uma cópia antes):
+      </p>
+      <pre class="terminal" aria-label="O arquivo /etc/xdg/mimeapps.list"><code>[Default Applications]
+application/pdf=org.kde.okular.desktop</code></pre>
+      <p>
+        Para desfazer na mão, remova os pacotes que você instalou e o
+        arquivo, ou devolva a cópia. É exatamente o que o <code>bora</code>
+        anota para você, só que sem precisar lembrar.
+      </p>
+    </section>
+
+    <section id="com-o-bora" aria-labelledby="titulo-com-o-bora">
+      <h2 id="titulo-com-o-bora">Com o bora</h2>
+      <p>
+        Com o <code>bora</code> <a href="manual.html#instalar">instalado</a>,
+        veja se o rolê serve na sua máquina, aplique, confira e, se mudar
+        de ideia, desfaça:
+      </p>
+      <pre class="terminal"><code><span class="pronto">$</span> bora ver pronto-para-estudar
+<span class="pronto">$</span> sudo bora aplicar pronto-para-estudar
+<span class="pronto">$</span> bora conferir pronto-para-estudar
+<span class="pronto">$</span> sudo bora desfazer</code></pre>
+      <p>
+        Antes de mudar qualquer coisa, o <code>bora</code> mostra a lista
+        de passos desta máquina e espera o seu "sim". O
+        <a href="manual.html#usar">manual</a> mostra cada comando com a
+        saída de verdade.
+      </p>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <p>
+      Linux para todos os rolês. Licença 0BSD.
+      <a href="roles.html">Rolês</a>
+      <a href="manual.html">Manual</a>
+      <a href="painel/">Painel</a>
+      <a href="https://github.com/brahm/linux-para-todos-os-roles">GitHub</a>
+    </p>
+  </footer>
+</body>
+</html>

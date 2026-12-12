@@ -14,6 +14,10 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
+* Added: O site ganhou o catálogo de rolês e a página do Pronto para
+  estudar, com o que ele faz, como, por quê e como fazer na mão. (#15)
+* Changed: O manual ensina a instalar pelo script e a atualizar com o
+  `bora atualizar`. (#15)
 * Added: `bora atualizar --verificar` diz se existe versão nova, e
   `sudo bora atualizar` troca o `bora` por ela depois de conferir a soma e
   a atestação de origem. (#14)

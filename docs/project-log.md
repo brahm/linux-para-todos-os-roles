@@ -438,6 +438,24 @@ F-026](specs/F-025-atualizacao.md)). Ele faz as mesmas conferências do
   rodado pela `atualizacao`, busca sozinho a raiz de confiança do Sigstore,
   como a D-047 já previa.
 - Ficou para a tag de teste: a troca de ponta a ponta, no `versao.yml`.
+- Em 2026-12-12 o Brahm empurrou a tag `v0.1.0-teste.1`. O workflow
+  publicou a pré-versão; numa máquina limpa, o `instalar.sh` conferiu a
+  soma e a atestação e instalou, e o `bora atualizar` trocou o binário
+  pela mesma versão. F-024 e F-026 passam a Done.
+
+### 2026-12-12: o catálogo e a página do rolê no site
+
+O Brahm fez o merge do #14 e empurrou a tag `v0.1.0-teste.1`, que passou
+de ponta a ponta (veja a entrada do #14). Este pull request (#15) traz
+o catálogo de rolês no site (S-010), a página do Pronto para estudar
+(S-011) e o manual atualizado (S-012), com a instalação pelo script, o
+`bora atualizar` e as distros validadas.
+
+- Assumido: as páginas são HTML escrito à mão, como as outras do site.
+  Com um rolê só, gerar o catálogo da `lista.toml` seria código sem uso;
+  quando o catálogo crescer, vale gerar.
+- A página do rolê traz os comandos da versão "sem preferência" para
+  fazer na mão, nas quatro distros (D-008).
 
 ## Decisões, com os motivos e as consequências
 

@@ -58,4 +58,9 @@ curl -fsSL https://raw.githubusercontent.com/brahm/linux-para-todos-os-roles/mai
 
 - AC-1 e AC-2: `tests/instalar/testar.sh`, no job do bora do CI.
 - AC-3 a AC-6: no `versao.yml`, com a versão de teste que o Brahm cria
-  empurrando a tag (D-048). A primeira rodada fica registrada aqui.
+  empurrando a tag (D-048).
+- Primeira rodada, em 2026-12-12, com a tag `v0.1.0-teste.1`: a
+  pré-versão saiu com os três arquivos, e numa máquina limpa (Ubuntu 24.04
+  do GitHub Actions) o script conferiu a soma e a atestação e instalou o
+  `bora`. Em seguida, `sudo bora atualizar v0.1.0-teste.1` baixou,
+  conferiu e trocou o binário (F-026).

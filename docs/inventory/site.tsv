@@ -3,9 +3,9 @@
 id	area	item	scope	status	review	phase	note
 S-001	Base	Site mínimo no GitHub Pages: a página inicial, com a marca, montada e publicada pelo GitHub Actions (D-007)	In	Done	-	P0	site/index.html e site/montar.sh; a página usa a paleta, o logotipo e as regras de marca/README.md (D-009). Conferido no ar em 2026-12-02, depois do primeiro merge: a página responde no endereço do Pages
 S-002	Painel	Painel do projeto em /painel/, gerado pelo Project Kit (D-007)	In	Done	-	P0	site/montar.sh gera o painel com scripts/dashboard.py. Conferido no ar em 2026-12-02: /painel/ responde com as fases e os números do dia
-S-010	Catálogo	Catálogo de rolês no site (D-007)	In	Missing	-	P2	-
-S-011	Catálogo	Página do rolê Pronto para estudar: o que faz, como faz e por que foi planejado assim (D-008)	In	Missing	-	P2	-
-S-012	Manual	Manual de uso: instalar o bora pelo script, atualizar, e aplicar, conferir e desfazer um rolê (D-007, D-033)	In	Partial	-	P2	site/manual.html, adiantado a pedido do Brahm em 2026-12-09: instalar compilando (D-043), os comandos, o formato do rolê, aplicar, conferir e desfazer, com saídas de um Ubuntu 24.04 de verdade. Falta a instalação pelo script e a atualização, com F-024 e F-026
+S-010	Catálogo	Catálogo de rolês no site (D-007)	In	Done	-	P2	site/roles.html (#15): um cartão por rolê do catálogo; quem acrescenta um rolê acrescenta o cartão
+S-011	Catálogo	Página do rolê Pronto para estudar: o que faz, como faz e por que foi planejado assim (D-008)	In	Done	-	P2	site/pronto-para-estudar.html (#15): o que faz, como faz, por quê e os comandos para fazer na mão
+S-012	Manual	Manual de uso: instalar o bora pelo script, atualizar, e aplicar, conferir e desfazer um rolê (D-007, D-033)	In	Done	-	P2	site/manual.html: instalar pelo script (com a versão de teste) ou compilando, bora atualizar, e as distros validadas (#15)
 S-020	Distro	Página que ajuda a escolher e instalar a distro antes de usar o bora (D-007)	In	Missing	-	P8	-
 S-021	Manual	Manual do inventário, do ajuste com IA e do MCP (D-007)	In	Missing	-	P8	-
 S-022	Projeto	Instruções para colaborar com o projeto (D-007)	In	Missing	-	P8	-
