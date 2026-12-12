@@ -166,6 +166,31 @@ def digest():
     except Exception as error:      # never lose the rest of the state for it
         out.append(f'Security register unreadable ({type(error).__name__}): run `python3 scripts/security.py check`.')
 
+    ev, warn = None, False
+    try:
+        import runpy
+        evidence = runpy.run_path(str(ROOT / 'scripts' / 'check-evidence.py'))
+        warn = not evidence['runs_tests']()
+        ev = evidence['coverage']()
+    except Exception:       # never lose the rest of the state for it
+        pass
+    if warn:
+        out.append('No tests: scripts/check-all.sh runs no check of the project\'s language; add its tests where '
+                   'its comment says (a warning now, a failure from kit 2.0).')
+    if ev and ev['done']:
+        out.append(f'Evidence: {ev["evidence"]} of {ev["done"]} items done point to a test, a parity document '
+                   f'or a capture' + (f'; {ev["legacy"]} done before the check' if ev['legacy'] else '')
+                   + (f'; {ev["missing"]} show nothing (`python3 scripts/check-evidence.py`)' if ev['missing'] else '')
+                   + '.')
+
+    try:
+        import review
+        line = review.checks_line()
+    except Exception:       # never lose the rest of the state for it
+        line = None
+    if line:
+        out.append(line)
+
     _, pending = dk.load_changes(dk.snapshot_now(items, phases, backlog), today)
     if pending:
         out.append(f'{len(pending)} changes of status are not recorded yet: run '

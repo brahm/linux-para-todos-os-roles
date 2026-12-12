@@ -20,13 +20,13 @@ going yourself: the owner should not have to write the rule.
    `docs/engineering.md`.
 4. **Make the guard in the same change**, and show that it works: the
    new check fails on the old mistake.
-5. **Add the row** to `docs/lessons.md` with the next free `L-nnn`: what
-   went wrong, the cause, the guard and where it is, status `guarded`.
-   If you cannot make the guard now, the status is `open` and the row
-   comes back when the phase closes.
+5. **Record it**: `python3 scripts/kit.py lesson "<what went wrong>"
+   --cause "<the cause>" --guard "<the guard and where it is>"`. It takes
+   the next free `L-nnn`. If you cannot make the guard now, add
+   `--status open`: the row comes back when the phase closes.
 6. **Would it help any project?** If the lesson is not about this
-   project's subject, set the status to `proposed`: it is worth taking
-   to the template (`update-from-template`).
+   project's subject, record it with `--status proposed`: it is worth
+   taking to the template (`update-from-template`).
 7. **Tell the owner** in the report, in one line: what went wrong, and
    what now prevents it.
 

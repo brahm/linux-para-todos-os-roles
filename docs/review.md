@@ -19,6 +19,18 @@ applied to every file on top of its rules. Where a rule of
 `.opencodereview/rule.json` and this page disagree on a file, the rule
 wins: it is the more specific one.
 
+## When the change needs a local review
+
+The automatic review runs on every pull request. A review here, before
+the pull request, is for what that one should not see first:
+`python3 scripts/review.py classify` says whether the change needs it,
+by [review.toml](review.toml). Every change of code needs it while the
+pull requests have no automatic review (`ci_review`). With it, only a
+change of more lines of code than `local_review_lines`, a path of
+`sensitive_paths`, a dependency or a migration. The hook that refuses
+the pull request and the CI follow the same answer; a review here is
+never wrong, and when the maker asks for one it is done.
+
 ## What to look for
 
 1. **Bug:** wrong result, crash, missed edge case (empty, zero, last item,

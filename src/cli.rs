@@ -361,6 +361,16 @@ fn com_o_catalogo<T>(
     operacao(&mut catalogo::Curl::default()).map_err(|erro| erro.to_string())
 }
 
+/// Recusa a atualização numa arquitetura que não tem binário publicado.
+fn so_x86_64(arquitetura: &str) -> Result<(), &'static str> {
+    match arquitetura {
+        "x86_64" => Ok(()),
+        _ => Err(
+            "as versões publicadas do bora são só para x86_64. Nesta máquina, atualize compilando o código, como o manual mostra.",
+        ),
+    }
+}
+
 /// Verifica se existe versão nova (F-025) e, a pedido, instala a mais nova
 /// ou a versão dada (F-026). Uma versão dada é instalada mesmo quando não é
 /// mais nova: é o jeito de voltar para uma versão anterior ou de testar uma
@@ -373,8 +383,8 @@ fn atualizar(
     // As versões publicadas só têm o binário x86_64 (D-047): noutra
     // arquitetura, ele trocaria um bora que roda por um que não roda,
     // e o --verificar mandaria instalar o que não serve.
-    if std::env::consts::ARCH != "x86_64" {
-        terminal.avisar("as versões publicadas do bora são só para x86_64. Nesta máquina, atualize compilando o código, como o manual mostra.");
+    if let Err(aviso) = so_x86_64(std::env::consts::ARCH) {
+        terminal.avisar(aviso);
         return Ok(FALHOU);
     }
     let atual = atualizacao::atual();
@@ -593,9 +603,10 @@ fn para_esta_maquina(
     role: &Role,
     maquina: &Maquina,
     sim: bool,
+    sessoes: &[String],
 ) -> io::Result<Role> {
     let desktop = if role.depende_do_desktop() {
-        escolher_desktop(terminal, sim, &inventario::sessoes())?
+        escolher_desktop(terminal, sim, sessoes)?
     } else {
         Desktop::Outro
     };
@@ -652,6 +663,13 @@ fn escolher_desktop(terminal: &mut Terminal, sim: bool, sessoes: &[String]) -> i
     Ok(escolhido)
 }
 
+/// Se o `conferir` avisa que não leu o registro: só quando a leitura falhou,
+/// o rolê depende do desktop (a pergunta vai voltar) e quem roda não é root.
+/// Para o root, uma falha é um registro estragado, e o aviso mentiria.
+fn avisar_do_registro(leitura_falhou: bool, depende_do_desktop: bool, e_root: bool) -> bool {
+    leitura_falhou && depende_do_desktop && !e_root
+}
+
 /// Mostra o andamento de um passo, ou um aviso, enquanto o trabalho anda.
 fn mostrar(saida: &mut dyn Write) -> impl FnMut(Evento) + '_ {
     move |evento| {
@@ -671,6 +689,23 @@ fn mostrar(saida: &mut dyn Write) -> impl FnMut(Evento) + '_ {
 /// Aplica um rolê depois de conferir a máquina, mostrar o que vai mudar e
 /// pedir a confirmação (F-012, F-016, F-017).
 fn aplicar(terminal: &mut Terminal, role: &Role, sim: bool) -> io::Result<u8> {
+    aplicar_com(
+        terminal,
+        role,
+        sim,
+        inventario::e_root(),
+        &inventario::sessoes(),
+    )
+}
+
+/// O [`aplicar`] com o root e as sessões instaladas dados, para os testes.
+fn aplicar_com(
+    terminal: &mut Terminal,
+    role: &Role,
+    sim: bool,
+    e_root: bool,
+    sessoes: &[String],
+) -> io::Result<u8> {
     let (maquina, contexto) = match a_maquina() {
         Ok(maquina) => maquina,
         Err(erro) => {
@@ -680,12 +715,12 @@ fn aplicar(terminal: &mut Terminal, role: &Role, sim: bool) -> io::Result<u8> {
     };
     // O root vem antes da pergunta do desktop, para ninguém responder à
     // toa e ouvir depois que precisava do sudo.
-    if !inventario::e_root() {
+    if !e_root {
         terminal
             .avisar("aplicar muda o sistema e precisa de root: rode de novo com sudo na frente");
         return Ok(FALHOU);
     }
-    let role = &para_esta_maquina(terminal, role, &maquina, sim)?;
+    let role = &para_esta_maquina(terminal, role, &maquina, sim, sessoes)?;
     let manifesto = role.manifesto();
     let pendencias = role::conferir_maquina(role, &maquina);
     if !pendencias.is_empty() {
@@ -749,7 +784,11 @@ fn conferir(terminal: &mut Terminal, role: &Role) -> io::Result<u8> {
             // para conferir o que foi aplicado sem perguntar de novo
             // (B-014). Sem aplicação, ou de outro rolê, pergunta.
             let pendente = executor::pendente(&contexto);
-            if pendente.is_err() && role.depende_do_desktop() && !inventario::e_root() {
+            if avisar_do_registro(
+                pendente.is_err(),
+                role.depende_do_desktop(),
+                inventario::e_root(),
+            ) {
                 // Sem sudo, o registro (só do root) não abre: dizer por que
                 // a pergunta volta, em vez de engolir o erro.
                 writeln!(
@@ -771,7 +810,7 @@ fn conferir(terminal: &mut Terminal, role: &Role) -> io::Result<u8> {
                     )?;
                     role.para(&maquina.distro_id, maquina.distro_versao.as_ref(), desktop)
                 }
-                _ => para_esta_maquina(terminal, role, &maquina, false)?,
+                _ => para_esta_maquina(terminal, role, &maquina, false, &inventario::sessoes())?,
             };
             (role, contexto)
         }
@@ -1094,6 +1133,61 @@ mod testes {
         assert_eq!(desktop(&dois, false, "3\n"), Outro);
         assert_eq!(desktop(&dois, false, "\n"), Outro);
         assert_eq!(desktop(&dois, true, ""), Outro);
+    }
+
+    #[test]
+    fn f025_a_atualizacao_so_vale_para_x86_64() {
+        assert!(so_x86_64("x86_64").is_ok());
+        assert!(so_x86_64("aarch64").is_err());
+        assert!(so_x86_64("riscv64").is_err());
+    }
+
+    #[test]
+    fn f012_sem_root_o_aplicar_recusa_antes_de_perguntar_o_desktop() {
+        let role = role::interpretar(
+            r#"
+formato = 1
+id = "teste"
+nome = "Teste"
+resumo = "Rolê com um passo só do GNOME"
+descricao = "Usado pelo teste da ordem do aplicar."
+distros = [{ id = "ubuntu" }]
+requisitos = { arquiteturas = ["x86_64"] }
+
+[[passos]]
+tipo = "comando"
+descricao = "Só no GNOME"
+aplicar = ["true"]
+conferir = ["true"]
+desfazer = ["true"]
+quando = { desktop = ["gnome"] }
+"#,
+        )
+        .unwrap();
+        assert!(role.depende_do_desktop());
+        let mut saida = Vec::new();
+        let mut erro = Vec::new();
+        let mut terminal = Terminal {
+            entrada: &mut "s\n".as_bytes(),
+            saida: &mut saida,
+            erro: &mut erro,
+        };
+        let sessoes = vec!["gnome".to_string()];
+        let codigo = aplicar_com(&mut terminal, &role, false, false, &sessoes).unwrap();
+        assert_eq!(codigo, FALHOU);
+        let saida = String::from_utf8(saida).unwrap();
+        assert!(!saida.contains("Prefere"), "{saida}");
+        assert!(String::from_utf8(erro).unwrap().contains("precisa de root"));
+    }
+
+    #[test]
+    fn f013_o_aviso_do_registro_so_para_quem_roda_sem_sudo() {
+        assert!(avisar_do_registro(true, true, false));
+        // Para o root, a falha é um registro estragado, e não falta de sudo.
+        assert!(!avisar_do_registro(true, true, true));
+        // Sem pergunta de desktop, ou com o registro lido, não há o que avisar.
+        assert!(!avisar_do_registro(true, false, false));
+        assert!(!avisar_do_registro(false, true, false));
     }
 
     #[test]

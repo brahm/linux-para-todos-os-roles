@@ -66,7 +66,7 @@ esac
 
 ls /usr/share/applications >/tmp/antes.txt
 
-echo "== Aplicar (AC-1)"
+echo "== Aplicar (C-011 AC-1)"
 sudo "$bora" aplicar --sim "$role" | tee /tmp/aplicar.txt
 case "$perfil" in
     gnome) grep -q 'desktop: GNOME' /tmp/aplicar.txt || falhar "o bora não escolheu o GNOME" ;;
@@ -77,7 +77,7 @@ ls /usr/share/applications >/tmp/depois.txt
 novos=$(comm -13 /tmp/antes.txt /tmp/depois.txt | grep '\.desktop$' || true)
 [ -n "$novos" ] || falhar "o rolê não instalou nenhum aplicativo"
 
-echo "== Cada aplicativo novo abre numa sessão Wayland do perfil (AC-2)"
+echo "== Cada aplicativo novo abre numa sessão Wayland do perfil (C-011 AC-2)"
 # O nome de soquete de sempre: o AppArmor do Ubuntu só deixa um aplicativo
 # confinado, como o Evince, falar com um wayland-N. O X11 vem do Xwayland
 # do compositor, no :0, e o XDG_CURRENT_DESKTOP é o da sessão de verdade,
@@ -125,6 +125,8 @@ for _ in $(seq 10); do
 done
 [ -n "$autorizacao" ] && export XAUTHORITY=$autorizacao
 
+# C-011 AC-5: cada aplicativo sai no log como "abriu" ou "CAIU", com o fim
+# da saída de erro de quem caiu.
 for arquivo in $novos; do
     caminho=/usr/share/applications/$arquivo
     # Um .desktop escondido é de uso interno, e não um aplicativo do menu.
@@ -150,7 +152,7 @@ for arquivo in $novos; do
 done
 kill "$compositor_pid" 2>/dev/null || true
 
-echo "== O PDF abre no leitor do rolê (AC-3)"
+echo "== O PDF abre no leitor do rolê (C-011 AC-3)"
 leitor=$(sed -n 's/^application\/pdf=//p' /etc/xdg/mimeapps.list)
 # Fora da sessão de teste, que já fechou: com o DISPLAY de um Xwayland que
 # não existe mais, o xdg-mime fica esperando para sempre.
@@ -159,7 +161,7 @@ echo "mimeapps.list: $leitor; xdg-mime: $padrao"
 [ "$padrao" = "$leitor" ] || falhar "o xdg-mime diz $padrao, e o rolê escreveu $leitor"
 [ -f "/usr/share/applications/$leitor" ] || falhar "$leitor não foi instalado"
 
-echo "== Conferir e desfazer (AC-4)"
+echo "== Conferir e desfazer (C-011 AC-4)"
 sudo "$bora" conferir "$role" </dev/null
 sudo "$bora" desfazer --sim
 [ -e /etc/xdg/mimeapps.list ] && falhar "o mimeapps.list continua lá"

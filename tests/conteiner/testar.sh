@@ -68,7 +68,7 @@ fi
 echo "== Nada mais a desfazer"
 "$bora" desfazer --sim
 
-echo "== Um rolê do catálogo pelo id (F-020), com o curl instalado pelo bora se faltar (D-045)"
+echo "== Um rolê do catálogo pelo id (F-020 AC-2), com o curl instalado pelo bora se faltar (F-020 AC-8)"
 # As imagens do Ubuntu e do Debian vêm sem curl e sem os certificados.
 "$bora" ver pronto-para-estudar </dev/null >/tmp/ver.txt 2>&1 || {
     cat /tmp/ver.txt
@@ -76,7 +76,7 @@ echo "== Um rolê do catálogo pelo id (F-020), com o curl instalado pelo bora s
 }
 grep -qx "Pronto para estudar" /tmp/ver.txt || falhar "o rolê do catálogo veio sem o nome"
 
-echo "== Os nomes de pacote do Pronto para estudar existem nesta distro (R-001)"
+echo "== Os nomes de pacote do Pronto para estudar existem nesta distro (R-001 AC-2)"
 # O todas.sh escreve em /nomes a lista de cada distro, com nomes.py. Só
 # confere o nome exato, como o bora faz antes de instalar; não instala.
 # O Arch não tem versão no rolê, mas a imagem traz um VERSION_ID.
@@ -121,7 +121,7 @@ done <"$nomes"
 # que é como o bora o acha (D-049).
 perfil=${BORA_PERFIL:-}
 if [ -n "$perfil" ]; then
-    echo "== O Pronto para estudar inteiro, com o perfil $perfil"
+    echo "== O Pronto para estudar inteiro, com o perfil $perfil (R-001 AC-1)"
     case "$perfil" in
         gnome | plasma)
             mkdir -p /usr/share/wayland-sessions
@@ -131,15 +131,15 @@ if [ -n "$perfil" ]; then
     [ -e /etc/xdg/mimeapps.list ] && falhar "a imagem já tem /etc/xdg/mimeapps.list"
     "$bora" aplicar --sim /repo/roles/pronto-para-estudar
 
-    echo "== O PDF abre num leitor que foi instalado"
+    echo "== O PDF abre num leitor que foi instalado (R-001 AC-3)"
     leitor=$(sed -n 's/^application\/pdf=//p' /etc/xdg/mimeapps.list)
     [ -n "$leitor" ] || falhar "o mimeapps.list não diz o leitor de PDF"
     [ -f "/usr/share/applications/$leitor" ] || falhar "$leitor não existe em /usr/share/applications"
 
-    echo "== Conferir sem terminal usa o desktop do aplicar (B-014)"
+    echo "== Conferir sem terminal usa o desktop do aplicar (B-014, R-001 AC-5)"
     "$bora" conferir /repo/roles/pronto-para-estudar </dev/null
 
-    echo "== Desfazer o Pronto para estudar"
+    echo "== Desfazer o Pronto para estudar (R-001 AC-4)"
     "$bora" desfazer --sim
     [ -e /etc/xdg/mimeapps.list ] && falhar "o mimeapps.list continua lá"
     [ -f "/usr/share/applications/$leitor" ] && falhar "o leitor $leitor continua instalado"

@@ -43,7 +43,8 @@ SHA-256 conferir (fronteira 5 de [architecture.md](../architecture.md)).
   controle; a soma não tem 64 letras hexadecimais minúsculas; passa de
   1 MiB; não está em UTF-8.
 - AC-7. O `curl` roda sem shell, só com HTTPS também nos
-  redirecionamentos, TLS 1.2 ou mais novo, no máximo 60 segundos, sem ler
+  redirecionamentos, TLS 1.2 ou mais novo, parando um download que fica
+  abaixo de 1 KB/s por 60 segundos (sem tempo total, #17), sem ler
   o `~/.curlrc` (`-q`), e o `bora` para de ler um byte além do limite
   (1 MiB a lista, 2 MiB o rolê) mesmo quando o servidor não diz o
   tamanho.

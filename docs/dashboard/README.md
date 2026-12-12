@@ -51,7 +51,7 @@ three are kept up to date together.
 | [`../backlog/deferred.tsv`](../backlog/README.md) | What was left undone, and the phase it moved to | By the rules of the backlog |
 | [`../decisions.md`](../decisions.md) | The decisions an agent assumed and the maker has not confirmed, each shown under "Your turn" with the sentence that confirms it; the decisions a change of scope cites | When a decision is assumed, confirmed or replaced |
 | [`reviews.tsv`](reviews.tsv) | The code reviews: one row per review, local or of the pull request, with the files reviewed and skipped, the findings by severity and category, what became of them and the behaviour changes | Only by `scripts/review.py record` (`--ci PR` for the automatic review); commit it with the set of tasks |
-| [`sessions.tsv`](sessions.tsv) | How the agent worked: one row per Claude Code or Codex session, with agent time, turns, tokens, code reuse, the last test run and, for Claude Code, the tokens spent building, checking and fixing | Only by the hook that runs `scripts/sessions.py record`; commit it with the set of tasks |
+| [`sessions.tsv`](sessions.tsv) | How the agent worked: one row per Claude Code or Codex session, with agent time, turns, tokens, code reuse, the last test run, for Claude Code the tokens spent building, checking and fixing, and the version of the kit | Only by the hook that runs `scripts/sessions.py record`; commit it with the set of tasks |
 | [`../security/*.tsv`](../security/README.md) | The block "Security" and the third layer of "Trust": open findings by severity, those to validate, fixes and the time they took, the coverage of the last audit, the audits with the link to the report of each standard one, and the findings of the pull requests of the last 30 days. Only ids, classes, folders and severities, never how to exploit | By `scripts/security.py` and the security skills |
 | `shortcut:` comments in the code | The deliberate shortcuts, their limit and when to revisit them (`python3 scripts/ponytail.py debt`) | When a shortcut is taken or removed |
 | [`history.tsv`](history.tsv), [`snapshot.tsv`](snapshot.tsv), [`changes.tsv`](changes.tsv) | One row per recorded day; the status of everything at the first record; what changed since, record by record | Only through `--record` |
@@ -148,10 +148,11 @@ such: a Pro or Max plan does not bill it, and a session without a price
 page does not know the limits or the price of the maker's plan, so it
 shows neither.
 
-"Trust" names four layers between the agent saying "done" and the maker
+"Trust" names five layers between the agent saying "done" and the maker
 counting on it: the last test run, the code reviews of the last 30 days,
-the security register, and the items `Done` whose `review` column asks
-for a second look. "Risks" are worked out from the records, each with
+the security register, the items `Done` whose `review` column asks
+for a second look, and how many items done point to their evidence
+(`scripts/check-evidence.py`), with those done before the check apart. "Risks" are worked out from the records, each with
 what to do: a forecast outside the margin, a scope more than 20% over
 its start, a change of scope not recorded, a decision assumed for more
 than a week, failing tests, a shortcut without a trigger, backlog due in

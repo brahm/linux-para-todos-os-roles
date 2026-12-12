@@ -506,6 +506,39 @@ Depois de ler a explicação da D-052, o Brahm pediu o script numa pasta
 `install` (D-055): ele passou para `install/instalar.sh`, no mesmo pull
 request.
 
+### 2026-12-12: o kit de agentes na 1.28.3
+
+O kit veio da 1.23.2 para a 1.28.3 (B-016), juntado em três vias como na
+atualização anterior: a 1.23.2 do template, a do projeto e a nova. Ficou
+o que o projeto tinha ajustado: os nomes, a licença 0BSD, as regras de
+permissão estreitas da B-008, o painel publicado pelo `site.yml` e os
+passos em português do `checks.yml` e do `check-all.sh`.
+
+Entraram o `scripts/kit.py` (os comandos `defer`, `decide`, `lesson` e
+`done`, que escrevem as linhas dos registros), o
+`scripts/check-evidence.py` com a lista `docs/inventory/legacy.txt` dos
+21 itens prontos antes dele, o resultado do `check-all.sh` guardado para
+o relatório de estado e para a trava do pull request, o hook de parada
+que pede os registros quando a mudança não tem, a coluna `kit` das
+sessões e as seis skills que passam a usar o `kit.py`. As permissões do
+`kit.py` seguem a B-008: só as formas que não escolhem um caminho de
+saída rodam sem pedir.
+
+A revisão proporcional da 1.27.0 entrou só pela metade. O `review.py
+classify` e a conferência do CI vieram, mas o `ci_review` fica `false`,
+embora o `review.yml` rode nos pull requests: com `true`, uma mudança
+pequena de código iria ao pull request sem revisão local, e a D-030 pede
+a revisão de toda tarefa. Pelo mesmo motivo ficaram de fora o texto novo
+da regra de fim de tarefa do `AGENTS.md`, o das skills `open-code-review`
+e `close-task-set` e o trecho do `setup-github.sh` que liga o
+`ci_review`. Fica a pergunta para o Brahm.
+
+A conferência de evidências achou um buraco de verdade: F-020, F-024,
+C-011 e R-001 têm um teste que cita o item, mas nenhum teste cita os
+critérios das suas especificações (`F-020 AC-1` e assim por diante), e o
+`check-all.sh` para nela. Os testes do `bora` ficaram fora desta mudança,
+então citar os critérios espera a decisão de quem conduz o trabalho.
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)

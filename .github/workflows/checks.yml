@@ -49,6 +49,8 @@ jobs:
         run: python3 scripts/brain.py check
       - name: Páginas (links, ids e decisões)
         run: python3 scripts/check-docs.py
+      - name: Evidências dos itens prontos
+        run: python3 scripts/check-evidence.py
       # Um pull request precisa registrar o painel e trazer a linha do
       # HISTORY.md e a entrada do diário. Os abertos por um robô
       # (atualizações de dependência) passam direto. Quem conta é o autor do
@@ -59,6 +61,15 @@ jobs:
         env:
           BASE: ${{ github.base_ref }}
         run: python3 scripts/check-records.py --base "origin/$BASE"
+      # Uma mudança que precisa de revisão antes do pull request
+      # (docs/review.md) a tem registrada em docs/dashboard/reviews.tsv.
+      - name: Revisão local da mudança
+        if: github.event_name == 'pull_request' && !endsWith(github.event.pull_request.user.login, '[bot]')
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          CI_REVIEW: ${{ (secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '') && 'yes' || 'no' }}
+        run: python3 scripts/review.py classify --base "origin/$BASE" --head "$HEAD" --ci-review "$CI_REVIEW" --require
       - name: Licenças (REUSE)
         uses: fsfe/reuse-action@bb774aa972c2a89ff34781233d275075cbddf542 # v5.0.0
 

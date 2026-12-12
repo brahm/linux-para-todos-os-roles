@@ -14,6 +14,9 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
+* Changed: O kit de agentes foi atualizado para a versão 1.28.3: entram o
+  `kit.py`, a conferência de evidências e o hook de parada; a revisão
+  local continua em toda tarefa (D-030). (#18)
 * Changed: O script de instalação foi para `install/instalar.sh`, e o
   endereço do `curl` mudou junto. (#17)
 * Fixed: O `bora atualizar` funciona numa conexão lenta: o download só
