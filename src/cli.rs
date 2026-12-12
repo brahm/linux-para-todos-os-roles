@@ -370,6 +370,13 @@ fn atualizar(
     versao: Option<Versao>,
     so_verificar: bool,
 ) -> io::Result<u8> {
+    // As versões publicadas só têm o binário x86_64 (D-047): noutra
+    // arquitetura, ele trocaria um bora que roda por um que não roda,
+    // e o --verificar mandaria instalar o que não serve.
+    if std::env::consts::ARCH != "x86_64" {
+        terminal.avisar("as versões publicadas do bora são só para x86_64. Nesta máquina, atualize compilando o código, como o manual mostra.");
+        return Ok(FALHOU);
+    }
     let atual = atualizacao::atual();
     let mut rede = catalogo::Curl::default();
     let versao = match versao {
@@ -393,12 +400,6 @@ fn atualizar(
             }
         },
     };
-    // As versões publicadas só têm o binário x86_64 (D-047): noutra
-    // arquitetura, ele trocaria um bora que roda por um que não roda.
-    if std::env::consts::ARCH != "x86_64" {
-        terminal.avisar("as versões publicadas do bora são só para x86_64. Nesta máquina, atualize compilando o código, como o manual mostra.");
-        return Ok(FALHOU);
-    }
     if !inventario::e_root() {
         terminal.avisar("a atualização troca o binário do bora, que só o root escreve. Rode com sudo: sudo bora atualizar");
         return Ok(FALHOU);
