@@ -33,6 +33,13 @@ python3 scripts/conferir-workflows.py
 step 'Testes dos scripts do projeto'
 python3 -m unittest discover -s scripts/testes
 
+step 'Script de instalação'
+if [ "$(id -u)" = 0 ]; then
+    printf '(como root: pulando; o teste confere a recusa sem root, e o CI o roda)\n'
+else
+    tests/instalar/testar.sh
+fi
+
 step 'Site: montagem e links'
 site/montar.sh
 

@@ -398,6 +398,24 @@ cai igual com e sem os recomendados, então a D-051 não parece ser a causa.
 O teste continua instalando os drivers de vídeo, como um desktop de
 verdade, e o caso ficou na B-015, para a P2.
 
+### 2026-12-12: o script de instalação e o workflow de versões
+
+O Brahm fez o merge do #12 com a B-015 aberta para a P2. Este pull request
+(#13) traz a especificação [F-024](specs/F-024-instalacao.md), o
+`instalar.sh` e o workflow `versao.yml`. O script confere a soma SHA-256
+do binário e a atestação de origem do GitHub com o `cosign` 3.1.6, fixado
+pela soma e apagado no fim (D-036, D-047), e só então troca o
+`/usr/local/bin/bora` de uma vez.
+
+- Assumido (D-052): o workflow de versões nasce agora, porque a versão de
+  teste da D-036 precisa dele; a C-020 fica parcial até a P3.
+- O binário sai estático para x86_64 (musl); a compilação foi conferida
+  nesta sessão.
+- Ficou para a tag de teste: a instalação de ponta a ponta, que só roda
+  com uma versão publicada. O Brahm empurra a tag `v0.1.0-teste.1` depois
+  do merge (D-048).
+- O `cosign` tem uns 140 MB. É o custo da D-047 a cada instalação.
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)

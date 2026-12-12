@@ -62,7 +62,7 @@ flowchart TB
     inventario -.->|"só leitura"| maquina
 
     classDef planejada stroke-dasharray: 5 5
-    class ajuste,mcp,atualizacao,instalador planejada
+    class ajuste,mcp,atualizacao planejada
 ```
 
 ## As partes
@@ -88,7 +88,7 @@ Fora do binário:
 | Parte | O que é | Onde |
 | --- | --- | --- |
 | Catálogo de rolês | Os rolês e a lista com a soma de verificação de cada um (D-026, D-046) | `roles/`, com `roles/lista.toml` gerada e conferida pelo teste `r004` |
-| Script de instalação | Baixa a versão publicada do `bora`, confere a soma de verificação e a atestação de origem, e instala (D-033, D-036) | Criado em P2; a especificação dele diz de onde é servido |
+| Script de instalação | Baixa a versão publicada do `bora`, confere a soma de verificação e a atestação de origem, e instala (D-033, D-036) | `instalar.sh`, na raiz, servido pelo raw.githubusercontent.com; as versões saem pelo `.github/workflows/versao.yml` ([F-024](specs/F-024-instalacao.md)) |
 | Site | Páginas estáticas, montadas por `site/montar.sh` e publicadas no GitHub Pages (D-007, D-022) | `site/` |
 | Painel | A página de progresso, gerada por `scripts/dashboard.py` e publicada em `/painel/` | `docs/dashboard/` e `scripts/` |
 | Marca | Logotipos, ícones, as instruções de uso e as ferramentas que os geram (D-009, D-027) | `marca/` |
