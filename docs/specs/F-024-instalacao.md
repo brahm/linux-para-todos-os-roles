@@ -9,12 +9,12 @@ GitHub com o `cosign`, numa versão fixa conferida por sha256 e baixada só
 para isso (D-047).
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/brahm/linux-para-todos-os-roles/main/instalar.sh | sudo sh
+curl -fsSL https://raw.githubusercontent.com/brahm/linux-para-todos-os-roles/main/install/instalar.sh | sudo sh
 ```
 
 ## As peças
 
-- `instalar.sh`, na raiz do repositório: o script, em `sh` POSIX, sem
+- `install/instalar.sh` (D-055): o script, em `sh` POSIX, sem
   depender de nada além do `curl`, do `sha256sum` e das ferramentas de
   base de toda distro.
 - `.github/workflows/versao.yml`: a cada tag `v*`, compila o binário
@@ -47,9 +47,9 @@ curl -fsSL https://raw.githubusercontent.com/brahm/linux-para-todos-os-roles/mai
 
 ## Decisões assumidas
 
-- O script fica na raiz, como `instalar.sh`, para a linha do `curl` ficar
-  curta. Ele é o que a pessoa lê antes de rodar com `sudo`, então cada
-  passo tem um comentário.
+- O script fica em `install/instalar.sh`, a pedido do Brahm (D-055). Ele é
+  o que a pessoa lê antes de rodar com `sudo`, então cada passo tem um
+  comentário.
 - A conferência de ponta a ponta roda no próprio `versao.yml`, depois de
   publicar, porque antes da primeira tag não há versão para baixar. Num
   pull request roda só a parte que não precisa da rede (AC-1, AC-2).

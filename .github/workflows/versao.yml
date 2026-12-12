@@ -77,7 +77,7 @@ jobs:
           case "$TAG" in *-*) pre="--prerelease" ;; esac
           gh release create "$TAG" dist/* $pre --repo "$GITHUB_REPOSITORY" \
             --title "bora $TAG" \
-            --notes "Instale com: curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/instalar.sh | sudo BORA_VERSAO=$TAG sh"
+            --notes "Instale com: curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/install/instalar.sh | sudo BORA_VERSAO=$TAG sh"
 
   # Instala a versão recém-publicada pelo script, numa máquina limpa, e
   # roda o bora instalado (F-024, AC-3 a AC-5).
@@ -93,7 +93,7 @@ jobs:
       - name: Instalar pelo instalar.sh da tag
         env:
           TAG: ${{ github.ref_name }}
-        run: sudo BORA_VERSAO="$TAG" sh instalar.sh
+        run: sudo BORA_VERSAO="$TAG" sh install/instalar.sh
       - name: O bora instalado roda
         run: |
           command -v bora

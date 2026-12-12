@@ -10,7 +10,7 @@ Updated: 2026-12-12
 - **Onde fica.** `site/manual.html`, copiado por `site/montar.sh` e
   publicado em `https://brahm.github.io/linux-para-todos-os-roles/manual.html`.
   O `scripts/conferir-site.py` confere os links e as âncoras do índice.
-- **A instalação** é pelo `instalar.sh` (F-024), com
+- **A instalação** é pelo `install/instalar.sh` (F-024, D-055), com
   `BORA_VERSAO=v0.1.0-teste.1` até a primeira versão publicada na P3; sem
   ela, o script procura a versão mais nova e não acha pré-versão.
   Compilar continua no manual, como alternativa, pelo rustup.

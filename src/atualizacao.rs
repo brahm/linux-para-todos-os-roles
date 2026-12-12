@@ -288,7 +288,8 @@ fn instalar_com(
     arquivos::criar_pasta(pasta, 0o700)?;
     let resultado = {
         // Duas atualizações ao mesmo tempo dividiriam a mesma pasta: a
-        // segunda para aqui, com o erro de ocupado.
+        // segunda para aqui, com o erro de ocupado. O `?` sai da função
+        // antes da limpeza abaixo, que apagaria a pasta da primeira.
         let _trava = arquivos::travar(&pasta.join("trava"))?;
         instalar_em(rede, conferidor, versao, pasta, destino, soma_do_cosign)
     };
@@ -549,5 +550,37 @@ mod testes {
             0o755
         );
         assert!(!trabalho.exists());
+    }
+
+    #[test]
+    fn f025_a_segunda_atualizacao_nao_apaga_a_pasta_da_primeira() {
+        let pasta = Pasta::na_vez("atualizar-ocupado");
+        let destino = pasta.0.join("bin/bora");
+        let trabalho = pasta.0.join("trabalho");
+        std::fs::create_dir_all(&trabalho).unwrap();
+        // A primeira atualização segura a trava e já baixou um arquivo.
+        let _primeira = arquivos::travar(&trabalho.join("trava")).unwrap();
+        std::fs::write(trabalho.join("cosign"), b"meio").unwrap();
+
+        let mut conferidor = ConferidorFalso {
+            aceita: true,
+            visto: None,
+        };
+        let mut r = rede(b"novo", &catalogo::soma(b"novo"), b"cosign");
+        let versao = Versao::ler("v0.9.0").unwrap();
+        let erro = instalar(&mut r, &mut conferidor, &versao, &trabalho, &destino).unwrap_err();
+        assert!(
+            matches!(erro, ErroDaAtualizacao::Arquivo(ErroDeArquivo::Ocupado(_))),
+            "{erro}"
+        );
+        assert_eq!(std::fs::read(trabalho.join("cosign")).unwrap(), b"meio");
+    }
+
+    #[test]
+    fn f024_o_cosign_do_instalador_e_o_mesmo_da_atualizacao() {
+        // Subir o cosign é trocar a versão e a soma nos dois lugares.
+        let script = include_str!("../install/instalar.sh");
+        assert!(script.contains(&format!("\ncosign_versao={COSIGN_VERSAO}\n")));
+        assert!(script.contains(&format!("\ncosign_sha256={COSIGN_SHA256}\n")));
     }
 }
