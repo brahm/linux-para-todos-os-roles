@@ -12,3 +12,6 @@ S-008	needs_validation	-	Tool-argument injection into a downstream sink	.claude	
 S-009	needs_validation	-	Automation identity overreach	.github/workflows	2026-12-02	audit 2026-12-02	B-009	rejected	2026-12-03 #2	2d7550e76031
 S-010	confirmed	high	Access control (privilege drop of unreviewed commands)	src	2026-12-09	audit 2026-12-09	-	fixed	2026-12-09 #7	197e790aad20
 S-011	confirmed	low	Business logic (review versus execution)	src	2026-12-09	audit 2026-12-09	B-012	fixed	2026-12-09 #9	aba544923a6a
+S-012	needs_validation	-	Access control	.github/workflows	2026-12-12	audit 2026-12-12	-	fixed	2026-12-12 #19	4b2db1d0593a
+S-013	needs_validation	-	Access control	src	2026-12-12	audit 2026-12-12	-	fixed	2026-12-12 #19	deb68d27b98b
+S-014	needs_validation	-	Access control	.github/workflows	2026-12-12	audit 2026-12-12	B-018	open	-	9840ad503081

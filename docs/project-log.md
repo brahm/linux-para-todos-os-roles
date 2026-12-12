@@ -567,6 +567,35 @@ pull request (#18) fecha o que a fase herdou:
   do job que depois recebe o token da revisão, e os arquivos são
   escolhidos pelo git.
 
+### 2026-12-12: a auditoria de segurança padrão da P3
+
+O Brahm aprovou o merge do #18 e a auditoria padrão do repositório
+inteiro começou em seguida (85ea87c). Os agentes rodaram um de cada vez
+(L-005): um reconhecimento, nove caçadores em duas ondas, três críticos de
+cobertura, três validadores e três verificadores, 19 ao todo. As 24
+unidades de cobertura fecharam, e o crítico final não pediu mais nada. O
+relatório completo está numa página privada, linkada no `audits.tsv`.
+
+Nenhum achado confirmado. Ficaram três pistas, cada uma dependendo de um
+fato fora do código:
+
+- **`S-013`:** os comandos de conferir de um rolê rodavam com o usuário
+  trocado, mas no terminal do bora root. Onde o kernel deixa usar o
+  TIOCSTI, eles podiam digitar no bora ou no shell root. Agora rodam numa
+  sessão nova pelo `setsid` do util-linux, porque o `unsafe` proibido
+  deixa de fora o `setsid()` no próprio processo. Tem teste.
+- **`S-012`:** a revisão automática julgava o pull request contra a base
+  escolhida por quem o abriu, e trocar a base para a main não roda a
+  revisão de novo. Agora ela falha quando a base não é a main.
+- **`S-014`:** qualquer tag `v*` publica uma versão atestada que o `bora
+  atualizar` aceita, e o repositório não tem regra para tags. Mudar o
+  workflow não resolve, porque ele roda a partir do commit da tag. Hoje só
+  o Brahm escreve no repositório; a correção é uma regra de tags no
+  GitHub, que fica com ele (B-018).
+
+As 32 notas de endurecimento (sem fronteira atravessada) ficam no
+relatório; nenhuma virou trabalho nesta fase.
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)

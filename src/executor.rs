@@ -85,7 +85,23 @@ pub struct Conta {
 
 impl Sistema for SistemaReal {
     fn consultar(&mut self, argv: &[String]) -> io::Result<Saida> {
-        let mut comando = comando(argv)?;
+        let mut comando = match &self.consultar_como {
+            // Numa sessão nova, sem terminal: na sessão do bora o comando
+            // poderia abrir /dev/tty e empurrar teclas no bora root ou no
+            // shell root (TIOCSTI), e a troca de conta não serviria de nada
+            // (S-013). O `unsafe` proibido deixa de fora o setsid() no filho,
+            // então quem faz é o `setsid` do util-linux.
+            Some(_) => {
+                let Some((programa, resto)) = argv.split_first() else {
+                    return Err(io::Error::new(io::ErrorKind::InvalidInput, "comando vazio"));
+                };
+                let mut com_sessao = vec!["setsid".to_owned(), "--wait".to_owned()];
+                com_sessao.push(achar(programa)?.to_string_lossy().into_owned());
+                com_sessao.extend_from_slice(resto);
+                comando(&com_sessao)?
+            }
+            None => comando(argv)?,
+        };
         if let Some(conta) = &self.consultar_como {
             // O std tira também os grupos extras do root ao trocar a conta.
             comando
@@ -127,6 +143,19 @@ impl Sistema for SistemaReal {
             texto,
         })
     }
+}
+
+/// O caminho do programa como o `Command` o acharia pelo `PATH`, para um
+/// programa que não existe dar o mesmo erro com o `setsid` na frente.
+fn achar(programa: &str) -> io::Result<PathBuf> {
+    if programa.contains('/') {
+        return Ok(PathBuf::from(programa));
+    }
+    let caminhos = std::env::var_os("PATH").unwrap_or_default();
+    std::env::split_paths(&caminhos)
+        .map(|pasta| pasta.join(programa))
+        .find(|caminho| caminho.is_file())
+        .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))
 }
 
 /// Um `Command` sem shell, com a entrada fechada para nenhum programa
@@ -2026,6 +2055,38 @@ desfazer = ["desliga", "servico"]
             sistema.consultar(&argv).unwrap().texto.trim(),
             eu.gid().to_string()
         );
+    }
+
+    #[test]
+    fn s013_a_consulta_na_conta_pedida_roda_noutra_sessao() {
+        // Sem sessão própria, o comando de conferir guardaria o terminal do
+        // bora root e poderia empurrar teclas nele (S-013).
+        let _vez = sem_processos_em_paralelo();
+        let eu = std::fs::metadata("/proc/self").unwrap();
+        let mut sistema = SistemaReal {
+            consultar_como: Some(Conta {
+                dono: Dono {
+                    uid: eu.uid(),
+                    gid: eu.gid(),
+                },
+                casa: PathBuf::from("/"),
+            }),
+        };
+        let argv = ["sh", "-c", "cut -d' ' -f6 /proc/$$/stat"].map(String::from);
+        let sessao_do_filho = sistema.consultar(&argv).unwrap().texto.trim().to_owned();
+        let minha = std::fs::read_to_string("/proc/self/stat").unwrap();
+        let minha = minha
+            .rsplit(')')
+            .next()
+            .unwrap()
+            .split_whitespace()
+            .nth(3)
+            .unwrap();
+        assert_ne!(sessao_do_filho, minha);
+        let erro = sistema
+            .consultar(&["nao-existe-este-programa".to_owned()])
+            .unwrap_err();
+        assert_eq!(erro.kind(), io::ErrorKind::NotFound);
     }
 
     /// Um sistema que só anota os comandos e responde que deu certo.

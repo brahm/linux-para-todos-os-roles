@@ -37,6 +37,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      # The check is kept on the head commit, but what it reviewed depends on
+      # the base. A pull request reviewed against another branch and then
+      # retargeted to main would keep a green check that never saw the
+      # change (S-012 in docs/security). Retargeting does not re-run this
+      # workflow, so a review against another base fails, and the next push
+      # after the retarget reviews against main.
+      - name: The base is the default branch
+        env:
+          BASE: ${{ github.base_ref }}
+          DEFAULT: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ "$BASE" != "$DEFAULT" ]; then
+            echo "::error::This pull request targets $BASE, not $DEFAULT: the review only judges changes against $DEFAULT. Retarget it and push again."
+            exit 1
+          fi
       - name: Look for the key
         id: key
         env:

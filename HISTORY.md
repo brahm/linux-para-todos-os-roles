@@ -14,6 +14,13 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
+* Fixed: Os comandos de conferir de um rolê rodam numa sessão nova, sem o
+  terminal do bora root, onde podiam digitar (`S-013`). (#19)
+* Fixed: A revisão automática falha num pull request para outra branch que
+  não a main, para não passar verde e depois ser trocado para a main
+  (`S-012`). (#19)
+* Added: A auditoria de segurança padrão da P3, sem achado confirmado e
+  com três pistas. (#19)
 * Added: Testes do catálogo pelo binário, com um `curl` falso, e do
   instalador como root no CI, nos caminhos em que ele deve recusar. (#18)
 * Changed: A revisão automática lê as regras da branch base, roda o

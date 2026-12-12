@@ -80,7 +80,9 @@ confirmação, para scripts e testes.
   Com sudo, os comandos de conferir do rolê rodam na conta de quem chamou
   o sudo, sem os grupos do root e com o `HOME` dela: eles não passam por
   revisão nem confirmação. Num shell de root sem sudo (su, doas, login de
-  root), eles rodam como `nobody`, nunca como root (S-010).
+  root), eles rodam como `nobody`, nunca como root (S-010). Nos dois
+  casos rodam numa sessão nova, sem o terminal do bora, para não poderem
+  digitar nele (`S-013`).
 
 ### Desfazer (F-014)
 
