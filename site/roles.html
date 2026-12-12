@@ -1,0 +1,88 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors
+SPDX-License-Identifier: 0BSD
+
+O catálogo de rolês no site (S-010, D-007): um cartão por rolê de
+roles/lista.toml, com o link para a página que o explica. Quem acrescenta
+um rolê ao catálogo acrescenta o cartão e a página na mesma mudança.
+-->
+<!-- shortcut: os cartões são escritos à mão, um por rolê, gerar da roles/lista.toml no site/montar.sh quando o catálogo passar de uns poucos rolês -->
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="color-scheme" content="light dark">
+  <title>Rolês | Linux para todos os rolês</title>
+  <meta name="description" content="O catálogo de rolês: roteiros reversíveis que deixam o Linux pronto para um uso.">
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:title" content="Os rolês">
+  <meta property="og:description" content="Roteiros reversíveis que deixam o Linux pronto para estudar, trabalhar, programar, jogar ou servir a casa.">
+  <meta property="og:url" content="https://brahm.github.io/linux-para-todos-os-roles/roles.html">
+  <meta property="og:image" content="https://brahm.github.io/linux-para-todos-os-roles/marca/imagem-social.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="marca/icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+  <header class="topo">
+    <a class="marca" href="./">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="marca/logotipo-horizontal-escuro.svg">
+        <img src="marca/logotipo-horizontal.svg" alt="Linux para todos os rolês, página inicial" width="420" height="57">
+      </picture>
+    </a>
+    <nav aria-label="Seções do site">
+      <a href="./">Início</a>
+      <a href="roles.html" aria-current="page">Rolês</a>
+      <a href="manual.html">Manual</a>
+      <a href="painel/">Painel</a>
+      <a href="https://github.com/brahm/linux-para-todos-os-roles">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="conteudo">
+    <section class="abre">
+      <h1>Os <span class="destaque">rolês</span></h1>
+      <p class="chamada">
+        Cada rolê deixa o Linux pronto para um uso, e sabe aplicar, conferir
+        e desfazer. Este é o catálogo oficial, o mesmo que o
+        <code>bora lista</code> mostra no terminal.
+      </p>
+    </section>
+
+    <section id="catalogo" aria-labelledby="titulo-catalogo">
+      <h2 id="titulo-catalogo">No catálogo</h2>
+      <ol class="cartoes">
+        <li>
+          <h3><a href="pronto-para-estudar.html">Pronto para estudar</a></h3>
+          <p>
+            Escritório, PDF, anotações, calculadora, mapas, astronomia,
+            imagem, Python e vídeo para a escola ou a faculdade. Ubuntu,
+            Debian, Fedora e Arch.
+          </p>
+        </li>
+      </ol>
+      <p>
+        É um só por enquanto, e não por falta de vontade: cada rolê é
+        testado em cada distro antes de entrar. Trabalhar, programar, jogar
+        e servir a casa estão no <a href="painel/">roteiro</a>.
+      </p>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <p>
+      Linux para todos os rolês. Licença 0BSD.
+      <a href="roles.html">Rolês</a>
+      <a href="manual.html">Manual</a>
+      <a href="painel/">Painel</a>
+      <a href="https://github.com/brahm/linux-para-todos-os-roles">GitHub</a>
+    </p>
+  </footer>
+</body>
+</html>

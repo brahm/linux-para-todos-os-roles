@@ -24,7 +24,7 @@ destino=_site
 rm -rf "$destino"
 mkdir -p "$destino/marca" "$destino/painel"
 
-cp site/index.html site/manual.html site/404.html site/estilo.css "$destino/"
+cp site/index.html site/manual.html site/roles.html site/pronto-para-estudar.html site/404.html site/estilo.css "$destino/"
 
 # Só as imagens que as páginas usam. O ícone ganha um nome curto porque o
 # nome original é o identificador do aplicativo, que só importa no pacote.

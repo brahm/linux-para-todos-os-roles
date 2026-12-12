@@ -41,6 +41,7 @@ verdade, num Ubuntu 24.04, e encurtados onde o apt fala demais.
     </a>
     <nav aria-label="Seções do site">
       <a href="./">Início</a>
+      <a href="roles.html">Rolês</a>
       <a href="manual.html" aria-current="page">Manual</a>
       <a href="painel/">Painel</a>
       <a href="https://github.com/brahm/linux-para-todos-os-roles">GitHub</a>
@@ -57,12 +58,11 @@ verdade, num Ubuntu 24.04, e encurtados onde o apt fala demais.
       </p>
       <p class="aviso">
         <strong>Este manual é do bora 0.1.0, que ainda está em obra.</strong>
-        Não existe versão publicada para baixar: por enquanto você compila
-        o código. Também não existe o catálogo oficial de rolês, então o
-        rolê quem escreve é você, numa pasta. E sendo bem honesto: o
-        <code>bora</code> foi testado de verdade só no Ubuntu 24.04. O
-        Debian, o Fedora e o Arch estão no código e nos testes, mas a
-        validação numa máquina de cada um chega na próxima fase.
+        A primeira versão publicada para todo mundo sai na próxima fase. Por
+        enquanto existe uma versão de teste, a <code>v0.1.0-teste.1</code>,
+        que você instala com uma linha. O catálogo oficial já tem o primeiro
+        rolê, o Pronto para estudar, validado no Ubuntu, no Debian, no
+        Fedora e no Arch.
       </p>
 
       <nav class="indice" aria-label="Neste manual">
@@ -90,57 +90,75 @@ verdade, num Ubuntu 24.04, e encurtados onde o apt fala demais.
         ficam para depois.
       </p>
       <p>
-        A instalação tem três passos: as ferramentas de compilação da sua
-        distro, o Rust e o <code>bora</code> em si. Leva uns minutos, quase
-        todos do computador compilando.
+        A instalação é uma linha só. O script baixa o <code>bora</code>,
+        confere a soma de verificação e a atestação de origem do binário e
+        só então o instala em <code>/usr/local/bin</code>. Enquanto não sai
+        a primeira versão publicada, diga a versão de teste em
+        <code>BORA_VERSAO</code>:
+      </p>
+      <pre class="terminal"><code><span class="pronto">$</span> curl -fsSL https://raw.githubusercontent.com/brahm/linux-para-todos-os-roles/main/instalar.sh | sudo BORA_VERSAO=v0.1.0-teste.1 sh
+Instalando o bora v0.1.0-teste.1.
+A soma SHA-256 confere.
+A atestação de origem confere: o binário saiu do workflow de versões do brahm/linux-para-todos-os-roles.
+bora 0.1.0
+Pronto. Rode 'bora ajuda' para ver os comandos.</code></pre>
+      <p>
+        Desconfiar de <code>curl | sudo sh</code> é saudável. Antes de
+        rodar, você pode ler o
+        <a href="https://github.com/brahm/linux-para-todos-os-roles/blob/main/instalar.sh">script</a>,
+        que é curto e comentado. As duas conferências são o que garante que
+        o binário é o que saiu do repositório:
+      </p>
+      <ul>
+        <li>
+          <strong>A soma SHA-256</strong> confere que o arquivo chegou
+          inteiro, igual ao que foi publicado.
+        </li>
+        <li>
+          <strong>A atestação de origem</strong> confere que ele foi
+          compilado pelo GitHub Actions, a partir deste repositório, para
+          aquela versão. Quem confere é o <code>cosign</code>, do projeto
+          Sigstore, numa versão fixa. O script baixa o <code>cosign</code>
+          só para isso, confere a soma dele e o apaga no fim. São uns
+          140 MB, então a instalação demora um pouco numa internet lenta.
+        </li>
+      </ul>
+      <p>
+        No Fedora o <code>sudo</code> não procura programas em
+        <code>/usr/local/bin</code>, então ali os comandos que pedem root
+        levam o caminho inteiro, como em
+        <code>sudo /usr/local/bin/bora desfazer</code>.
       </p>
 
-      <h3 id="instalar-dependencias">1. As ferramentas da sua distro</h3>
-      <p>O compilador de C, o <code>git</code> e o <code>curl</code>. Rode o bloco da sua distro.</p>
+      <h3 id="instalar-compilando">Ou compilando o código</h3>
+      <p>
+        Para quem quer mexer no <code>bora</code>, ou usar uma placa que
+        não seja <code>x86_64</code>. São três passos: as ferramentas de
+        compilação da sua distro, o Rust e o <code>bora</code> em si.
+      </p>
 
-      <p><strong>Ubuntu e Debian</strong></p>
-      <pre class="terminal"><code><span class="pronto">$</span> sudo apt update
-<span class="pronto">$</span> sudo apt install -y build-essential git curl</code></pre>
-
-      <p><strong>Fedora</strong></p>
+      <p><strong>1. As ferramentas da sua distro:</strong> o compilador de C, o <code>git</code> e o <code>curl</code>. No Ubuntu e no Debian:</p>
+      <pre class="terminal"><code><span class="pronto">$</span> sudo apt install -y build-essential git curl</code></pre>
+      <p>No Fedora:</p>
       <pre class="terminal"><code><span class="pronto">$</span> sudo dnf install -y gcc git curl</code></pre>
-
-      <p><strong>Arch Linux</strong></p>
+      <p>No Arch Linux:</p>
       <pre class="terminal"><code><span class="pronto">$</span> sudo pacman -S --needed base-devel git curl</code></pre>
 
-      <h3 id="instalar-rust">2. O Rust</h3>
       <p>
-        Pelo <a href="https://rustup.rs">rustup</a>, o instalador oficial
-        do Rust. Ele instala na sua pasta pessoal, sem <code>sudo</code>, e
-        depois lê no código do projeto qual versão do Rust usar. Aceite as
-        opções padrão quando ele perguntar.
+        <strong>2. O Rust</strong>, pelo <a href="https://rustup.rs">rustup</a>,
+        o instalador oficial. Ele instala na sua pasta pessoal, sem
+        <code>sudo</code>, e lê no código do projeto qual versão usar:
       </p>
       <pre class="terminal"><code><span class="pronto">$</span> curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 <span class="pronto">$</span> . "$HOME/.cargo/env"</code></pre>
-      <p>
-        A segunda linha deixa o <code>cargo</code> disponível neste
-        terminal. Os terminais que você abrir depois já vêm com ele.
-      </p>
 
-      <h3 id="instalar-bora">3. O bora</h3>
+      <p><strong>3. O bora:</strong></p>
       <pre class="terminal"><code><span class="pronto">$</span> git clone https://github.com/brahm/linux-para-todos-os-roles.git
 <span class="pronto">$</span> cd linux-para-todos-os-roles
 <span class="pronto">$</span> cargo build --release
 <span class="pronto">$</span> sudo install -m 0755 target/release/bora /usr/local/bin/bora
 <span class="pronto">$</span> bora versao
 bora 0.1.0</code></pre>
-      <p>
-        Se apareceu <code>bora 0.1.0</code>, está instalado. No Fedora o
-        <code>sudo</code> não procura programas em <code>/usr/local/bin</code>,
-        então ali os comandos que pedem root levam o caminho inteiro, como
-        em <code>sudo /usr/local/bin/bora desfazer</code>.
-      </p>
-      <p>
-        Quando sair a primeira versão publicada, a instalação vira uma
-        linha só, com o <code>curl</code>, e o script vai conferir a soma
-        de verificação e a atestação de origem do binário antes de
-        instalar. Até lá, compilar é o caminho.
-      </p>
     </section>
 
     <section id="distros" aria-labelledby="titulo-distros">
@@ -160,19 +178,20 @@ bora 0.1.0</code></pre>
             <tr><th scope="col">Distro</th><th scope="col">Pacotes com</th><th scope="col">Situação</th></tr>
           </thead>
           <tbody>
-            <tr><td>Ubuntu 24.04 LTS</td><td><code>apt</code></td><td>Testado de verdade: aplicar, conferir e desfazer numa máquina com Ubuntu</td></tr>
-            <tr><td>Debian estável</td><td><code>apt</code></td><td>No código e nos testes automáticos; ainda não testado numa máquina</td></tr>
-            <tr><td>Fedora</td><td><code>dnf</code></td><td>No código e nos testes automáticos; ainda não testado numa máquina</td></tr>
-            <tr><td>Arch Linux</td><td><code>pacman</code></td><td>No código e nos testes automáticos; ainda não testado numa máquina</td></tr>
+            <tr><td>Ubuntu 26.04 LTS e 24.04 LTS</td><td><code>apt</code></td><td>Validado: o Pronto para estudar aplicado, conferido e desfeito em contêiner e numa máquina virtual com o desktop</td></tr>
+            <tr><td>Debian 13</td><td><code>apt</code></td><td>Validado, em contêiner e numa máquina virtual</td></tr>
+            <tr><td>Fedora 45</td><td><code>dnf</code></td><td>Validado, em contêiner e numa máquina virtual</td></tr>
+            <tr><td>Arch Linux</td><td><code>pacman</code></td><td>Validado, em contêiner e numa máquina virtual</td></tr>
           </tbody>
         </table>
       </div>
       <p>
-        "Testes automáticos" quer dizer que o <code>bora</code> roda contra
-        um sistema de pacotes de mentirinha, que confere se ele chamaria o
-        gerenciador certo, com os argumentos certos. Pega muito erro, mas
-        não substitui o <code>dnf</code> e o <code>pacman</code> de
-        verdade. Se você usar numa dessas distros e algo estranhar,
+        A cada mudança no código, o CI aplica, confere e desfaz o Pronto
+        para estudar inteiro num contêiner de cada distro. Também sobe uma
+        máquina virtual de cada uma, com o desktop de verdade, e abre cada
+        aplicativo instalado. Ainda tem uma pendência conhecida: no Ubuntu
+        24.04 sem placa de vídeo, como numa máquina virtual sem aceleração,
+        o Celluloid fecha ao abrir. Se algo estranhar na sua máquina,
         <a href="https://github.com/brahm/linux-para-todos-os-roles/issues">conte
         para a gente</a>.
       </p>
@@ -204,6 +223,8 @@ bora 0.1.0</code></pre>
             <tr><td><code>bora esquema</code></td><td>Mostra o esquema do rolê, em JSON Schema</td><td>Não</td></tr>
             <tr><td><code>bora ajuda</code></td><td>Mostra a lista de comandos</td><td>Não</td></tr>
             <tr><td><code>bora versao</code></td><td>Mostra a versão</td><td>Não</td></tr>
+            <tr><td><code>bora atualizar --verificar</code></td><td>Diz se existe versão nova do <code>bora</code></td><td>Não</td></tr>
+            <tr><td><code>bora atualizar [VERSÃO]</code></td><td>Troca o <code>bora</code> pela versão mais nova, ou pela pedida, depois de conferir a soma e a atestação</td><td>Sim</td></tr>
           </tbody>
         </table>
       </div>
@@ -491,15 +512,24 @@ Escolha um número, ou aperte Enter para sair:</code></pre>
 
     <section id="atualizar" aria-labelledby="titulo-atualizar">
       <h2 id="titulo-atualizar">Atualizar e remover</h2>
-      <p>Para atualizar, baixe o código novo e compile de novo, na pasta do projeto:</p>
-      <pre class="terminal"><code><span class="pronto">$</span> cd linux-para-todos-os-roles
-<span class="pronto">$</span> git pull
-<span class="pronto">$</span> cargo build --release
-<span class="pronto">$</span> sudo install -m 0755 target/release/bora /usr/local/bin/bora</code></pre>
       <p>
-        Um comando que verifica se há versão nova e atualiza o
-        <code>bora</code> sozinho, conferindo a origem do binário, está no
-        <a href="painel/">roteiro</a> da próxima fase.
+        O <code>bora</code> se atualiza sozinho, com as mesmas conferências
+        do script de instalação. Para saber se existe versão nova:
+      </p>
+      <pre class="terminal"><code><span class="pronto">$</span> bora atualizar --verificar</code></pre>
+      <p>
+        Para trocar pela mais nova, ou por uma versão pelo nome, como a de
+        teste:
+      </p>
+      <pre class="terminal"><code><span class="pronto">$</span> sudo bora atualizar
+<span class="pronto">$</span> sudo bora atualizar v0.1.0-teste.1
+Baixando o bora v0.1.0-teste.1 e conferindo a soma e a atestação de origem...
+Pronto: /usr/local/bin/bora agora é o bora v0.1.0-teste.1 (era o v0.1.0).</code></pre>
+      <p>
+        Uma versão pedida pelo nome é instalada mesmo que seja mais velha:
+        é assim que se volta atrás. Se você compilou o <code>bora</code>,
+        atualize como compilou: <code>git pull</code>, <code>cargo build
+        --release</code> e o mesmo <code>sudo install</code>.
       </p>
       <p>
         Para remover, primeiro desfaça os rolês que quiser desfazer, porque
@@ -513,6 +543,7 @@ Escolha um número, ou aperte Enter para sair:</code></pre>
   <footer class="rodape">
     <p>
       Linux para todos os rolês. Licença 0BSD.
+      <a href="roles.html">Rolês</a>
       <a href="manual.html">Manual</a>
       <a href="painel/">Painel</a>
       <a href="https://github.com/brahm/linux-para-todos-os-roles">GitHub</a>
