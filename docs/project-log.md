@@ -541,6 +541,35 @@ então citar os critérios espera a decisão de quem conduz o trabalho.
 
 ## Decisões, com os motivos e as consequências
 
+
+### 2026-12-12: a P3 começa pelo backlog
+
+O Brahm pediu para começar a P3. Antes da auditoria padrão, o primeiro
+pull request (#18) fecha o que a fase herdou:
+
+- **B-016:** o kit de agentes na 1.28.3 (a entrada acima).
+- **A conferência nova de evidências** pede que cada critério de aceite
+  de um item pronto seja citado num teste. Quatro itens da P2 falhavam.
+  O modo automático bloqueou uma mudança no script da conferência, e o
+  Brahm escolheu escrever os testes que faltavam. Vieram o
+  `tests/catalogo.rs` (o F-020 pelo binário, com um `curl` falso que
+  serve a pasta e anota os argumentos), o `tests/instalar/raiz.sh` (o
+  instalador como root no CI: a soma errada, o `cosign` errado e a
+  atestação de outra tag param sem tocar no `/usr/local/bin`) e o
+  `install/conferir-tag.sh`, que tira do `versao.yml` a conferência da
+  tag para ela ter teste. Os testes da máquina virtual e do contêiner
+  passaram a citar os critérios do C-011 e do R-001.
+- **B-017:** os três ramos do `cli.rs` têm teste. O root e as sessões de
+  desktop entram como parâmetro no `aplicar`, e a recusa de arquitetura
+  e o aviso do `conferir` viraram funções pequenas.
+- **B-007:** a revisão automática lê as regras da branch base (copiadas
+  em `.review/base/`), e não as do pull request, e roda o Python com
+  `-I`. O `python3 -c` rodava com a pasta do pull request no caminho dos
+  módulos. Quando ela passa sem revisar, o resumo da verificação diz.
+- **B-003 (D-056):** o Brahm escolheu tirar o `ocr`. O passo do npm saiu
+  do job que depois recebe o token da revisão, e os arquivos são
+  escolhidos pelo git.
+
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)
 
 Todas vêm do briefing do Brahm e estão em vigor. Os motivos, nas palavras

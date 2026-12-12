@@ -57,8 +57,12 @@ curl -fsSL https://raw.githubusercontent.com/brahm/linux-para-todos-os-roles/mai
 ## Como é conferido
 
 - AC-1 e AC-2: `tests/instalar/testar.sh`, no job do bora do CI.
-- AC-3 a AC-6: no `versao.yml`, com a versão de teste que o Brahm cria
-  empurrando a tag (D-048).
+- AC-3 a AC-5: `tests/instalar/raiz.sh`, como root no job do bora do CI,
+  com a pré-versão `v0.1.0-teste.1` e um `curl` falso que estraga a soma,
+  o `cosign` ou a tag pedida. AC-6: `install/conferir-tag.sh`, que o
+  `versao.yml` roda, conferido pelo `tests/instalar/testar.sh` (#18).
+- O `versao.yml` também confere a instalação de ponta a ponta a cada
+  versão publicada (D-048).
 - Primeira rodada, em 2026-12-12, com a tag `v0.1.0-teste.1`: a
   pré-versão saiu com os três arquivos, e numa máquina limpa (Ubuntu 24.04
   do GitHub Actions) o script conferiu a soma e a atestação e instalou o

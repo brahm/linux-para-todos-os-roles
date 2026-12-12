@@ -98,6 +98,10 @@ jobs:
       # root (F-024); o runner roda como pessoa comum.
       - name: Script de instalação
         run: tests/instalar/testar.sh
+      # Como root e com a rede, na máquina descartável do CI: as conferências
+      # do instalador falham quando devem e a instalação funciona (F-024).
+      - name: O instalador como root
+        run: sudo env BORA_TESTE_RAIZ=1 tests/instalar/raiz.sh
 
   # Aplica, confere e desfaz um rolê de teste de verdade, como root, num
   # contêiner de cada distro do MVP (C-010, D-032). O binário é compilado

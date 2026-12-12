@@ -81,7 +81,8 @@ not write it. `.github/workflows/review.yml` runs Claude Code
 ([anthropics/claude-code-action](https://github.com/anthropics/claude-code-action))
 by the skill `open-code-review` and [review.md](review.md): the copy of
 `scripts/review.py` on the base branch chooses the files and the rules
-of each (with the `ocr` CLI, pinned in the workflow, and the base
+of each (with git: this project does not install the `ocr` CLI in CI,
+D-056; and the base
 branch's `.opencodereview/rule.json`, so a pull request cannot narrow
 its own review), the model reviews every file, and
 `scripts/review-report.py` turns its answer into one comment on the

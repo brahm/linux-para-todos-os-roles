@@ -1,5 +1,5 @@
 # Reviews every pull request before it is merged, by the open-code-review
-# skill: the `ocr` CLI chooses the files and the rules of each, a model
+# skill: git chooses the files and review.py the rules of each, a model
 # (Claude) reviews every file for bugs, security problems and
 # optimisations, and the result is posted as one comment on the pull
 # request, updated on every push. A critical or high finding fails this
@@ -64,7 +64,6 @@ jobs:
         if: steps.key.outputs.present == 'true'
         env:
           BASE: ${{ github.base_ref }}
-          OCR_VERSION: 1.14.6          # the ocr CLI, pinned; it falls back to git when it cannot install
         run: |
           # The rules of the base branch, so that a pull request cannot weaken its own review.
           git show "origin/$BASE:.opencodereview/rule.json" >"$RUNNER_TEMP/rule.json" 2>/dev/null \
@@ -73,8 +72,9 @@ jobs:
             echo '::warning::The base branch has no scripts/review.py yet: using the copy in this pull request.'
             cp scripts/review.py "$RUNNER_TEMP/review.py"
           fi
-          npm install --global --no-fund --no-audit "@alibaba-group/open-code-review@$OCR_VERSION" >/dev/null 2>&1 \
-              || echo '::warning::The ocr CLI could not be installed: the files are chosen with git.'
+          # No ocr CLI here (D-056): an npm install in this job, which later
+          # gets the review token, would run code no one pinned (B-003). The
+          # files are chosen with git.
           # -I: the checkout is the pull request's, and Python must not import a module from it.
           REVIEW_ROOT="$PWD" python3 -I "$RUNNER_TEMP/review.py" prepare --base "origin/$BASE" \
               --rule "$RUNNER_TEMP/rule.json" --out "$RUNNER_TEMP/plan"
