@@ -14,6 +14,12 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
+* Changed: No Arch, quando a instalação falha, o `bora` pede para
+  atualizar o sistema com `sudo pacman -Syu`. (#13)
+* Added: O script `instalar.sh` instala o `bora` com uma linha do `curl`,
+  depois de conferir a soma e a atestação de origem do binário. (#13)
+* Added: Um workflow publica cada versão do `bora` com o binário estático,
+  a soma e a atestação de origem. (#13)
 * Changed: O `bora` instala os pacotes de um rolê sem os recomendados
   pela distro. (#12)
 * Added: Um workflow sobe uma máquina virtual de cada distro com o desktop

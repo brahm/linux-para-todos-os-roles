@@ -24,6 +24,8 @@ scripts de conferência e o painel as leem: `Current` (em vigor), `Current
 
 | Id | Data | Decisão | Status |
 | --- | --- | --- | --- |
+| D-053 | 2026-12-12 | No Arch, o `bora` não sincroniza a base do pacman nem atualiza o sistema. Se a instalação falha, o erro pede para a pessoa rodar `sudo pacman -Syu` e o `bora` de novo. | Current |
+| D-052 | 2026-12-12 | O workflow que publica as versões (`versao.yml`) nasce na P2, junto do script de instalação, para a versão de teste da D-036 e da D-048; a C-020 fica parcial e é conferida com a versão publicada na P3. O script fica na raiz, como `instalar.sh`. | Current (assumed, not contested) |
 | D-051 | 2026-12-11 | O `bora` instala os pacotes de um rolê sem os recomendados: `--no-install-recommends` no apt e `install_weak_deps=False` no dnf. | Current |
 | D-050 | 2026-12-10 | O Pronto para estudar supõe um ambiente gráfico já instalado e instala só dos repositórios oficiais, sem Flatpak no MVP. Uma função que não está nos repositórios das quatro distros fica inteira fora do MVP. A única configuração é o PDF abrir no leitor instalado. Requisito: 4 GB de memória. | Current |
 | D-049 | 2026-12-10 | Um passo do rolê pode ter `quando`, com os desktops (`gnome`, `plasma`, `outro`) e as distros em que vale. O `bora` acha o desktop pelas sessões instaladas, pergunta se a pessoa prefere aplicativos feitos para ele e tira do rolê os passos que não valem antes da revisão. | Current |

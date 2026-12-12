@@ -1,0 +1,101 @@
+# SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors
+# SPDX-License-Identifier: 0BSD
+#
+# Publica uma versão do bora a cada tag v* (F-024, D-036, D-047): compila
+# o binário estático, escreve o SHA256SUMS, gera a atestação de origem do
+# GitHub e cria a versão com os três arquivos. Uma tag com hífen, como
+# v0.1.0-teste.1, sai como pré-versão (D-048). Só o Brahm empurra a tag.
+#
+# Depois de publicar, o job "conferir" instala a versão pelo instalar.sh,
+# como uma pessoa faria, e roda o bora instalado.
+#
+# Toda action é fixada pelo SHA do commit, com a versão no comentário
+# (D-010).
+name: Versão
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+# Duas tags nunca publicam ao mesmo tempo, e uma não cancela a outra.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    name: Compilar, atestar e publicar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write      # criar a versão e subir os arquivos
+      id-token: write      # a identidade do workflow que assina a atestação
+      attestations: write  # guardar a atestação no GitHub
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A tag tem que começar pela versão do Cargo.toml, para o
+      # `bora versao` dizer a mesma coisa que a página da versão.
+      - name: A tag bate com o Cargo.toml
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          versao=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          case "$TAG" in
+            "v$versao" | "v$versao"-*) ;;
+            *) echo "A tag $TAG não começa por v$versao, a versão do Cargo.toml." >&2; exit 1 ;;
+          esac
+      - name: Rust do projeto, com o alvo estático
+        run: |
+          rustup toolchain install
+          rustup target add x86_64-unknown-linux-musl
+      - name: Compilar o binário estático
+        run: cargo build --release --locked --target x86_64-unknown-linux-musl
+      - name: Arquivos da versão
+        run: |
+          mkdir dist
+          cp target/x86_64-unknown-linux-musl/release/bora dist/bora-x86_64-linux
+          (cd dist && sha256sum bora-x86_64-linux > SHA256SUMS)
+          cat dist/SHA256SUMS
+      - name: Atestação de origem
+        id: atestacao
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/bora-x86_64-linux
+      - name: Publicar a versão
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          PACOTE: ${{ steps.atestacao.outputs.bundle-path }}
+        run: |
+          cp "$PACOTE" dist/bora-x86_64-linux.sigstore.json
+          pre=""
+          case "$TAG" in *-*) pre="--prerelease" ;; esac
+          gh release create "$TAG" dist/* $pre --repo "$GITHUB_REPOSITORY" \
+            --title "bora $TAG" \
+            --notes "Instale com: curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/instalar.sh | sudo BORA_VERSAO=$TAG sh"
+
+  # Instala a versão recém-publicada pelo script, numa máquina limpa, e
+  # roda o bora instalado (F-024, AC-3 a AC-5).
+  conferir:
+    name: Instalar pelo script
+    needs: publicar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Instalar pelo instalar.sh da tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: sudo BORA_VERSAO="$TAG" sh instalar.sh
+      - name: O bora instalado roda
+        run: |
+          command -v bora
+          bora versao
+          bora ajuda

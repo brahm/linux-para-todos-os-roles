@@ -83,6 +83,10 @@ jobs:
         env:
           RUSTDOCFLAGS: --deny warnings
         run: cargo doc --no-deps --locked
+      # A parte do script de instalação que não precisa da rede nem do
+      # root (F-024); o runner roda como pessoa comum.
+      - name: Script de instalação
+        run: tests/instalar/testar.sh
 
   # Aplica, confere e desfaz um rolê de teste de verdade, como root, num
   # contêiner de cada distro do MVP (C-010, D-032). O binário é compilado

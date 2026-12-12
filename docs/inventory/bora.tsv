@@ -16,7 +16,7 @@ F-020	Catálogo	Baixar a lista de rolês do repositório oficial (D-004)	In	Done
 F-021	Catálogo	Listar os rolês com a descrição resumida e mostrar a descrição completa de um deles (D-004)	In	Done	-	P2	docs/specs/F-020-catalogo.md
 F-022	Catálogo	Baixar o rolê pedido e conferir a integridade antes de qualquer uso (D-004)	In	Done	-	P2	docs/specs/F-020-catalogo.md (fronteira 5 de docs/architecture.md)
 F-023	Catálogo	Dizer se o rolê foi validado para a distro e a máquina do inventário (D-005)	In	Done	-	P2	docs/specs/F-020-catalogo.md
-F-024	Distribuição	Script de instalação do bora, baixado com o curl (D-033)	In	Missing	-	P2	Confere a soma de verificação e a atestação antes de instalar (D-036). Conferido com a versão publicada em P3
+F-024	Distribuição	Script de instalação do bora, baixado com o curl (D-033)	In	Partial	-	P2	instalar.sh e docs/specs/F-024-instalacao.md (#13). A recusa sem rede nem root é testada no CI; a instalação de ponta a ponta roda no versao.yml com a versão de teste (D-048)
 F-025	Distribuição	Parâmetro do bora que verifica se existe versão nova (D-033)	In	Missing	-	P2	-
 F-026	Distribuição	O bora se atualiza sozinho para a versão nova, depois de conferir a soma de verificação e a atestação (D-033, D-036)	In	Missing	-	P2	Parte atualizacao, que baixa pelo catalogo (D-038)
 F-030	Distribuição	Versão 0.1.0 publicada: binário, somas de verificação e atestação de origem (D-010)	In	Missing	-	P3	A publicação é um passo do Brahm (D-012). O script de instalação e a autoatualização são conferidos com esta versão (D-036)

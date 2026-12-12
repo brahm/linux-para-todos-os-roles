@@ -306,7 +306,15 @@ impl fmt::Display for ErroDoExecutor {
             }
             Self::Comando { argv, codigo } => {
                 let codigo = codigo.map_or("um sinal".to_string(), |c| format!("o código {c}"));
-                write!(f, "o comando \"{}\" terminou com {codigo}", argv.join(" "))
+                write!(f, "o comando \"{}\" terminou com {codigo}", argv.join(" "))?;
+                // O caso comum no Arch é a base de pacotes velha (D-053).
+                if argv.starts_with(&["pacman".to_string(), "-S".to_string()]) {
+                    write!(
+                        f,
+                        ". Se o pacman não achou um arquivo para baixar, a base de pacotes está velha: atualize o sistema com \"sudo pacman -Syu\" e rode o bora de novo"
+                    )?;
+                }
+                Ok(())
             }
             Self::SemGerenciador { passo } => write!(
                 f,
@@ -935,7 +943,9 @@ fn instalar(
             &["dnf", "install", "-y", "--setopt=install_weak_deps=False"],
             &[],
         ),
-        // shortcut: sem -Sy, a base velha do pacman faz o download falhar; trocar quando o rolê do MVP for validado no Arch (P2), sem nunca usar -Sy sem -u.
+        // Sem -Sy (D-053): sincronizar sem atualizar tudo quebra o Arch, e
+        // o -Syu mudaria o sistema inteiro, que o desfazer não volta. Se a
+        // base está velha e o download falha, o erro pede o -Syu à pessoa.
         Gerenciador::Pacman => (&["pacman", "-S", "--needed", "--noconfirm"], &[]),
     };
     let argv = com_nomes(argv, nomes);
@@ -2142,5 +2152,23 @@ desfazer = ["desliga", "servico"]
             pendente(&contexto),
             Err(ErroDoExecutor::Registro(_))
         ));
+    }
+
+    /// D-053: a falha do pacman -S pede o -Syu à pessoa; a dos outros
+    /// gerenciadores não.
+    #[test]
+    fn d053_erro_do_pacman_pede_atualizar_o_sistema() {
+        let erro = |argv: &[&str]| {
+            ErroDoExecutor::Comando {
+                argv: argv.iter().map(|a| a.to_string()).collect(),
+                codigo: Some(1),
+            }
+            .to_string()
+        };
+        assert!(
+            erro(&["pacman", "-S", "--needed", "--noconfirm", "vim"]).contains("sudo pacman -Syu")
+        );
+        assert!(!erro(&["apt-get", "install", "-y", "vim"]).contains("pacman"));
+        assert!(!erro(&["pacman", "-Rs", "--noconfirm", "vim"]).contains("-Syu"));
     }
 }
