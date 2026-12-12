@@ -326,11 +326,21 @@ impl fmt::Display for ErroDoExecutor {
                 pacotes.join(", ")
             ),
             Self::Registro(texto) => write!(f, "o registro do bora: {texto}"),
-            Self::PacoteNaoExiste { nome, gerenciador } => write!(
-                f,
-                "o {} não tem um pacote chamado exatamente {nome}, ou ele não ficou instalado",
-                gerenciador.nome()
-            ),
+            Self::PacoteNaoExiste { nome, gerenciador } => {
+                write!(
+                    f,
+                    "o {} não tem um pacote chamado exatamente {nome}, ou ele não ficou instalado",
+                    gerenciador.nome()
+                )?;
+                // Uma base velha também não conhece um pacote novo (D-053).
+                if *gerenciador == Gerenciador::Pacman {
+                    write!(
+                        f,
+                        ". Se a base de pacotes está velha, atualize o sistema com \"sudo pacman -Syu\" e rode o bora de novo"
+                    )?;
+                }
+                Ok(())
+            }
             Self::BitsEspeciais(caminho) => write!(
                 f,
                 "{} tem setuid, setgid ou sticky, e o bora não troca um arquivo assim",
@@ -910,16 +920,20 @@ fn preparar(
     Ok(())
 }
 
-/// Instala um programa de que o próprio `bora` precisa, fora de qualquer
-/// rolê e sem registro para desfazer: hoje só o `curl`, que baixa o
-/// catálogo (D-045). Confere o nome exato antes e a instalação depois,
-/// como um passo de pacotes.
-pub fn instalar_ferramenta(
+/// Instala o `curl`, que baixa o catálogo (D-045), fora de qualquer rolê e
+/// sem registro para desfazer. Confere o nome exato antes e a instalação
+/// depois, como um passo de pacotes.
+pub fn instalar_o_curl(
     sistema: &mut dyn Sistema,
     gerenciador: Gerenciador,
-    nome: &str,
 ) -> Result<(), ErroDoExecutor> {
-    let nomes = [nome.to_string()];
+    let mut nomes = vec!["curl".to_string()];
+    // No Debian e no Ubuntu, o curl só recomenda os certificados, e sem os
+    // recomendados (D-051) ele não abre conexão HTTPS nenhuma. No Fedora e
+    // no Arch, eles vêm como dependência.
+    if gerenciador == Gerenciador::Apt {
+        nomes.push("ca-certificates".to_string());
+    }
     preparar(sistema, gerenciador, &nomes, &mut false)?;
     instalar(sistema, gerenciador, &nomes)
 }
@@ -1619,21 +1633,23 @@ desfazer = ["desliga", "servico"]
     }
 
     #[test]
-    fn d045_instala_a_ferramenta_e_recusa_um_nome_que_nao_existe() {
+    fn d045_instala_o_curl_com_os_certificados_e_recusa_um_nome_que_nao_existe() {
         let mut sistema = Falso::default();
-        instalar_ferramenta(&mut sistema, Gerenciador::Apt, "curl").unwrap();
+        instalar_o_curl(&mut sistema, Gerenciador::Apt).unwrap();
         assert!(sistema.pacotes.contains("curl"));
+        // Sem os certificados, o curl do apt não baixa nada por HTTPS.
+        assert!(sistema.pacotes.contains("ca-certificates"));
         assert!(
             sistema
                 .mudancas
                 .iter()
-                .any(|m| m.starts_with("apt-get install") && m.ends_with("curl")),
+                .any(|m| m.starts_with("apt-get install") && m.contains(" curl")),
             "{:?}",
             sistema.mudancas
         );
         let mut sem = Falso::default();
         sem.inexistentes.insert("curl".to_string());
-        let erro = instalar_ferramenta(&mut sem, Gerenciador::Apt, "curl").unwrap_err();
+        let erro = instalar_o_curl(&mut sem, Gerenciador::Apt).unwrap_err();
         assert!(
             matches!(erro, ErroDoExecutor::PacoteNaoExiste { .. }),
             "{erro}"
@@ -2170,5 +2186,15 @@ desfazer = ["desliga", "servico"]
         );
         assert!(!erro(&["apt-get", "install", "-y", "vim"]).contains("pacman"));
         assert!(!erro(&["pacman", "-Rs", "--noconfirm", "vim"]).contains("-Syu"));
+        // O pacote que a base velha ainda não conhece pede o mesmo.
+        let nao_existe = |gerenciador| {
+            ErroDoExecutor::PacoteNaoExiste {
+                nome: "vim".to_string(),
+                gerenciador,
+            }
+            .to_string()
+        };
+        assert!(nao_existe(Gerenciador::Pacman).contains("sudo pacman -Syu"));
+        assert!(!nao_existe(Gerenciador::Apt).contains("pacman"));
     }
 }

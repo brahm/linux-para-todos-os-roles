@@ -356,7 +356,7 @@ fn com_o_catalogo<T>(
     let mut sistema = SistemaReal {
         consultar_como: None,
     };
-    executor::instalar_ferramenta(&mut sistema, gerenciador, "curl")
+    executor::instalar_o_curl(&mut sistema, gerenciador)
         .map_err(|erro| format!("{sem_curl}, e a instalação falhou: {erro}"))?;
     operacao(&mut catalogo::Curl::default()).map_err(|erro| erro.to_string())
 }
@@ -393,6 +393,12 @@ fn atualizar(
             }
         },
     };
+    // As versões publicadas só têm o binário x86_64 (D-047): noutra
+    // arquitetura, ele trocaria um bora que roda por um que não roda.
+    if std::env::consts::ARCH != "x86_64" {
+        terminal.avisar("as versões publicadas do bora são só para x86_64. Nesta máquina, atualize compilando o código, como o manual mostra.");
+        return Ok(FALHOU);
+    }
     if !inventario::e_root() {
         terminal.avisar("a atualização troca o binário do bora, que só o root escreve. Rode com sudo: sudo bora atualizar");
         return Ok(FALHOU);
@@ -671,6 +677,13 @@ fn aplicar(terminal: &mut Terminal, role: &Role, sim: bool) -> io::Result<u8> {
             return Ok(FALHOU);
         }
     };
+    // O root vem antes da pergunta do desktop, para ninguém responder à
+    // toa e ouvir depois que precisava do sudo.
+    if !inventario::e_root() {
+        terminal
+            .avisar("aplicar muda o sistema e precisa de root: rode de novo com sudo na frente");
+        return Ok(FALHOU);
+    }
     let role = &para_esta_maquina(terminal, role, &maquina, sim)?;
     let manifesto = role.manifesto();
     let pendencias = role::conferir_maquina(role, &maquina);
@@ -681,11 +694,6 @@ fn aplicar(terminal: &mut Terminal, role: &Role, sim: bool) -> io::Result<u8> {
             manifesto.nome,
             lista.concat()
         ));
-        return Ok(FALHOU);
-    }
-    if !inventario::e_root() {
-        terminal
-            .avisar("aplicar muda o sistema e precisa de root: rode de novo com sudo na frente");
         return Ok(FALHOU);
     }
 
@@ -739,7 +747,16 @@ fn conferir(terminal: &mut Terminal, role: &Role) -> io::Result<u8> {
             // O desktop da aplicação deste rolê que o desfazer voltaria,
             // para conferir o que foi aplicado sem perguntar de novo
             // (B-014). Sem aplicação, ou de outro rolê, pergunta.
-            let aplicado = executor::pendente(&contexto)
+            let pendente = executor::pendente(&contexto);
+            if pendente.is_err() && role.depende_do_desktop() {
+                // Sem sudo, o registro (só do root) não abre: dizer por que
+                // a pergunta volta, em vez de engolir o erro.
+                writeln!(
+                    terminal.saida,
+                    "Não consegui ler o registro, que só o root lê. Com sudo bora conferir, o desktop vem da aplicação.\n"
+                )?;
+            }
+            let aplicado = pendente
                 .ok()
                 .flatten()
                 .filter(|(_, registro)| registro.role_id == role.manifesto().id)

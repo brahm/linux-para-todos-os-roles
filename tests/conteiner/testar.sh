@@ -68,6 +68,14 @@ fi
 echo "== Nada mais a desfazer"
 "$bora" desfazer --sim
 
+echo "== Um rolê do catálogo pelo id (F-020), com o curl instalado pelo bora se faltar (D-045)"
+# As imagens do Ubuntu e do Debian vêm sem curl e sem os certificados.
+"$bora" ver pronto-para-estudar </dev/null >/tmp/ver.txt 2>&1 || {
+    cat /tmp/ver.txt
+    falhar "o bora não leu o rolê do catálogo"
+}
+grep -qx "Pronto para estudar" /tmp/ver.txt || falhar "o rolê do catálogo veio sem o nome"
+
 echo "== Os nomes de pacote do Pronto para estudar existem nesta distro (R-001)"
 # O todas.sh escreve em /nomes a lista de cada distro, com nomes.py. Só
 # confere o nome exato, como o bora faz antes de instalar; não instala.

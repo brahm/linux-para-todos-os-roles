@@ -34,9 +34,16 @@ pub const FORMATO_DA_LISTA: u32 = 1;
 /// O maior tamanho aceito para a lista.
 const LIMITE_DA_LISTA: u64 = 1024 * 1024;
 
-/// O tempo máximo de um download, em segundos. Uma conexão que trava não
-/// pode deixar o `bora` parado para sempre.
-const TEMPO_MAXIMO: &str = "60";
+/// Quantos segundos um download pode ficar abaixo de [`VELOCIDADE_MINIMA`]
+/// antes de parar. Uma conexão que trava não pode deixar o `bora` parado
+/// para sempre, mas uma conexão lenta tem de terminar: o cosign da
+/// atualização tem uns 140 MB, e um tempo máximo total cortaria o download
+/// em qualquer conexão abaixo de uns 20 Mbit/s.
+const TEMPO_PARADO: &str = "60";
+
+/// A velocidade, em bytes por segundo, abaixo da qual o download conta
+/// como parado.
+const VELOCIDADE_MINIMA: &str = "1024";
 
 /// O que baixa um endereço. Na máquina é [`Curl`]; nos testes, uma rede
 /// falsa.
@@ -72,7 +79,14 @@ impl Rede for Curl {
                 "--show-error",
                 "--location",
             ])
-            .args(["--max-time", TEMPO_MAXIMO, "--max-filesize"])
+            .args(["--connect-timeout", TEMPO_PARADO])
+            .args([
+                "--speed-limit",
+                VELOCIDADE_MINIMA,
+                "--speed-time",
+                TEMPO_PARADO,
+            ])
+            .arg("--max-filesize")
             .arg(limite.to_string())
             .arg("--")
             .arg(endereco)
@@ -385,6 +399,11 @@ mod testes {
         let limite = args.iter().position(|a| *a == "--max-filesize").unwrap();
         assert_eq!(args[limite + 1], "10");
         assert_eq!(&args[args.len() - 2..], ["--", "https://x/y"]);
+        // Um tempo total cortaria o cosign (uns 140 MB) numa conexão lenta:
+        // só um download parado é interrompido.
+        assert!(!args.contains(&"--max-time"));
+        let parado = args.iter().position(|a| *a == "--speed-time").unwrap();
+        assert_eq!(args[parado + 1], "60");
     }
 
     #[test]

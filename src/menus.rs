@@ -107,12 +107,11 @@ pub fn descrever(role: &Role, pendencias: &[String]) -> String {
         })
         .collect();
     let mut texto = format!(
-        "{}\n{}\n\n{}\n\nValidado em: {}.\nPassos: {}.\n",
+        "{}\n{}\n\n{}\n\nValidado em: {}.\n",
         manifesto.nome,
         manifesto.resumo,
         manifesto.descricao.trim_end(),
         distros.join(", "),
-        manifesto.passos.len()
     );
     if pendencias.is_empty() {
         texto.push_str("Esta máquina atende ao que o rolê pede.\n");
@@ -193,7 +192,9 @@ mod testes {
         let role = role::interpretar(role::testes::EXEMPLO).unwrap();
         let texto = descrever(&role, &[]);
         assert!(texto.starts_with("Exemplo\nUm rolê pequeno para os testes\n\nInstala um editor"));
-        assert!(texto.contains("Validado em: ubuntu 24.04, arch.\nPassos: 3.\n"));
+        assert!(texto.contains("Validado em: ubuntu 24.04, arch.\n"));
+        // O total de passos somaria os de todas as distros: não aparece.
+        assert!(!texto.contains("Passos"));
         assert!(texto.ends_with("Esta máquina atende ao que o rolê pede.\n"));
         let texto = descrever(&role, &["falta memória".to_string()]);
         assert!(texto.ends_with("não pode ser aplicado:\n  - falta memória\n"));
