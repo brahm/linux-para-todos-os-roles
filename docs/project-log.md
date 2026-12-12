@@ -470,6 +470,38 @@ máquinas virtuais. A B-015 fecha com isto.
 - Achado: o Brahm instalou a `v0.1.0-teste.1` pelo `instalar.sh` na
   máquina dele, a defiant, e funcionou: a primeira instalação fora do CI.
 
+### 2026-12-12: a fase P2 fecha, com as duas auditorias
+
+O Brahm fez o merge do #16, e a P2 ficou com os 18 itens prontos e nada
+no backlog. O fechamento (#17) rodou as duas auditorias, um agente por
+vez (L-005):
+
+- **Auditoria do repositório** ([2026-12-12](audits/2026-12-12.md)): um
+  alto, três médios e nove baixos. O alto: o `curl` tinha um tempo total
+  de 60 segundos, e o `cosign` da atualização tem 147 MB, então o `sudo
+  bora atualizar` falhava em qualquer conexão abaixo de uns 20 Mbit/s.
+  Agora só um download parado é interrompido. Os médios e cinco baixos
+  também foram corrigidos, com testes. O teste novo do catálogo no
+  contêiner achou mais um bug: o `curl` que o `bora` instala no Debian e
+  no Ubuntu vinha sem os certificados, por causa da D-051, e não baixava
+  nada. Agora o `ca-certificates` vem junto. Um baixo não se sustentou, e
+  dois ficaram como estão, anotados no relatório.
+- **Auditoria de segurança rápida**, sobre o que mudou desde a P1: quatro
+  partes olhadas por quatro agentes, nenhum achado. O crítico final
+  apontou três partes que a rodada rápida não olhou (o conteúdo do
+  catálogo, os scripts de teste do contêiner e a dependência `sha2`); a
+  auditoria padrão da P3, do repositório inteiro, cobre as três. As
+  notas de endurecimento (o `-q` no `curl` do `instalar.sh`, o ambiente
+  limpo para o `cosign`, uma regra no GitHub que limite quem cria tags
+  `v*`) ficam para a auditoria da P3 pesar.
+
+A P2 levou 4 dias dos 10 estimados. A estimativa total caiu de 45 para
+39 dias; as outras fases ficam como estavam até fecharem.
+
+O Project Kit está na 1.28.3, e o projeto na 1.23.2. Trazer as mudanças
+é um trabalho do tamanho de um pull request, e foi para o começo da P3
+(B-016), antes da auditoria padrão, que deve rodar com as regras novas.
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)

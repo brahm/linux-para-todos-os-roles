@@ -14,6 +14,14 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
+* Fixed: O `bora atualizar` funciona numa conexão lenta: o download só
+  para quando fica parado. (#17)
+* Fixed: O `curl` que o `bora` instala no Debian e no Ubuntu vem com os
+  certificados. (#17)
+* Changed: O `bora atualizar` recusa uma máquina que não é x86_64, e o
+  aplicar pede o sudo antes de perguntar o desktop. (#17)
+* Changed: A fase P2 terminou, com as auditorias do repositório e de
+  segurança. (#17)
 * Changed: No GNOME do Ubuntu 24.04, o Pronto para estudar instala o
   VLC no lugar do Celluloid. (#16)
 * Added: O site ganhou o catálogo de rolês e a página do Pronto para

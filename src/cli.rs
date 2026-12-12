@@ -748,7 +748,7 @@ fn conferir(terminal: &mut Terminal, role: &Role) -> io::Result<u8> {
             // para conferir o que foi aplicado sem perguntar de novo
             // (B-014). Sem aplicação, ou de outro rolê, pergunta.
             let pendente = executor::pendente(&contexto);
-            if pendente.is_err() && role.depende_do_desktop() {
+            if pendente.is_err() && role.depende_do_desktop() && !inventario::e_root() {
                 // Sem sudo, o registro (só do root) não abre: dizer por que
                 // a pergunta volta, em vez de engolir o erro.
                 writeln!(
