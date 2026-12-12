@@ -1000,8 +1000,9 @@ Um <rolê> é o id de um rolê do catálogo, como pronto-para-estudar, ou uma
 pasta com um role.toml, escrita com barra: ./meu-role. O bora baixa o
 catálogo com o curl e confere a soma de cada rolê antes de usá-lo.
 
-Aplicar, desfazer e atualizar mudam o sistema: rode com sudo. Os dois mostram o que
-vai mudar e pedem confirmação; --sim responde que sim sem perguntar.
+Aplicar, desfazer e atualizar mudam o sistema: rode com sudo. Aplicar e
+desfazer mostram o que vai mudar e pedem confirmação; --sim responde que
+sim sem perguntar.
 
 O roteiro e o painel do projeto estão em {SITE}
 "
