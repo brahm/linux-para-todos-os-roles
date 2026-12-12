@@ -390,11 +390,13 @@ funcionar aparece na máquina virtual, e o pacote entra no rolê pelo nome.
 
 **Resultado.** Com a D-051, Debian, Fedora, Arch e Ubuntu 26.04 passaram
 na máquina virtual, e os aplicativos que a revisão não mostrava sumiram do
-Debian. No Ubuntu 24.04 o Celluloid caiu ao procurar a decodificação de vídeo
-pela GPU. A comparação dos pacotes das duas rodadas mostrou que faltavam
-os drivers de VA-API e VDPAU, que todo desktop do Ubuntu e do Debian traz
-pelos recomendados do libva2 e do libvdpau1. O teste passou a instalá-los
-com o compositor, e nenhum pacote entrou no rolê.
+Debian. No Ubuntu 24.04 o Celluloid caiu ao abrir. Os drivers do Mesa e os de
+VA-API e VDPAU no desktop do teste não resolveram. O gdb mostrou a queda
+dentro da libva-wayland (vaInitialize), chamada pela libmpv ao criar o
+contexto de vídeo numa sessão Wayland sem GPU. Num contêiner o Celluloid
+cai igual com e sem os recomendados, então a D-051 não parece ser a causa.
+O teste continua instalando os drivers de vídeo, como um desktop de
+verdade, e o caso ficou na B-015, para a P2.
 
 ## Decisões, com os motivos e as consequências
 
