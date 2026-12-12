@@ -353,6 +353,51 @@ O Brahm pediu para seguir com a P2 depois do #10. Este pull request (#11):
 - Ficou para depois: a máquina virtual com uma sessão gráfica de verdade
   (C-011), antes da versão de teste.
 
+### 2026-12-11: a máquina virtual de cada distro
+
+O Brahm pediu para seguir para a C-011 depois do #11. Este pull request
+(#12) traz a especificação [C-011](specs/C-011-maquina-virtual.md) e o
+workflow `maquina-virtual.yml`: a imagem de nuvem oficial de cada distro,
+conferida pela soma, sobe no QEMU com KVM; dentro dela, o teste instala o
+compositor e a sessão do perfil, aplica o rolê, abre cada aplicativo novo
+numa sessão Wayland sem tela e desfaz.
+
+- Assumido: o workflow fica fora dos checks obrigatórios e roda quando
+  chamado e quando mudam os scripts ou os rolês, pelo tempo que leva.
+- Assumido: "abre e continua aberto por 20 segundos" prova que o
+  aplicativo funciona; foto da tela fica de fora.
+- As cinco máquinas passaram depois de três ajustes na sessão de teste,
+  e não no rolê: o Xwayland com a autorização dele (o GIMP 2, o Tk do
+  Thonny e os apps Qt 5 do Ubuntu 24.04 falam X11), o nome de soquete
+  `wayland-0` (o AppArmor do Ubuntu barra o Evince em outro nome) e um
+  barramento de sessão no Debian, cuja imagem vem sem ele.
+- Achado: os pacotes recomendados trazem aplicativos que o rolê não pediu
+  (as Configurações e o KDE Connect no Debian sem preferência, o leitor
+  de documentação do TeX, o visualizador do ImageMagick, o mpv e
+  ferramentas de GPS no Arch). Foi ao Brahm como decisão.
+
+### D-051: sem os pacotes recomendados (2026-12-11)
+
+**Decisão.** Do Brahm, no cartão de decisão: o `bora` instala sem os
+recomendados (`--no-install-recommends` no apt,
+`install_weak_deps=False` no dnf).
+
+**Por quê.** A máquina virtual mostrou que os recomendados trazem
+aplicativos que a revisão não mostra, pesam no disco e enchem o menu.
+
+**Consequências.** Um aplicativo que precise de um recomendado para
+funcionar aparece na máquina virtual, e o pacote entra no rolê pelo nome.
+
+**Resultado.** Com a D-051, Debian, Fedora, Arch e Ubuntu 26.04 passaram
+na máquina virtual, e os aplicativos que a revisão não mostrava sumiram do
+Debian. No Ubuntu 24.04 o Celluloid caiu ao abrir. Os drivers do Mesa e os de
+VA-API e VDPAU no desktop do teste não resolveram. O gdb mostrou a queda
+dentro da libva-wayland (vaInitialize), chamada pela libmpv ao criar o
+contexto de vídeo numa sessão Wayland sem GPU. Num contêiner o Celluloid
+cai igual com e sem os recomendados, então a D-051 não parece ser a causa.
+O teste continua instalando os drivers de vídeo, como um desktop de
+verdade, e o caso ficou na B-015, para a P2.
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)
