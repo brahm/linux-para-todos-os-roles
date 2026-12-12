@@ -5,7 +5,7 @@
 # Instala o bora, a ferramenta de terminal do Linux para todos os rolês
 # (F-024). Uso:
 #
-#   curl -fsSL https://raw.githubusercontent.com/brahm/linux-para-todos-os-roles/main/instalar.sh | sudo sh
+#   curl -fsSL https://raw.githubusercontent.com/brahm/linux-para-todos-os-roles/main/install/instalar.sh | sudo sh
 #
 # Para uma versão certa, como a de teste:
 #

@@ -14,6 +14,8 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
+* Changed: O script de instalação foi para `install/instalar.sh`, e o
+  endereço do `curl` mudou junto. (#17)
 * Fixed: O `bora atualizar` funciona numa conexão lenta: o download só
   para quando fica parado. (#17)
 * Fixed: O `curl` que o `bora` instala no Debian e no Ubuntu vem com os

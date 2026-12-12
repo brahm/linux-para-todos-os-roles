@@ -24,9 +24,9 @@ scripts de conferência e o painel as leem: `Current` (em vigor), `Current
 
 | Id | Data | Decisão | Status |
 | --- | --- | --- | --- |
+| D-055 | 2026-12-12 | O script de instalação fica em `install/instalar.sh`, e não na raiz. O resto da D-052 continua: o workflow que publica as versões (`versao.yml`) nasce na P2, para a versão de teste, e a C-020 é conferida com a versão publicada na P3. | Current |
 | D-054 | 2026-12-12 | No GNOME do Ubuntu 24.04, o Pronto para estudar instala o VLC no lugar do Celluloid, que cai às vezes ao abrir numa sessão sem placa de vídeo (B-015). | Current |
 | D-053 | 2026-12-12 | No Arch, o `bora` não sincroniza a base do pacman nem atualiza o sistema. Se a instalação falha, o erro pede para a pessoa rodar `sudo pacman -Syu` e o `bora` de novo. | Current |
-| D-052 | 2026-12-12 | O workflow que publica as versões (`versao.yml`) nasce na P2, junto do script de instalação, para a versão de teste da D-036 e da D-048; a C-020 fica parcial e é conferida com a versão publicada na P3. O script fica na raiz, como `instalar.sh`. | Current (assumed, not contested) |
 | D-051 | 2026-12-11 | O `bora` instala os pacotes de um rolê sem os recomendados: `--no-install-recommends` no apt e `install_weak_deps=False` no dnf. | Current |
 | D-050 | 2026-12-10 | O Pronto para estudar supõe um ambiente gráfico já instalado e instala só dos repositórios oficiais, sem Flatpak no MVP. Uma função que não está nos repositórios das quatro distros fica inteira fora do MVP. A única configuração é o PDF abrir no leitor instalado. Requisito: 4 GB de memória. | Current |
 | D-049 | 2026-12-10 | Um passo do rolê pode ter `quando`, com os desktops (`gnome`, `plasma`, `outro`) e as distros em que vale. O `bora` acha o desktop pelas sessões instaladas, pergunta se a pessoa prefere aplicativos feitos para ele e tira do rolê os passos que não valem antes da revisão. | Current |
@@ -82,4 +82,5 @@ scripts de conferência e o painel as leem: `Current` (em vigor), `Current
 
 | Id | Data | Decisão | Status |
 | --- | --- | --- | --- |
+| D-052 | 2026-12-12 | O workflow que publica as versões (`versao.yml`) nasce na P2, junto do script de instalação, para a versão de teste da D-036 e da D-048; a C-020 fica parcial e é conferida com a versão publicada na P3. O script fica na raiz, como `instalar.sh`. | Replaced by D-055 |
 | D-023 | 2026-12-02 | O MVP é validado primeiro no Ubuntu LTS e no Debian estável, em computadores x86_64. As outras distros entram depois, na fase de mais rolês. | Replaced by D-032 |

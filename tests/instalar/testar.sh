@@ -16,7 +16,7 @@ falhas=0
 espera() {
     codigo=$1 trecho=$2
     shift 2
-    saida=$(env "$@" sh "$raiz/instalar.sh" 2>&1 </dev/null) && obtido=0 || obtido=$?
+    saida=$(env "$@" sh "$raiz/install/instalar.sh" 2>&1 </dev/null) && obtido=0 || obtido=$?
     if [ "$obtido" = "$codigo" ] && printf '%s' "$saida" | grep -qF -- "$trecho"; then
         echo "ok: $* -> $trecho"
     else

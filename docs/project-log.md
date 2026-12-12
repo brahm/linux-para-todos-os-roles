@@ -502,6 +502,10 @@ O Project Kit está na 1.28.3, e o projeto na 1.23.2. Trazer as mudanças
 é um trabalho do tamanho de um pull request, e foi para o começo da P3
 (B-016), antes da auditoria padrão, que deve rodar com as regras novas.
 
+Depois de ler a explicação da D-052, o Brahm pediu o script numa pasta
+`install` (D-055): ele passou para `install/instalar.sh`, no mesmo pull
+request.
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)
@@ -708,6 +712,18 @@ que ninguém testou naquela distro.
 
 **Consequências.** Na P1 e na P2, quem usa outra distro recebe a
 mensagem com as distros validadas. A P5 troca a recusa pelo ajuste.
+
+### D-055: o script de instalação em `install/` (2026-12-12)
+
+**Decisão.** O Brahm pediu o script numa pasta chamada `install`, e ele
+passou a `install/instalar.sh`. A D-052, assumida, o punha na raiz para a
+linha do `curl` ficar curta; a parte dela sobre o workflow de versões
+nascer na P2 continua.
+
+**Consequências.** O endereço do `curl` ganhou `install/` no site, no
+manual, na especificação F-024 e nas notas de cada versão publicada. O
+endereço antigo deixa de existir quando o #17 entrar na `main`; até
+agora só a versão de teste foi instalada por ele.
 
 ### D-050: o que entra no Pronto para estudar (2026-12-10)
 

@@ -579,7 +579,7 @@ mod testes {
     #[test]
     fn f024_o_cosign_do_instalador_e_o_mesmo_da_atualizacao() {
         // Subir o cosign é trocar a versão e a soma nos dois lugares.
-        let script = include_str!("../instalar.sh");
+        let script = include_str!("../install/instalar.sh");
         assert!(script.contains(&format!("\ncosign_versao={COSIGN_VERSAO}\n")));
         assert!(script.contains(&format!("\ncosign_sha256={COSIGN_SHA256}\n")));
     }
