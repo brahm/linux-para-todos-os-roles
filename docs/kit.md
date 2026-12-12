@@ -458,35 +458,3 @@ project marked `proposed` in [lessons.md](lessons.md) the other way. It
 runs when the maker says the template changed and when a phase closes.
 The copy brings the template's `docs/kit.md`, and with it its kit
 version.
-
-### What this project fitted in the kit's files
-
-`scripts/update-kit.py` copies the kit's files over this project's, and
-keeps only the `project` block of `AGENTS.md`, the lines added to
-`.github/CODEOWNERS` and the files the kit gives once. This project
-fitted some of the kit's files, and an update brings the template's text
-back over them. After each update, merge them by hand with the template
-of the old version and the new one (`git merge-file`), keeping:
-
-- every action pinned by the SHA of its commit (D-010), in `checks.yml`
-  and `review.yml`; `scripts/conferir-workflows.py` fails until it is so;
-- in `review.yml`, the step that fails a pull request whose base is not
-  the default branch (S-012), the rules read from the base branch under
-  `.review/base/` (B-007), `python3 -I`, and no `ocr` from npm (D-056);
-- in `checks.yml`, the condition on the author of the pull request, not
-  `github.actor`, `persist-credentials: false`, and the timeouts;
-- in `scripts/setup-github.sh`, the second ruleset whose checks come
-  from GitHub Actions with no bypass, and no `ci_review_on` (D-030);
-- the narrower permissions of `.claude/settings.json`;
-- `open-code-review` and `close-task-set` asking a review of every
-  change (D-030);
-- the pages of `docs` that the project wrote in Portuguese or fitted:
-  `README.md`, the index of `brain/README.md`, the publication of the
-  dashboard by `site.yml` in `dashboard/README.md` (D-022, so the kit's
-  `dashboard.yml` is deleted again), and the link to `#comentários` in
-  `writing-style.md`.
-
-The checks of the bora, the workflows and the site live in
-`scripts/project-checks.sh` and `.github/workflows/project.yml`, which
-the update does not touch. Their job names are the required checks of
-`main`.

@@ -27,32 +27,34 @@ mudança, rode o `scripts/check-all.sh` uma vez.
 
 ## O que uma mudança precisa ter
 
-1. **Uma linha para apontar.** Todo trabalho pertence a uma linha do
+1. Todo trabalho pertence a uma linha do
    [inventário](docs/inventory/README.md). Cite as linhas no pull request
    e nos testes.
-2. **O comportamento escrito.** O que nenhuma referência define ganha
+2. O que nenhuma referência define ganha
    critérios de aceitação numa página de [docs/specs](docs/specs/README.md),
    escrita antes do código.
-3. **Testes.** A lógica tem testes de unidade, no módulo dela. O que o
+3. A lógica tem testes de unidade, no módulo dela. O que o
    `bora` mostra a uma pessoa é testado pelo binário, em `tests/`. Um rolê
    é testado numa máquina limpa da distro
    ([docs/verification.md](docs/verification.md)). Cada critério de
    aceitação tem um teste que o cita.
-4. **A arquitetura e os padrões respeitados.** Veja
+4. A mudança respeita a arquitetura e os padrões de
    [docs/architecture.md](docs/architecture.md) e
-   [docs/engineering.md](docs/engineering.md), que também traz a lista
+   [docs/engineering.md](docs/engineering.md). Essa página também traz a lista
    para revisar uma mudança antes de mandar. Mudou uma parte? O diagrama
    muda junto.
-5. **Extensões documentadas.** O que estende um padrão (um formato, um
+5. O que estende um padrão (um formato, um
    protocolo) é documentado na mesma mudança.
-6. **Nada largado em silêncio.** O que você pretendia fazer e não fez
+6. O que você pretendia fazer e não fez
    ganha uma linha em [docs/backlog/deferred.tsv](docs/backlog/README.md)
    no mesmo pull request.
-7. **Licenças.** Todo arquivo tem um cabeçalho SPDX ou é coberto pelo
+7. Todo arquivo tem um cabeçalho SPDX ou é coberto pelo
    `REUSE.toml`. Nada cuja licença proíba entra no repositório.
-8. **Actions fixadas.** Toda action de um workflow é fixada pelo SHA do
+8. Toda action de um workflow é fixada pelo SHA do
    commit, com a versão num comentário ao lado. O CI barra a que não
    estiver.
+
+<a id="comments"></a>
 
 ## Comentários
 

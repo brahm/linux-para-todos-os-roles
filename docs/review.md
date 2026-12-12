@@ -66,7 +66,7 @@ never wrong, and when the maker asks for one it is done.
    authority, writing for the wrong reader); each `prose: ok` exception
    whose reason does not hold; a
    file or public item the change adds without the header or contract of
-   [CONTRIBUTING.md](../CONTRIBUTING.md#comentários), a comment that repeats
+   [CONTRIBUTING.md](../CONTRIBUTING.md#comments), a comment that repeats
    the code, or one the change made false. A low `documentation` finding,
    never a block.
 

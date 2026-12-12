@@ -89,7 +89,7 @@ A numbered step is one action, in the imperative, in the active voice, in
 
 | Text | Form |
 | --- | --- |
-| Code comment | By [CONTRIBUTING.md](../CONTRIBUTING.md#comentários): a short header per file, a short contract per public item, inside a body only the why. |
+| Code comment | By [CONTRIBUTING.md](../CONTRIBUTING.md#comments): a short header per file, a short contract per public item, inside a body only the why. |
 | Commit message | Imperative subject of at most 72 characters, then what changed and why. |
 | Pull request | What it does, the rows it covers, how it was tested, and what it left undone and where it went. It holds the HISTORY line and the project log entry as they are written. |
 | HISTORY line | `Added:`, `Changed:`, `Fixed:` or `Removed:`, one change in plain words for a visitor, with the pull request. |

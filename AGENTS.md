@@ -136,8 +136,6 @@ alvo estão em [docs/goals.md](docs/goals.md).
 - Numa sessão na nuvem, compare o clone com o GitHub antes de tudo
   (`git ls-remote origin`): um clone guardado de um repositório que foi
   apagado e criado de novo não é o projeto (L-001).
-- Os comentários seguem o [CONTRIBUTING.md](CONTRIBUTING.md#comentários),
-  que é a versão do projeto da seção "Comments" da regra 9.
 - Todo conjunto de tarefas passa pelo `open-code-review` e pelo
   `security-review` antes do pull request, qualquer que seja o tamanho da
   mudança (D-030): o `ci_review` do `docs/review.toml` fica `false`, e a
