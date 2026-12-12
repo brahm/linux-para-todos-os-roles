@@ -17,7 +17,7 @@ report needs (the id, the phase, the reason), never a sentence for it:
   defer   a row of docs/backlog/deferred.tsv, `open`, left by this set of
           tasks; the phase it came from is the phase in progress.
   decide  a row at the top of "Current" in docs/decisions.md, dated today;
-          --assumed for what the owner left open (rule 3 of AGENTS.md);
+          --assumed for what the maker left open (rule 2 of AGENTS.md);
           --replaces moves the old decision to "Replaced", never erased.
           Its reason and consequences still go to the project log.
   lesson  a row of docs/lessons.md: what went wrong, the cause, the guard
@@ -26,9 +26,10 @@ report needs (the id, the phase, the reason), never a sentence for it:
           whether each points to its evidence (scripts/check-evidence.py).
 
 The scripts, by short name: status, brain, dashboard, backlog
-(check-backlog.py), docs (check-docs.py), evidence (check-evidence.py),
-records (check-records.py), check (check-all.sh), review, security,
-sessions, ponytail, graph (code-graph.sh).
+(check-backlog.py), docs (check-docs.py), prose (check-prose.py),
+evidence (check-evidence.py), records (records.py), check (check-all.sh),
+review, security,
+sessions, ponytail, graph (code-graph.sh), update (update-kit.py).
 """
 import argparse
 import pathlib
@@ -44,9 +45,9 @@ LESSONS = ROOT / 'docs' / 'lessons.md'
 INVENTORY = ROOT / 'docs' / 'inventory'
 PHASES = ROOT / 'docs' / 'dashboard' / 'phases.tsv'
 SCRIPTS = {'status': 'status.py', 'brain': 'brain.py', 'dashboard': 'dashboard.py', 'backlog': 'check-backlog.py',
-           'docs': 'check-docs.py', 'evidence': 'check-evidence.py', 'records': 'check-records.py',
+           'docs': 'check-docs.py', 'prose': 'check-prose.py', 'evidence': 'check-evidence.py', 'records': 'records.py',
            'check': 'check-all.sh', 'review': 'review.py', 'security': 'security.py', 'sessions': 'sessions.py',
-           'ponytail': 'ponytail.py', 'graph': 'code-graph.sh'}
+           'ponytail': 'ponytail.py', 'graph': 'code-graph.sh', 'update': 'update-kit.py'}
 ASSUMED = 'Current (assumed, not contested)'
 
 
@@ -117,6 +118,9 @@ def defer(args):
         sys.exit(f'kit.py: the row was not kept, check-backlog.py refused it:\n{check.stdout}{check.stderr}')
     print(f'{row_id}\tphase {to}\trows {rows}\treason: {reason}')
     print(f'In the report, on a line of its own: the item, {row_id}, the phase {to} and the reason.')
+    print(f'A note left in the code cites the row, {row_id}, in parentheses after its marker '
+          '(scripts/check-backlog.py). When the row is finished, set it done with closed_by the commit or '
+          'pull request, and remove its notes in the same change.')
 
 
 def table_rows(text, section):
@@ -151,7 +155,9 @@ def decide(args):
     print(f'{row_id}\t{status}' + (f'\treplaces {args.replaces}' if args.replaces else ''))
     print('Next: its entry in docs/project-log.md (Decision, Why, What followed, Consequences)'
           + (', and a paragraph in "What changed direction"' if args.replaces else '')
-          + ('; list it in the report as assumed.' if args.assumed else '.'))
+          + ('; list it in the report as assumed.' if args.assumed else
+             '; update the pages it changes (goals, roadmap, engineering, specs, inventory and backlog rows);'
+             ' if it changes the scope, scripts/dashboard.py --scope WHAT --decision ' + row_id + ' --days N.'))
 
 
 def lesson(args):
@@ -163,6 +169,9 @@ def lesson(args):
     text = text[:end] + f'| {row_id} | {today()} | {" | ".join(cells)} | {args.status} |\n' + text[end:]
     LESSONS.write_text(text, encoding='utf-8')
     print(f'{row_id}\t{args.status}\tguard: {cells[2]}')
+    print('Next: show that the guard catches the old mistake, in the same change (a check goes in '
+          'scripts/project-checks.sh, a rule in the project block of AGENTS.md); --status proposed if it '
+          'would help any project; one line in the report: what went wrong and what now prevents it.')
 
 
 def done(args):

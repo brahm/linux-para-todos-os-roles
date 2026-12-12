@@ -1,7 +1,7 @@
 # Engineering standards
 
 The defaults of design, code, tests and safety in Linux para todos os rolês. They
-answer the questions the owner should not have to answer again in every
+answer the questions the maker should not have to answer again in every
 task. An agent applies them without being told; where a task needs
 something else, that is written in its [specification](specs/README.md).
 Changing a default of this page is a [decision](decisions.md).
@@ -13,24 +13,24 @@ added under [The technology of this project](#the-technology-of-this-project).
 
 ## Design
 
-1. **The smallest complete change.** Climb the ladder of
-   [AGENTS.md](../AGENTS.md#how-the-code-is-written) and stop at the first
+1. The smallest complete change. Climb the ladder of
+   [docs/guided.md](guided.md#how-the-code-is-written) and stop at the first
    rung that holds: not needed, already in the code, the standard library
    or the platform, an installed dependency, one line, and only then the
    minimum that works. No option, layer or parameter for a need nobody
    has stated; wait for the third similar case before an abstraction.
-2. **Logic apart from input and output.** The rules of the domain are
+2. Logic apart from input and output. The rules of the domain are
    plain functions and types that touch no file, network, clock or
    screen. A thin outer layer reads, calls them and writes. The logic is
    then tested without setting anything up.
-3. **Dependencies point inwards.** The outer parts know the inner ones,
+3. Dependencies point inwards. The outer parts know the inner ones,
    never the reverse, by the boundaries of
    [architecture.md](architecture.md). What varies or cannot be
    controlled in a test (time, randomness, the network, the file system,
    a vendor) comes in through an interface.
-4. **Check data once, at the edge.** Turn untrusted input into a type
+4. Check data once, at the edge. Turn untrusted input into a type
    that cannot hold an invalid value, and let the inner code rely on it.
-5. **One source for each fact.** A value, a rule or a sentence of
+5. One source for each fact. A value, a rule or a sentence of
    documentation lives in one place, and the rest is derived or links to
    it.
 6. **A named pattern only when it removes a problem you already have**,
@@ -102,7 +102,7 @@ added under [The technology of this project](#the-technology-of-this-project).
 - The program asks for the least access it needs, and keeps the least
   personal data it can. Personal data is not written to logs.
 - Sending data to another service, collecting usage data and adding a
-  login are decisions of the owner.
+  login are decisions of the maker.
 
 ## Dependencies
 
@@ -167,7 +167,7 @@ not instead of it.
 O título desta seção fica em inglês porque outras páginas apontam para
 ele. O conteúdo é do projeto, e por isso está em português (D-021).
 
-**O `bora`.** Rust, edição 2024, na versão que o `rust-toolchain.toml`
+O `bora`: Rust, edição 2024, na versão que o `rust-toolchain.toml`
 fixa (1.97.0 em 2026-12-02). O pacote fica na raiz do repositório:
 `Cargo.toml`, o código em `src/` e os testes do binário em `tests/`. O
 `Cargo.lock` é versionado.
@@ -202,13 +202,13 @@ Os costumes do código:
 - O nome de um teste começa com a linha do inventário que ele confere:
   `f002_le_o_os_release_do_ubuntu`.
 
-**Os scripts.** Python 3.11 ou mais novo, só com a biblioteca padrão. A
+Os scripts: Python 3.11 ou mais novo, só com a biblioteca padrão. A
 única exceção é o PyYAML, usado por `scripts/conferir-workflows.py`, que o
 CI instala com a versão e a soma de verificação de
 `scripts/requisitos-ci.txt`. Os testes dos scripts do projeto ficam em
 `scripts/testes/` e rodam com `python3 -m unittest discover -s scripts/testes`.
 
-**O site.** HTML e CSS escritos à mão em `site/`, sem JavaScript e sem
+O site: HTML e CSS escritos à mão em `site/`, sem JavaScript e sem
 gerador. O `site/montar.sh` copia as páginas e as imagens de `marca/` para
 `_site/`, gera o painel em `_site/painel/` e confere os links. A política
 de segurança de conteúdo das páginas só aceita imagens e estilos do
@@ -216,7 +216,7 @@ próprio site. Em P8 o site ganha um script pequeno, servido por ele
 mesmo, para trocar o tema e lembrar a escolha (D-034, S-025), e a
 política passa a aceitar esse arquivo e mais nenhum.
 
-**Os workflows.** Toda action é fixada pelo SHA do commit, com a versão
+Os workflows: Toda action é fixada pelo SHA do commit, com a versão
 num comentário ao lado (D-010), e cada job pede só as permissões de que
 precisa. A `actions/checkout` precisa ser a 6.0.3 ou mais nova, porque
 este repositório usa SHA-256 ([nota do cérebro](brain/github.md)).

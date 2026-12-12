@@ -5,7 +5,7 @@ ser lida sozinha: o que foi feito, cada decisão com o motivo, e ao que
 cada decisão levou. É a forma longa de [decisions.md](decisions.md), que
 guarda uma linha por decisão, e a fonte para textos sobre o projeto.
 
-**Este documento é vivo.** Quem fecha um conjunto de tarefas acrescenta
+Este documento é vivo: Quem fecha um conjunto de tarefas acrescenta
 uma entrada na [linha do tempo](#linha-do-tempo) e, quando uma decisão foi
 tomada ou substituída, nas
 [decisões](#decisões-com-os-motivos-e-as-consequências). Veja
@@ -378,17 +378,17 @@ numa sessão Wayland sem tela e desfaz.
 
 ### D-051: sem os pacotes recomendados (2026-12-11)
 
-**Decisão.** Do Brahm, no cartão de decisão: o `bora` instala sem os
+Decisão: Do Brahm, no cartão de decisão: o `bora` instala sem os
 recomendados (`--no-install-recommends` no apt,
 `install_weak_deps=False` no dnf).
 
-**Por quê.** A máquina virtual mostrou que os recomendados trazem
+Por quê: A máquina virtual mostrou que os recomendados trazem
 aplicativos que a revisão não mostra, pesam no disco e enchem o menu.
 
-**Consequências.** Um aplicativo que precise de um recomendado para
+Consequências: Um aplicativo que precise de um recomendado para
 funcionar aparece na máquina virtual, e o pacote entra no rolê pelo nome.
 
-**Resultado.** Com a D-051, Debian, Fedora, Arch e Ubuntu 26.04 passaram
+Resultado: Com a D-051, Debian, Fedora, Arch e Ubuntu 26.04 passaram
 na máquina virtual, e os aplicativos que a revisão não mostrava sumiram do
 Debian. No Ubuntu 24.04 o Celluloid caiu ao abrir. Os drivers do Mesa e os de
 VA-API e VDPAU no desktop do teste não resolveram. O gdb mostrou a queda
@@ -411,7 +411,7 @@ pela soma e apagado no fim (D-036, D-047), e só então troca o
   teste da D-036 precisa dele; a C-020 fica parcial até a P3.
 - O binário sai estático para x86_64 (musl); a compilação foi conferida
   nesta sessão.
-- Ficou para a tag de teste: a instalação de ponta a ponta, que só roda
+- Ficou para a tag de teste: a instalação completa, que só roda
   com uma versão publicada. O Brahm empurra a tag `v0.1.0-teste.1` depois
   do merge (D-048).
 - O `cosign` tem uns 140 MB. É o custo da D-047 a cada instalação.
@@ -437,7 +437,7 @@ F-026](specs/F-025-atualizacao.md)). Ele faz as mesmas conferências do
 - Assumido: a fronteira 5 da arquitetura passa a dizer que o `cosign`,
   rodado pela `atualizacao`, busca sozinho a raiz de confiança do Sigstore,
   como a D-047 já previa.
-- Ficou para a tag de teste: a troca de ponta a ponta, no `versao.yml`.
+- Ficou para a tag de teste: a troca completa, no `versao.yml`.
 - Em 2026-12-12 o Brahm empurrou a tag `v0.1.0-teste.1`. O workflow
   publicou a pré-versão; numa máquina limpa, o `instalar.sh` conferiu a
   soma e a atestação e instalou, e o `bora atualizar` trocou o binário
@@ -446,7 +446,7 @@ F-026](specs/F-025-atualizacao.md)). Ele faz as mesmas conferências do
 ### 2026-12-12: o catálogo e a página do rolê no site
 
 O Brahm fez o merge do #14 e empurrou a tag `v0.1.0-teste.1`, que passou
-de ponta a ponta (veja a entrada do #14). Este pull request (#15) traz
+completa (veja a entrada do #14). Este pull request (#15) traz
 o catálogo de rolês no site (S-010), a página do Pronto para estudar
 (S-011) e o manual atualizado (S-012), com a instalação pelo script, o
 `bora atualizar` e as distros validadas.
@@ -544,7 +544,7 @@ request (a entrada seguinte).
 O Brahm pediu para começar a P3. Antes da auditoria padrão, o primeiro
 pull request (#18) fecha o que a fase herdou:
 
-- **B-016:** o kit de agentes na 1.28.3 (a entrada acima).
+- B-016: o kit de agentes na 1.28.3 (a entrada acima).
 - **A conferência nova de evidências** pede que cada critério de aceite
   de um item pronto seja citado num teste. Quatro itens da P2 falhavam.
   O modo automático bloqueou uma mudança no script da conferência, e o
@@ -556,14 +556,14 @@ pull request (#18) fecha o que a fase herdou:
   `install/conferir-tag.sh`, que tira do `versao.yml` a conferência da
   tag para ela ter teste. Os testes da máquina virtual e do contêiner
   passaram a citar os critérios do C-011 e do R-001.
-- **B-017:** os três ramos do `cli.rs` têm teste. O root e as sessões de
+- B-017: os três ramos do `cli.rs` têm teste. O root e as sessões de
   desktop entram como parâmetro no `aplicar`, e a recusa de arquitetura
   e o aviso do `conferir` viraram funções pequenas.
-- **B-007:** a revisão automática lê as regras da branch base (copiadas
+- B-007: a revisão automática lê as regras da branch base (copiadas
   em `.review/base/`), e não as do pull request, e roda o Python com
   `-I`. O `python3 -c` rodava com a pasta do pull request no caminho dos
   módulos. Quando ela passa sem revisar, o resumo da verificação diz.
-- **B-003 (D-056):** o Brahm escolheu tirar o `ocr`. O passo do npm saiu
+- B-003 (D-056): o Brahm escolheu tirar o `ocr`. O passo do npm saiu
   do job que depois recebe o token da revisão, e os arquivos são
   escolhidos pelo git.
 
@@ -579,15 +579,15 @@ relatório completo está numa página privada, linkada no `audits.tsv`.
 Nenhum achado confirmado. Ficaram três pistas, cada uma dependendo de um
 fato fora do código:
 
-- **`S-013`:** os comandos de conferir de um rolê rodavam com o usuário
+- `S-013`: os comandos de conferir de um rolê rodavam com o usuário
   trocado, mas no terminal do bora root. Onde o kernel deixa usar o
   TIOCSTI, eles podiam digitar no bora ou no shell root. Agora rodam numa
   sessão nova pelo `setsid` do util-linux, porque o `unsafe` proibido
   deixa de fora o `setsid()` no próprio processo. Tem teste.
-- **`S-012`:** a revisão automática julgava o pull request contra a base
+- `S-012`: a revisão automática julgava o pull request contra a base
   escolhida por quem o abriu, e trocar a base para a main não roda a
   revisão de novo. Agora ela falha quando a base não é a main.
-- **`S-014`:** qualquer tag `v*` publica uma versão atestada que o `bora
+- `S-014`: qualquer tag `v*` publica uma versão atestada que o `bora
   atualizar` aceita, e o repositório não tem regra para tags. Mudar o
   workflow não resolve, porque ele roda a partir do commit da tag. Hoje só
   o Brahm escreve no repositório; a correção é uma regra de tags no
@@ -623,6 +623,14 @@ A P3 levou um dia, contra os dois da estimativa. A estimativa total fica
 em 39 dias. Não há decisão assumida esperando o Brahm nem lição aberta.
 O kit foi atualizado no começo da fase (1.28.3).
 
+Daqui para a frente, cada entrada da linha do tempo é o título e a
+descrição de um pull request, como entraram na `main` com squash, da
+mais nova para a mais velha. O `scripts/records.py` as escreve entre as
+marcas abaixo; o que está acima delas foi escrito à mão até o #20.
+
+<!-- records: begin, after 3ce3078 -->
+<!-- records: end -->
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)
@@ -630,44 +638,44 @@ O kit foi atualizado no começo da fase (1.28.3).
 Todas vêm do briefing do Brahm e estão em vigor. Os motivos, nas palavras
 dele onde elas existem:
 
-- **O alvo e o MVP (D-001, D-002).** O `bora` aplica, ou ajusta e aplica,
+- O alvo e o MVP (D-001, D-002): O `bora` aplica, ou ajusta e aplica,
   rolês reversíveis. O primeiro rolê, "Pronto para estudar", é o MVP.
-  **O que veio depois:** o roteiro põe o motor das três operações (P1)
+  O que veio depois: o roteiro põe o motor das três operações (P1)
   antes do primeiro rolê (P2).
-- **O inventário (D-003).** O `bora` "faz e registra o inventário completo
-  do computador". **O que veio depois:** o MVP usa só uma fatia dele, e o
+- O inventário (D-003): O `bora` "faz e registra o inventário completo
+  do computador". O que veio depois: o MVP usa só uma fatia dele, e o
   inventário completo ficou para P4, antes do ajuste com IA, que é quem
   precisa dele.
-- **O catálogo (D-004).** O `bora` baixa a lista do repositório oficial,
+- O catálogo (D-004): O `bora` baixa a lista do repositório oficial,
   mostra as descrições e baixa o rolê pedido.
-- **O ajuste com IA (D-005, D-006).** Quando o rolê não foi validado para
+- O ajuste com IA (D-005, D-006): Quando o rolê não foi validado para
   a máquina, o `bora` gera um prompt, e a resposta ajusta o rolê
   localmente. O prompt chega à IA pelo MCP do próprio `bora` ou por
-  copiar e colar. **O que veio depois:** as fases P5 e P6, e a decisão
+  copiar e colar. O que veio depois: as fases P5 e P6, e a decisão
   assumida D-025 sobre como tratar a resposta.
-- **O site (D-007, D-008, D-009).** No GitHub Pages, mantido pelo GitHub
+- O site (D-007, D-008, D-009): No GitHub Pages, mantido pelo GitHub
   Actions, com "linguagem clara, objetiva e didática, sempre com bom
   humor", seguindo a marca da pasta local do projeto.
-- **Segurança desde o início (D-010).** "Nada de root escrevendo na pasta
+- Segurança desde o início (D-010): "Nada de root escrevendo na pasta
   pessoal sem checar links simbólicos, agentes de IA rodando numa caixa de
   areia, actions fixadas por SHA e releases com atestação de origem."
-  **O que veio depois:** as fronteiras 4 e 6 da arquitetura, a conferência
+  O que veio depois: as fronteiras 4 e 6 da arquitetura, a conferência
   das actions no CI e as duas fases de auditoria (D-024).
-- **A licença (D-011).** 0BSD.
-- **As regras permanentes (D-012 a D-019).** Versões em 0.x até o Brahm
+- A licença (D-011): 0BSD.
+- As regras permanentes (D-012 a D-019): Versões em 0.x até o Brahm
   decidir; nada de interface gráfica; o README só com o projeto, o status,
   como compilar e como contribuir; código comentado; o diagrama de
   arquitetura em documento próprio; o Project Kit desde o primeiro commit;
   o CI validando o YAML dos workflows e a `main` só pelo CI; tudo em
-  português do Brasil. **O que veio depois:** elas estão no começo do
+  português do Brasil. O que veio depois: elas estão no começo do
   [AGENTS.md](../AGENTS.md), para todo agente ler antes de mudar algo.
-- **A `main` nasce com o kit (D-020).** O repositório novo estava vazio, e
+- A `main` nasce com o kit (D-020): O repositório novo estava vazio, e
   um pull request precisa de uma base. O Brahm aprovou criar a `main` com
   o primeiro commit do kit e mandar todo o resto por pull request.
 
 ### D-031 a D-034: os ajustes do Brahm no roteiro (2026-12-02)
 
-**Decisão.** O Brahm leu o roteiro e escreveu, fase por fase:
+Decisão: O Brahm leu o roteiro e escreveu, fase por fase:
 
 - P1: "adicionar a esta fase as definições do esquema de um rolê para que
   eles sejam criados e ou adaptados pelo próprio bora" (D-031).
@@ -681,14 +689,14 @@ dele onde elas existem:
 
 As outras fases ficaram como estavam.
 
-**Por quê.** Os pedidos vieram sem os motivos.
+Por quê: Os pedidos vieram sem os motivos.
 
-**O que veio depois.** Nove linhas novas no inventário. P1 passou a ter 9
+O que veio depois: Nove linhas novas no inventário. P1 passou a ter 9
 linhas e 5 dias, P2 tem 18 e 10, P5 tem 5 e 6, P8 tem 6 e 6. A D-032
 substituiu a D-023. A arquitetura ganhou a parte `atualizacao` e o script
 de instalação. O texto do roteiro na página inicial do site acompanhou.
 
-**Consequências.** A estimativa foi de 41 para 49 dias. O formato do rolê
+Consequências: A estimativa foi de 41 para 49 dias. O formato do rolê
 precisa servir para o apt, o dnf e o pacman desde a primeira versão, o
 que pesa na especificação de P1. O CI de P2 testa o rolê em quatro
 distros. Em P8 o site ganha o primeiro script, e a política de segurança
@@ -698,37 +706,37 @@ instalação: essa leitura é do agente, e o Brahm pode corrigir.
 
 ### D-035: o MVP continua em x86_64 (2026-12-02, assumida)
 
-**Decisão.** As quatro distros do MVP são validadas em computadores
+Decisão: As quatro distros do MVP são validadas em computadores
 x86_64.
 
-**Por quê.** A D-023, que foi substituída, dizia x86_64, e o pedido do
+Por quê: A D-023, que foi substituída, dizia x86_64, e o pedido do
 Brahm trocou as distros sem falar da arquitetura. Manter o que já valia
 é a leitura que muda menos.
 
-**O que veio depois.** A página de [verificação](verification.md) cita as
+O que veio depois: A página de [verificação](verification.md) cita as
 duas decisões, a D-032 para as distros e esta para a arquitetura.
 
-**Consequências.** Um computador ARM fica fora do MVP. Entra por uma
+Consequências: Um computador ARM fica fora do MVP. Entra por uma
 decisão nova, e o achado 2 da [auditoria de
 2026-12-02](audits/2026-12-02.md) precisa estar resolvido antes disso.
 
 ### D-036: instalar e atualizar só com a origem conferida (2026-12-02, assumida)
 
-**Decisão.** O script de instalação e a autoatualização só instalam o
+Decisão: O script de instalação e a autoatualização só instalam o
 binário depois de conferir a soma de verificação e a atestação de origem
 da versão. Os dois são construídos e testados em P2, com uma versão de
 teste, e conferidos com a versão publicada em P3.
 
-**Por quê.** O Brahm pediu os dois em P2, e a primeira versão pública só
+Por quê: O Brahm pediu os dois em P2, e a primeira versão pública só
 sai em P3, depois da auditoria (D-024). Um instalador que baixa e roda um
 binário sem conferir de onde ele veio desfaz a atestação de origem que o
 briefing pede (D-010).
 
-**O que veio depois.** As linhas F-024 e F-026 dizem o que conferem, e a
+O que veio depois: As linhas F-024 e F-026 dizem o que conferem, e a
 F-030 lembra de testar os dois com a versão publicada. A fronteira 5 da
 arquitetura passou a citar a atestação.
 
-**Consequências.** Em P2 o projeto precisa publicar uma versão de teste
+Consequências: Em P2 o projeto precisa publicar uma versão de teste
 com atestação, ou simular uma, para testar os dois. Como isso vai ser
 feito é assunto da especificação de P2. Conferir a atestação exige uma
 ferramenta na máquina de quem instala, e qual ferramenta é outra pergunta
@@ -736,46 +744,46 @@ da mesma especificação.
 
 ### D-037: criar um rolê com o `bora` entra em P5 (2026-12-02, assumida)
 
-**Decisão.** P1 entrega o esquema do rolê. Criar um rolê novo com o
+Decisão: P1 entrega o esquema do rolê. Criar um rolê novo com o
 `bora` entra em P5, junto com o ajuste.
 
-**Por quê.** O Brahm pediu o esquema em P1 "para que" os rolês sejam
+Por quê: O Brahm pediu o esquema em P1 "para que" os rolês sejam
 criados e adaptados pelo `bora`, e não disse em que fase a criação
 entra. Criar e ajustar usam o mesmo esquema e a mesma validação, e
 adaptar já é o assunto de P5.
 
-**O que veio depois.** A linha F-054, em P5, e o item 5 do alvo em
+O que veio depois: A linha F-054, em P5, e o item 5 do alvo em
 [goals.md](goals.md).
 
-**Consequências.** O primeiro rolê, em P2, é escrito à mão pelo esquema.
+Consequências: O primeiro rolê, em P2, é escrito à mão pelo esquema.
 Se o Brahm quiser a criação antes disso, a F-054 muda de fase e P1 ou P2
 crescem.
 
 ### D-038: a autoatualização é uma parte nova, `atualizacao` (2026-12-02, assumida)
 
-**Decisão.** A autoatualização é uma parte nova do `bora`, a
+Decisão: A autoatualização é uma parte nova do `bora`, a
 `atualizacao`, que baixa pela parte `catalogo` e escreve pela parte
 `arquivos`.
 
-**Por quê.** A fronteira 5 da arquitetura diz que só o `catalogo` fala
+Por quê: A fronteira 5 da arquitetura diz que só o `catalogo` fala
 com a rede. Pôr a atualização dentro dele juntaria dois trabalhos numa
 parte só, e deixá-la baixar por conta própria quebraria a fronteira, o
 que seria uma decisão do Brahm.
 
-**O que veio depois.** A caixa tracejada no diagrama de
+O que veio depois: A caixa tracejada no diagrama de
 [architecture.md](architecture.md) e a linha da tabela de partes.
 
-**Consequências.** O `catalogo` passa a baixar dois tipos de coisa, rolês
+Consequências: O `catalogo` passa a baixar dois tipos de coisa, rolês
 e versões do `bora`, e a especificação de P2 precisa separar bem os dois.
 
 ### D-039: o manifesto em TOML e o esquema gerado do código (2026-12-09, assumida)
 
-**Decisão.** O manifesto do rolê é um arquivo TOML. O esquema é JSON
+Decisão: O manifesto do rolê é um arquivo TOML. O esquema é JSON
 Schema, gerado dos mesmos tipos em Rust que leem o manifesto. Para isso o
 `bora` ganha as primeiras dependências: serde, toml, schemars,
 serde_json e rustix.
 
-**Por quê.** O Brahm pediu um esquema que o próprio `bora` lê (D-031) e
+Por quê: O Brahm pediu um esquema que o próprio `bora` lê (D-031) e
 não disse o formato. O TOML é o formato de configuração do mundo Rust,
 aceita comentário e texto de várias linhas, e uma pessoa escreve à mão
 sem tropeçar em indentação. O JSON Schema é o padrão que os modelos de IA
@@ -788,94 +796,94 @@ dá, sem `unsafe`, as chamadas do sistema que a proteção contra links
 simbólicos precisa (abrir cada trecho a partir da pasta anterior, com
 `O_NOFOLLOW`).
 
-**O que veio depois.** `src/role.rs`, [a especificação do
+O que veio depois: `src/role.rs`, [a especificação do
 formato](specs/F-010-formato-do-role.md) e
 [o esquema](specs/esquema-do-role.json). O `Cargo.toml` diz o motivo de
 cada dependência.
 
-**Consequências.** O `bora` passa de zero para cerca de trinta pacotes no
+Consequências: O `bora` passa de zero para cerca de trinta pacotes no
 `Cargo.lock`, quase todos do serde e do toml. Cada atualização deles é
 uma mudança própria, com os testes. Um formato novo do manifesto muda o
 `formato` e precisa ler o anterior.
 
 ### D-040: passos de três tipos, que sabem desfazer (2026-12-09, assumida)
 
-**Decisão.** Um rolê é feito de passos de três tipos: pacotes, arquivo e
+Decisão: Um rolê é feito de passos de três tipos: pacotes, arquivo e
 comando. Cada tipo sabe aplicar, conferir e desfazer. O comando é uma
 lista com o programa e os argumentos, nunca uma linha de shell, e traz o
 próprio comando de conferir e o de desfazer.
 
-**Por quê.** D-002 pede três operações, e o desfazer é o que mais pode dar
+Por quê: D-002 pede três operações, e o desfazer é o que mais pode dar
 errado. Com pacotes e arquivos o `bora` sabe sozinho o que desfazer:
 remove só o que instalou e devolve o arquivo que guardou. O comando cobre
 o resto (ligar um serviço, por exemplo) sem um tipo novo para cada caso.
 Sem shell, o que a pessoa revisa é exatamente o que roda.
 
-**O que veio depois.** `src/executor.rs` e
+O que veio depois: `src/executor.rs` e
 [a especificação do motor](specs/F-012-motor-do-role.md).
 
-**Consequências.** Um tipo novo, como um serviço do systemd, entra quando o
+Consequências: Um tipo novo, como um serviço do systemd, entra quando o
 terceiro rolê precisar do mesmo comando. O passo de comando confia no
 autor do rolê para o desfazer certo.
 
 ### D-041: rolê não validado para a distro é recusado até a P5 (2026-12-09, assumida)
 
-**Decisão.** Até o ajuste com IA existir, o `bora` recusa aplicar um rolê
+Decisão: Até o ajuste com IA existir, o `bora` recusa aplicar um rolê
 numa distro que não está na lista das validadas.
 
-**Por quê.** A arquitetura manda o rolê não validado para o ajuste (D-005),
+Por quê: A arquitetura manda o rolê não validado para o ajuste (D-005),
 que só chega na P5. Aplicar mesmo assim seria rodar como root um roteiro
 que ninguém testou naquela distro.
 
-**Consequências.** Na P1 e na P2, quem usa outra distro recebe a
+Consequências: Na P1 e na P2, quem usa outra distro recebe a
 mensagem com as distros validadas. A P5 troca a recusa pelo ajuste.
 
 ### D-055: o script de instalação em `install/` (2026-12-12)
 
-**Decisão.** O Brahm pediu o script numa pasta chamada `install`, e ele
+Decisão: O Brahm pediu o script numa pasta chamada `install`, e ele
 passou a `install/instalar.sh`. A D-052, assumida, o punha na raiz para a
 linha do `curl` ficar curta; a parte dela sobre o workflow de versões
 nascer na P2 continua.
 
-**Consequências.** O endereço do `curl` ganhou `install/` no site, no
+Consequências: O endereço do `curl` ganhou `install/` no site, no
 manual, na especificação F-024 e nas notas de cada versão publicada. O
 endereço antigo deixa de existir quando o #17 entrar na `main`; até
 agora só a versão de teste foi instalada por ele.
 
 ### D-050: o que entra no Pronto para estudar (2026-12-10)
 
-**Decisão.** Do Brahm, em 2026-12-10: o rolê supõe um ambiente gráfico já
+Decisão: Do Brahm, em 2026-12-10: o rolê supõe um ambiente gráfico já
 instalado; só os repositórios oficiais, sem Flatpak no MVP; se uma função
 não está nos repositórios das quatro distros, a função inteira fica fora
 do MVP; a única configuração é o PDF abrir no leitor; 4 GB de memória.
 
-**Por quê.** Um rolê que só funciona em parte das distros quebra a
+Por quê: Um rolê que só funciona em parte das distros quebra a
 promessa de validar cada uma (D-032), e o Flatpak traz outra fonte de
 pacotes para conferir e desfazer.
 
-**Consequências.** Zotero, Z-Anatomy, SimulIDE, GeoGebra, Joplin e Planify
+Consequências: Zotero, Z-Anatomy, SimulIDE, GeoGebra, Joplin e Planify
 ficam fora. Voltam quando o Flatpak entrar. A lista de cada desktop está em
 [R-001](specs/R-001-pronto-para-estudar.md), e o CI confere os nomes.
 
 ### D-049: passos por desktop e por distro (2026-12-10, confirmada)
 
-**Decisão.** Um passo pode ter `quando = { desktop = [...], distros =
+Decisão: Um passo pode ter `quando = { desktop = [...], distros =
 [...] }`. O `bora` acha o GNOME ou o Plasma pelas sessões instaladas,
 pergunta se a pessoa prefere os aplicativos feitos para ele, e o rolê
 perde os passos que não valem antes da revisão.
 
-**Por quê.** O Brahm pediu que o Pronto para estudar pergunte se a pessoa
+Por quê: O Brahm pediu que o Pronto para estudar pergunte se a pessoa
 prefere aplicativos que se integram ao desktop, com GTK4 e libadwaita no
 GNOME, Qt6 no Plasma e os mais populares nos outros casos. A condição por
 distro cobre o que muda entre versões, como o Papers, que não existe no
 Ubuntu 24.04, e o Firefox, que no Debian se chama `firefox-esr`. Tirar
 os passos antes da revisão deixa o executor e o registro como estavam.
 
-**Consequências.** O esquema ganhou `Quando` e `Desktop`. O `conferir`
+Consequências: O esquema ganhou `Quando` e `Desktop`. O `conferir`
 pergunta o desktop de novo, e sem terminal a resposta é não; o atalho
 está marcado no código.
 
-**Confirmação.** O Brahm confirmou em 2026-12-10: "no mvp d-049 vale".
+Confirmação: O Brahm confirmou em 2026-12-10: "no mvp d-049 vale".
 Para quando a regra não servir (outro desktop, outra distro), ele quer
 que o `bora` gere um prompt ou fale com um agente, e que o modelo devolva
 o rolê adaptado no formato do rolê. Isso é o ajuste com IA, já planejado
@@ -884,12 +892,12 @@ confiável (D-025).
 
 ### D-045 a D-048: a rede, o catálogo, o binário e a versão de teste (2026-12-10)
 
-**Decisões.** O agente as propôs no começo da P2, e o Brahm confirmou as
+Decisões: O agente as propôs no começo da P2, e o Brahm confirmou as
 quatro em 2026-12-10. Na D-045 ele acrescentou: "bora precisa verificar
 se o curl está instalado antes e instalar se precisar, e em seguida
 segue executando o comando".
 
-**Por quê.** O `curl` já está em quase toda distro e é o que o script de
+Por quê: O `curl` já está em quase toda distro e é o que o script de
 instalação usa; uma biblioteca de rede e TLS em Rust traria dezenas de
 dependências para um binário que roda como root (D-045). A lista no
 próprio repositório passa pelo mesmo CI e pela mesma revisão que o
@@ -897,23 +905,23 @@ código (D-026, D-046). Um binário estático roda igual nas quatro
 distros, e o `cosign` confere a atestação do GitHub sem pedir login
 (D-047). A tag da versão de teste é um passo que só o Brahm dá (D-048).
 
-**Consequências.** O `bora` ganhou a dependência `sha2`, para a soma
+Consequências: O `bora` ganhou a dependência `sha2`, para a soma
 dos rolês e do binário. Sem `curl` e sem root, o `bora` pede para rodar
 com `sudo`. O `cosign` vira mais uma coisa baixada na instalação, com a
 versão e a soma fixas no script.
 
 ### D-044: o pacote de que outro depende fica, com aviso (2026-12-09)
 
-**Decisão.** O Brahm decidiu: no desfazer, um pacote do qual outro
+Decisão: O Brahm decidiu: no desfazer, um pacote do qual outro
 pacote passou a depender fica instalado, com um aviso, e a pendência fica
 gravada no registro da aplicação. Ele acrescentou que, mais adiante, o
 `bora` pode limpar os pacotes órfãos em lote, quando a pessoa pedir.
 
-**Por quê.** A auditoria do fechamento da P1 mostrou que esse pacote
+Por quê: A auditoria do fechamento da P1 mostrou que esse pacote
 fazia o passo falhar sempre e travava o desfazer desta aplicação e das
 mais antigas, com a edição do registro à mão como única saída.
 
-**Consequências.** O desfazer trata o pacote como já trata um arquivo que
+Consequências: O desfazer trata o pacote como já trata um arquivo que
 mudou depois do rolê (D-042). O pacman ganhou o mesmo ensaio do apt e do
 dnf (`pacman -Rsp`), para separar "alguém depende" de outra falha. A
 limpeza de órfãos em lote virou a B-013, na P9; ela também resolve a
@@ -921,70 +929,70 @@ diferença do apt, que não remove as dependências que o rolê trouxe.
 
 ### D-043: o manual ensina a compilar até existir o script (2026-12-09, assumida)
 
-**Decisão.** Até o script de instalação existir (F-024, P2), o manual
+Decisão: Até o script de instalação existir (F-024, P2), o manual
 ensina a instalar o `bora` compilando o código: as ferramentas de
 compilação da distro, o Rust pelo rustup e o binário copiado para
 `/usr/local/bin` com `install -m 0755`. O manual diz que só o Ubuntu
 24.04 foi testado numa máquina de verdade.
 
-**Por quê.** Não existe versão publicada (F-030, P3), então compilar é o
+Por quê: Não existe versão publicada (F-030, P3), então compilar é o
 único caminho. O rustup lê a versão do Rust no `rust-toolchain.toml`, que
 os pacotes de Rust das distros não garantem. `/usr/local/bin` é onde o
 Linux põe o que a pessoa instala à mão, fora do gerenciador de pacotes.
 
-**Consequências.** No Fedora o `sudo` não procura em `/usr/local/bin`, e
+Consequências: No Fedora o `sudo` não procura em `/usr/local/bin`, e
 o manual ensina `sudo /usr/local/bin/bora`. Quando o script chegar, a
 seção de instalação muda para ele, e a de compilar vai para quem
 contribui.
 
 ### D-042: links, registro e arquivos mudados (2026-12-09, assumida)
 
-**Decisão.** O `bora` recusa link simbólico em toda leitura e escrita que
+Decisão: O `bora` recusa link simbólico em toda leitura e escrita que
 faz em nome de um rolê, e não só dentro da pasta pessoal (D-010). O
 registro das aplicações fica em `/var/lib/bora`, só para o root. O
 desfazer deixa como está um arquivo que mudou depois do rolê, e avisa onde
 ficou a cópia do original.
 
-**Por quê.** Uma regra só é mais fácil de conferir do que duas, e nenhum
+Por quê: Uma regra só é mais fácil de conferir do que duas, e nenhum
 caminho de sistema que um rolê escreve precisa passar por um link.
 `/var/lib` é onde o Linux guarda o estado de um programa, e o registro
 guarda cópias de arquivos da pessoa, por isso fica fechado. Apagar um
 arquivo que alguém editou depois perderia o trabalho dela.
 
-**Consequências.** Uma distro com um link num trecho do sistema, como o
+Consequências: Uma distro com um link num trecho do sistema, como o
 `/home` do Fedora Silverblue, é recusada; o código marca isso como atalho
 deliberado. O registro cresce uma pasta por aplicação.
 
 ### D-030: toda tarefa termina com uma revisão em busca de bugs (2026-12-02)
 
-**Decisão.** O Brahm pediu: "faça um code review em busca de bugs em cada
+Decisão: O Brahm pediu: "faça um code review em busca de bugs em cada
 tarefa, as verificações de segurança e testes devem permanecer".
 
-**Por quê.** O pedido veio sem o motivo. Ele chegou quando a fase P0
+Por quê: O pedido veio sem o motivo. Ele chegou quando a fase P0
 estava para fechar, com o primeiro código do `bora` já na `main`.
 
-**O que veio depois.** A regra entrou nas regras permanentes do
+O que veio depois: A regra entrou nas regras permanentes do
 [AGENTS.md](../AGENTS.md) e nos [objetivos](goals.md). O kit já pedia a
 revisão do agente antes de cada pull request; agora ela roda no fim de
 cada tarefa, no que a tarefa mudou, e o pull request continua tendo a
 dele. A leitura de "cada tarefa" como cada item de trabalho, e não cada
 pull request, é do agente, e o Brahm pode corrigir.
 
-**Consequências.** Um pull request com várias tarefas passa por mais de
+Consequências: Um pull request com várias tarefas passa por mais de
 uma revisão, o que custa tempo e tokens a mais. As conferências de
 segurança (`security-review` em cada conjunto de tarefas, auditoria no
 fim de cada fase) e os testes não mudam.
 
 ### D-029: o painel mostra o custo das sessões (2026-12-02)
 
-**Decisão.** O Brahm pediu `show_cost = true` no `config.toml` do painel.
+Decisão: O Brahm pediu `show_cost = true` no `config.toml` do painel.
 A seção "Como o agente trabalhou" passa a mostrar quanto os tokens de cada
 sessão custariam a preço de API.
 
-**Por quê.** O pedido veio sem o motivo. O kit esconde esse valor por
+Por quê: O pedido veio sem o motivo. O kit esconde esse valor por
 padrão porque um plano Pro ou Max não o cobra.
 
-**O que veio depois.** O valor só aparece para as sessões registradas em
+O que veio depois: O valor só aparece para as sessões registradas em
 `docs/dashboard/sessions.tsv`. O registro é feito por um gancho do Claude
 Code no fim de cada turno. Numa sessão em nuvem esse gancho não rodou, e a
 linha da primeira sessão foi gravada à mão, com `scripts/sessions.py
@@ -992,108 +1000,108 @@ record`.
 
 ### D-021: os arquivos do kit ficam em inglês (2026-12-02, assumida)
 
-**Decisão.** As páginas, as skills e os scripts que vêm do Project Kit
+Decisão: As páginas, as skills e os scripts que vêm do Project Kit
 ficam em inglês. Tudo o que é do projeto é em português do Brasil.
 
-**Por quê.** O kit é escrito em inglês de propósito e se atualiza por
+Por quê: O kit é escrito em inglês de propósito e se atualiza por
 cópia (`update-from-template`). Traduzir os arquivos dele faria cada
 atualização virar um conflito. O que o Brahm e os visitantes leem (os
 objetivos, as decisões, o roteiro, o diário, o README, o site, o código e
 os comentários) está em português.
 
-**O que veio depois.** Algumas páginas misturam os dois idiomas: os
+O que veio depois: Algumas páginas misturam os dois idiomas: os
 títulos que os scripts leem, as palavras de status e os prefixos do
-HISTORY.md ficam em inglês. **Consequência a observar:** se o Brahm
+HISTORY.md ficam em inglês. Consequência a observar: se o Brahm
 quiser tudo em português, a tradução do kit é um trabalho à parte, e vale
 mais fazê-la no próprio kit.
 
 ### D-022: um único workflow publica o site e o painel (2026-12-02, assumida)
 
-**Decisão.** O site mora em `site/` e a documentação do projeto em
+Decisão: O site mora em `site/` e a documentação do projeto em
 `docs/`. O `site.yml` monta o site, gera o painel em `/painel/` e publica
 os dois. O `dashboard.yml` do kit saiu.
 
-**Por quê.** O GitHub Pages guarda uma publicação só. Com dois workflows
+Por quê: O GitHub Pages guarda uma publicação só. Com dois workflows
 publicando, cada um apagaria o que o outro pôs lá. E `docs/` já é a pasta
 dos registros do kit.
 
-**O que veio depois.** O painel passou a ser publicado a cada commit da
+O que veio depois: O painel passou a ser publicado a cada commit da
 `main`, e não só quando as fontes dele mudam.
 
 ### D-023: o MVP é validado primeiro no Ubuntu LTS e no Debian estável (2026-12-02, assumida, substituída pela D-032)
 
-**Decisão.** O primeiro rolê é validado nessas duas distros, em x86_64.
+Decisão: O primeiro rolê é validado nessas duas distros, em x86_64.
 As outras entram em P9.
 
-**Por quê.** O briefing fala em rolês validados "para aquela configuração
+Por quê: O briefing fala em rolês validados "para aquela configuração
 de máquina e/ou distro", mas não diz por qual começar. As duas são as mais
 comuns para quem está começando a estudar, têm versões estáveis para
 testar no CI e são da mesma família, o que mantém o primeiro rolê pequeno.
 
-**O que veio depois.** Os casos de teste do inventário usam o `os-release`
+O que veio depois: Os casos de teste do inventário usam o `os-release`
 das duas. Quais famílias vêm depois é uma pergunta em aberto para o Brahm
 (R-015).
 
 ### D-024: duas fases de auditoria de segurança (2026-12-02, assumida)
 
-**Decisão.** Uma auditoria padrão antes da primeira versão pública (P3) e
+Decisão: Uma auditoria padrão antes da primeira versão pública (P3) e
 outra antes de uma versão liberar o ajuste com IA e o MCP (P7).
 
-**Por quê.** São as duas vezes em que o risco muda de tamanho: quando o
+Por quê: São as duas vezes em que o risco muda de tamanho: quando o
 `bora` passa a rodar como root na máquina de quem baixar, e quando ele
 passa a ler texto escrito por um modelo de IA.
 
-**O que veio depois.** O roteiro ganhou três dias de estimativa para as
+O que veio depois: O roteiro ganhou três dias de estimativa para as
 duas fases, e nenhuma versão sai sem a auditoria da fase registrada.
 
 ### D-025: a resposta de uma IA é dado não confiável (2026-12-02, assumida)
 
-**Decisão.** O `bora` valida a resposta contra o formato pedido e nunca
+Decisão: O `bora` valida a resposta contra o formato pedido e nunca
 executa um rolê ajustado sem mostrar a diferença para o original e
 receber a confirmação da pessoa.
 
-**Por quê.** Um rolê roda com privilégios. Um modelo pode errar, e um
+Por quê: Um rolê roda com privilégios. Um modelo pode errar, e um
 texto malicioso no caminho pode fazê-lo devolver um comando perigoso. O
 briefing pede segurança desde o início, e este é o ponto do projeto em que
 texto de fora mais perto chega de virar comando.
 
-**O que veio depois.** A fronteira 6 da arquitetura e as linhas F-051 e
+O que veio depois: A fronteira 6 da arquitetura e as linhas F-051 e
 F-053 do inventário.
 
 ### D-026: o repositório oficial dos rolês é este (2026-12-02, assumida)
 
-**Decisão.** Os rolês ficam numa pasta própria deste repositório, e o
+Decisão: Os rolês ficam numa pasta própria deste repositório, e o
 `bora` baixa de lá a lista e cada rolê.
 
-**Por quê.** O briefing fala em "repositório oficial" sem dizer qual. Com
+Por quê: O briefing fala em "repositório oficial" sem dizer qual. Com
 tudo num repositório só, um rolê, o teste dele e a página dele no site
 mudam no mesmo pull request, passando pelas mesmas conferências.
 
-**O que veio depois.** A linha R-004 do inventário. Separar o catálogo
+O que veio depois: A linha R-004 do inventário. Separar o catálogo
 num repositório próprio continua possível, e seria uma decisão nova.
 
 ### D-027: a marca fica em `marca/` (2026-12-02, assumida)
 
-**Decisão.** A pasta `marca/` da pasta local do projeto foi copiada para
+Decisão: A pasta `marca/` da pasta local do projeto foi copiada para
 o repositório, sem mudanças, e o site usa cópias das imagens.
 
-**Por quê.** D-009 manda o site seguir a marca, e a marca só existia no
+Por quê: D-009 manda o site seguir a marca, e a marca só existia no
 computador do Brahm. No repositório, o site, o README e qualquer
 contribuidor usam a mesma fonte, e o CI consegue montar o site.
 
-**O que veio depois.** A cópia foi conferida por tamanho e por sha256
+O que veio depois: A cópia foi conferida por tamanho e por sha256
 contra a pasta do Brahm. Uma linha do `marca/README.md` mudou: a que
 dizia que o site mora em `docs/`, e ele mora em `site/` (D-022).
 
 ### D-028: o `bora` recomeça em 0.1.0 (2026-12-02, assumida)
 
-**Decisão.** A primeira versão deste repositório é a 0.1.0. As tags do
+Decisão: A primeira versão deste repositório é a 0.1.0. As tags do
 repositório antigo, de `v0.1.0` a `v0.6.0`, não vêm para cá.
 
-**Por quê.** O código é novo e ainda não faz o que a 0.6.0 antiga fazia.
+Por quê: O código é novo e ainda não faz o que a 0.6.0 antiga fazia.
 Continuar a numeração de onde parou daria a entender o contrário.
 
-**Consequência a observar.** Quem tiver instalado uma versão antiga vai
+Consequência a observar: Quem tiver instalado uma versão antiga vai
 ver números repetidos com outro conteúdo. Se isso incomodar, a saída é o
 Brahm escolher outro número de partida antes da primeira versão pública
 (F-030).
@@ -1133,10 +1141,12 @@ a decisão D-044 do Brahm.
 Este diário é um dos registros atualizados ao longo do projeto, junto com
 o inventário, o backlog, o painel e o HISTORY.md.
 
-1. No fim de cada conjunto de tarefas, acrescente uma entrada na linha do
-   tempo: a data, o que foi entregue, com os pull requests, e o que ficou
-   por fazer e para onde foi. Ponha as mesmas mudanças, uma linha curta
-   cada, no [HISTORY.md](../HISTORY.md).
+1. A linha do tempo e o [HISTORY.md](../HISTORY.md) saem das mensagens
+   dos pull requests que entram na `main` com squash: o título e a
+   descrição, que dizem o que mudou, as decisões e o que ficou por fazer
+   e para onde foi. Depois do merge, `python3 scripts/records.py` escreve
+   as entradas entre as marcas. Para corrigir uma entrada, corrija o pull
+   request; as linhas entre as marcas não são editadas à mão.
 2. Quando o Brahm toma uma decisão, ou uma é substituída, registre
    primeiro em [decisions.md](decisions.md) e depois aqui, com o motivo,
    nas palavras dele onde existirem, e as consequências. Nunca reescreva
@@ -1146,3 +1156,4 @@ o inventário, o backlog, o painel e o HISTORY.md.
    uma decisão que custou retrabalho), acrescente na decisão a que ela
    pertence e em "O que mudou de direção".
 4. Mantenha os números com data.
+

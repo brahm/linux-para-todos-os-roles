@@ -21,6 +21,7 @@ essa pessoa.
 | [brain](brain/README.md) | O que o projeto sabe, uma nota por assunto, e como achar: `python3 scripts/brain.py find PALAVRAS` |
 | [lessons.md](lessons.md) | O que deu errado, e a conferência ou a regra que agora evita |
 | [dashboard](dashboard/README.md) | Em que pé o projeto está, como os números são calculados e como atualizá-los |
+| [guided.md](guided.md) | Os passos de cada tarefa quando o perfil é `guided` (`kit.toml`) |
 | [writing-style.md](writing-style.md) | Como a documentação, os comentários, os commits e os relatórios são escritos |
 | [kit.md](kit.md) | Como as regras, as skills e os scripts do Project Kit se encaixam e acompanham o modelo |
 | [`../CONTRIBUTING.md`](../CONTRIBUTING.md) | Como compilar, testar, comentar o código e mandar uma mudança |

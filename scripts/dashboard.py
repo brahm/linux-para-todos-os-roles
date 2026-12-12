@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: 0BSD
 """Builds the dashboard of the project from files of the repository.
 
-Usage: scripts/dashboard.py [--out FILE] [--artifact FILE] [--record]
+Usage: scripts/dashboard.py [--out FILE] [--artifact FILE]
                             [--check] [--date YYYY-MM-DD] [--no-prs]
        scripts/dashboard.py --scope "WHAT CHANGED AND WHY"
                             [--decision D-nnn] [--days N] [--by maker|agent]
@@ -12,10 +12,6 @@ Usage: scripts/dashboard.py [--out FILE] [--artifact FILE] [--record]
   --artifact FILE  write it as a fragment without <html>, <head> and
                    <body>, the form a hosted page such as a claude.ai
                    Artifact is published in
-  --record         add or replace today's row of docs/dashboard/history.tsv
-                   and log what changed status since the last record in
-                   changes.tsv (the first record writes snapshot.tsv and
-                   scope.tsv: where the status and the scope started)
   --check          only check that the sources agree, and write nothing
   --date           the day the page is generated for (default: today in
                    the time zone of config.toml); for tests
@@ -26,7 +22,7 @@ Usage: scripts/dashboard.py [--out FILE] [--artifact FILE] [--record]
                    another), and TEXT says what changed and why.
                    --decision names the decision behind it, --days the
                    days it adds to the deadline (negative when it saves
-                   them), --by who proposed it. --check and --record fail
+                   them), --by who proposed it. --check fails
                    while the scope changed and no row says why
 
 The page has three views. "Today" says how the project is, what the agent
@@ -44,9 +40,8 @@ Every number on the page is read from a file of the repository:
   docs/roadmap.md               the phases and their estimates in days
   docs/dashboard/phases.tsv     which phases started and ended
   docs/dashboard/forecast.tsv   the estimate of the plan, in days
-  docs/dashboard/history.tsv    one row per day the dashboard was recorded
-  docs/dashboard/snapshot.tsv   the status of everything at the first record
-  docs/dashboard/changes.tsv    what changed status since, record by record
+  git log of the files above    one point per day a commit changed them,
+                                and what changed status that day
   docs/dashboard/scope.tsv      where the scope started and each change of
                                 it, with its price (--scope)
   docs/backlog/deferred.tsv     what was left undone
@@ -64,12 +59,11 @@ The recent pull requests come from GitHub (`gh api search/issues`), or
 from the merged pull requests of the git history when `gh` cannot answer. How the numbers
 are worked out is in docs/dashboard/README.md. Needs Python 3.11 or later.
 
-Pull requests open at the same time all write these records, so each
-change is written as one more row and no total is stored: the status of
-everything is the first snapshot with the changes after it, and the
-scope is its first row plus the items each later row adds or cuts. Two
-branches that both append merge without conflict (`merge=union` in
-.gitattributes), and the sums stay right.
+The history is not stored: it is read from the commits of the sources
+(first parent of HEAD), so pull requests open at the same time have
+nothing of it to merge. The scope is the first row of scope.tsv plus the
+items each later row adds or cuts; two branches that both add a row
+merge without conflict (`merge=union` in .gitattributes).
 """
 import argparse
 import collections
@@ -82,6 +76,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 import tomllib
 import types
 import zoneinfo
@@ -94,7 +89,6 @@ HERE = ROOT / 'docs' / 'dashboard'
 STATES = ['done', 'review', 'partial', 'started', 'missing']
 STATUS_TO_STATE = {'Partial': 'partial', 'Started': 'started', 'Missing': 'missing'}
 PHASE_STATUSES = ['not-started', 'in-progress', 'done']
-HISTORY_COLUMNS = ['date', 'in_scope', *STATES, 'backlog_open', 'forecast']
 SCOPE_COLUMNS = ['date', 'decision', 'items', 'days', 'tokens', 'by', 'what']
 
 # The words of the page, per language. Add a language by copying a block.
@@ -376,7 +370,7 @@ LABELS = {
         'credits': 'The session metrics, code reuse and the ledger of shortcuts of this page adapt <a href="https://github.com/DietrichGebert/ponytail">ponytail</a> by Dietrich Gebert (MIT licence).',
         'credits-review': 'The code review and its metrics adapt <a href="https://github.com/alibaba/open-code-review">open-code-review</a> by Alibaba (Apache License 2.0).',
         'credits-security': 'The security audit adapts <a href="https://github.com/cloudflare/security-audit-skill">security-audit</a> by Cloudflare (MIT licence).',
-        'credits-skills': 'The interview of the maker, the prototype, the diagnosis of bugs and the setup wizard adapt <a href="https://github.com/mattpocock/skills">mattpocock/skills</a> by Matt Pocock (MIT licence); the pass on the prose the agent writes adapts <a href="https://github.com/blader/humanizer">humanizer</a> by Siqi Chen (MIT licence).',
+        'credits-skills': 'The interview of the maker, the prototype, the diagnosis of bugs and the setup wizard adapt <a href="https://github.com/mattpocock/skills">mattpocock/skills</a> by Matt Pocock (MIT licence).',
         'credits-kit': 'Made from <a href="https://github.com/brahm/project-kit">Project Kit</a>, conceived by <a href="https://github.com/brahm">Wagner Brahm</a>.',
         'months': ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
                    'September', 'October', 'November', 'December'],
@@ -659,7 +653,7 @@ LABELS = {
         'credits': 'As métricas de sessão, o reuso de código e a lista de atalhos deste painel adaptam o <a href="https://github.com/DietrichGebert/ponytail">ponytail</a>, de Dietrich Gebert (licença MIT).',
         'credits-review': 'A revisão de código e suas métricas adaptam o <a href="https://github.com/alibaba/open-code-review">open-code-review</a>, da Alibaba (licença Apache 2.0).',
         'credits-security': 'A auditoria de segurança adapta o <a href="https://github.com/cloudflare/security-audit-skill">security-audit</a>, da Cloudflare (licença MIT).',
-        'credits-skills': 'A entrevista com o maker, o protótipo, o diagnóstico de bugs e o roteiro de configuração adaptam o <a href="https://github.com/mattpocock/skills">mattpocock/skills</a>, de Matt Pocock (licença MIT); a revisão dos textos que o agente escreve adapta o <a href="https://github.com/blader/humanizer">humanizer</a>, de Siqi Chen (licença MIT).',
+        'credits-skills': 'A entrevista com o maker, o protótipo, o diagnóstico de bugs e o roteiro de configuração adaptam o <a href="https://github.com/mattpocock/skills">mattpocock/skills</a>, de Matt Pocock (licença MIT).',
         'credits-kit': 'Feito com o <a href="https://github.com/brahm/project-kit">Project Kit</a>, idealizado por <a href="https://github.com/brahm">Wagner Brahm</a>.',
         'months': ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto',
                    'setembro', 'outubro', 'novembro', 'dezembro'],
@@ -699,13 +693,92 @@ def tsv_columns(path):
     return line.rstrip('\n').split('\t') if line.strip() else []
 
 
-def read_history():
-    """The rows of history.tsv, one per day and in order of days.
+# The files whose history in git is the history of the dashboard.
+SOURCES = ('docs/inventory', 'docs/dashboard/phases.tsv', 'docs/roadmap.md', 'docs/backlog/deferred.tsv')
 
-    Two branches that recorded the same day both keep their row when they
-    merge; the later one in the file stands for the day.
+
+def git_out(*args):
+    """The output of a git command at the root, or '' when git cannot answer."""
+    try:
+        done = subprocess.run(['git', '-C', str(ROOT), *args], capture_output=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return b''
+    return done.stdout if done.returncode == 0 else b''
+
+
+def day_row(day, items, phases, backlog):
+    """The counts of one day: the row of the history."""
+    totals = collections.Counter(i['state'] for i in items)
+    row = {'date': day.isoformat(), 'in_scope': sum(totals[k] for k in STATES), **{k: totals[k] for k in STATES},
+           'backlog_open': sum(b['status'] == 'open' for b in backlog),
+           'forecast': forecast(phases, day)['now']['likely'].isoformat()}
+    return {k: str(v) for k, v in row.items()}
+
+
+def materialise(sha, root, blobs):
+    """Writes the sources as they were at commit sha under root."""
+    for line in git_out('ls-tree', '-r', sha, '--', *SOURCES).split(b'\n'):
+        if b'\t' not in line:
+            continue
+        meta, path = line.split(b'\t', 1)
+        blob = meta.split()[2].decode()
+        if blob not in blobs:
+            blobs[blob] = git_out('cat-file', 'blob', blob)
+        target = root / path.decode()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(blobs[blob])
+
+
+def state_at(sha, tracks, tmp, blobs):
+    """(items, phases, backlog) at commit sha, or None when they do not load (a format of an older kit)."""
+    root = pathlib.Path(tmp) / sha
+    materialise(sha, root, blobs)
+    try:
+        items = load_items(tracks, root, missing_ok=True)
+        return items, load_phases(items, root, quiet=True), read_tsv(root / 'docs' / 'backlog' / 'deferred.tsv')
+    except (SystemExit, OSError, KeyError, ValueError, TypeError):
+        return None
+
+
+def start_scope(tracks):
+    """The items in scope at the first commit of a started project, or None (no git, not started yet).
+
+    A commit whose AGENTS.md still has the "not started" section holds the
+    examples of the template, not the plan; start-project removes it.
     """
-    return sorted({r['date']: r for r in read_tsv(HERE / 'history.tsv')}.values(), key=lambda r: r['date'])
+    shas = git_out('log', '--first-parent', '--reverse', '--format=%H', 'HEAD', '--', *SOURCES, 'AGENTS.md').split()
+    blobs = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        for sha in shas:
+            if b'<!-- kit:not-started begin -->' in git_out('show', f'{sha.decode()}:AGENTS.md'):
+                continue
+            state = state_at(sha.decode(), tracks, tmp, blobs)
+            if state:
+                return sum(i['state'] in STATES for i in state[0])
+    return None
+
+
+def past(tracks, tz):
+    """[(day, snapshot, row)] from the git history of the sources, oldest first.
+
+    One entry per commit (first parent of HEAD) that changed the sources,
+    read as the dashboard reads the working tree; the last of a day is the
+    point of that day. A commit whose sources do not load (a format of an
+    older kit) is left out. Nothing is stored, so pull requests open at the
+    same time cannot disagree: the history is what the branch holds.
+    """
+    commits = []
+    for line in git_out('log', '--first-parent', '--reverse', '--format=%H %ct', 'HEAD', '--', *SOURCES).split(b'\n'):
+        if line.strip():
+            sha, when = line.decode().split()
+            commits.append((datetime.datetime.fromtimestamp(int(when), tz).date(), sha))
+    blobs, out = {}, []
+    with tempfile.TemporaryDirectory() as tmp:
+        for day, sha in commits:
+            state = state_at(sha, tracks, tmp, blobs)
+            if state:
+                out.append((day, snapshot_now(*state), day_row(day, *state)))
+    return out
 
 
 def to_num(value):
@@ -743,13 +816,15 @@ def item_state(row):
     return STATUS_TO_STATE[status]
 
 
-def load_items(tracks):
+def load_items(tracks, root=ROOT, missing_ok=False):
     """Every row of the inventory files named in config.toml, with its track and state."""
     rows = []
     for track in tracks:
-        path = ROOT / 'docs' / 'inventory' / f'{track}.tsv'
+        path = root / 'docs' / 'inventory' / f'{track}.tsv'
         if not path.exists():
-            sys.exit(f'{path.relative_to(ROOT)}: named in config.toml but missing')
+            if missing_ok:          # a track added later, in the history
+                continue
+            sys.exit(f'{path.relative_to(root)}: named in config.toml but missing')
         for row in read_tsv(path):
             rows.append(row | {'track': track, 'state': item_state(row)})
     ids = collections.Counter(r['id'] for r in rows)
@@ -759,17 +834,17 @@ def load_items(tracks):
     return rows
 
 
-def load_phases(items):
+def load_phases(items, root=ROOT, quiet=False):
     """The phases of the roadmap table, joined with their status and rows.
 
     The roadmap gives the id, the name, what the phase delivers and the
     estimate; phases.tsv gives the status, the dates and the track; the
     inventory gives the rows.
     """
-    status = {r['phase']: r for r in read_tsv(HERE / 'phases.tsv')}
+    status = {r['phase']: r for r in read_tsv(root / 'docs' / 'dashboard' / 'phases.tsv')}
     row_re = re.compile(r'^\| \*\*([\w.-]+)\*\* (.+?) \| (.+) \| (\d+|-) \| (.+?) \|$')
     phases = []
-    for line in (ROOT / 'docs' / 'roadmap.md').read_text(encoding='utf-8').splitlines():
+    for line in (root / 'docs' / 'roadmap.md').read_text(encoding='utf-8').splitlines():
         m = row_re.match(line.strip())
         if not m:
             continue
@@ -781,7 +856,7 @@ def load_phases(items):
             sys.exit(f'phase {pid}: status must be one of {PHASE_STATUSES}')
         counts = collections.Counter(i['state'] for i in items if i['phase'] == pid)
         total = sum(counts[k] for k in STATES)
-        if planned_rows != '-' and int(planned_rows) != total:
+        if planned_rows != '-' and int(planned_rows) != total and not quiet:
             print(f'warning: the roadmap gives {planned_rows} rows to {pid}, the inventory has {total}',
                   file=sys.stderr)
         days = estimate.strip()
@@ -967,28 +1042,24 @@ def snapshot_now(items, phases, backlog):
     return snap
 
 
-def load_changes(snap, today):
-    """The logged changes plus those since the last record (dated today).
+def load_changes(days, snap, today):
+    """Every change of status, dated by the day of the commit that made it.
 
-    The status at the last record is the first snapshot with every logged
-    change after it, so the changes of two merged branches both count. An
-    empty snapshot is the first record: the starting point, with nothing
-    counted as a change. Returns (all the changes, the ones still to record).
+    days is past(); the first of them is the starting point, with nothing
+    counted as a change. What changed in the working tree since the last
+    commit is dated today too.
     """
-    logged = read_tsv(HERE / 'changes.tsv')
-    old = {(r['kind'], r['id']): r['state'] for r in read_tsv(HERE / 'snapshot.tsv')}
-    if old:
-        old.update(((r['kind'], r['id']), r['to']) for r in logged)
-    pending = []
-    if old:
-        for (kind, key), state in sorted(snap.items()):
+    changes = []
+    points = [(d, s) for d, s, _ in days] + [(today, snap)]
+    for (_, old), (day, new) in zip(points, points[1:]):
+        for (kind, key), state in sorted(new.items()):
             before = old.get((kind, key), 'new')
             if before != state:
-                pending.append({'date': today.isoformat(), 'kind': kind, 'id': key, 'from': before, 'to': state})
-    return logged + pending, pending
+                changes.append({'date': day.isoformat(), 'kind': kind, 'id': key, 'from': before, 'to': state})
+    return changes
 
 
-def load_scope(in_scope, today):
+def load_scope(in_scope, today, start=None):
     """The ledger of the scope: where it started, then each change with its price.
 
     These are the rows of docs/dashboard/scope.tsv: the first holds the
@@ -996,21 +1067,24 @@ def load_scope(in_scope, today):
     cut (-). Each row gets `scope`, the items in scope after it, worked out
     here and never stored, so two branches that both changed the scope sum
     up right once merged. A file of kit 1.22.0 stored that total in a column
-    `scope`; it is read as such. While the file has no rows, the ledger is
-    what the recorded history implies: the scope of the first record, and
-    one row without a reason for each day it changed.
+    `scope`; it is read as such. While the file has no rows, the ledger
+    starts with the scope of the first commit of the sources (start, from
+    start_scope()), so a change after it asks for its row.
     """
     path = HERE / 'scope.tsv'
-    rows = sorted(read_tsv(path), key=lambda r: r.get('date') or '') if path.exists() else []
+    rows = read_tsv(path) if path.exists() else []
+    # Two branches that both wrote the start keep both copies when they merge (merge=union), on
+    # the same day or not: the start is a row whose items have no sign, and only the earliest counts.
+    starts = [r for r in rows if re.fullmatch(r'\d+', (r.get('items') or '').strip())]
+    first_row = min(starts, key=lambda r: r.get('date') or '', default=None)
+    rows = sorted([r for r in rows if r is first_row or not any(s is r for s in starts)],
+                  key=lambda r: (r.get('date') or '', r is not first_row))
     totals = 'items' not in tsv_columns(path)
     blank = dict.fromkeys(SCOPE_COLUMNS, '-')
     if not rows:
         totals = True
-        for h in read_history():
-            if h['date'] < today.isoformat() and (h.get('in_scope') or '').isdigit() \
-                    and (not rows or rows[-1]['scope'] != h['in_scope']):
-                rows.append(blank | {'date': h['date'], 'scope': h['in_scope']})
-        rows = rows or [blank | {'date': today.isoformat(), 'scope': str(in_scope)}]
+        first = start() if callable(start) else start      # asked only when the file has no rows
+        rows = [blank | {'date': today.isoformat(), 'scope': str(in_scope if first is None else first)}]
     scope = 0
     for n, r in enumerate(rows):
         cell = (r.get('scope' if totals else 'items') or '').strip()
@@ -2731,7 +2805,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--out')
     ap.add_argument('--artifact')
-    ap.add_argument('--record', action='store_true')
+    ap.add_argument('--record', action='store_true', help=argparse.SUPPRESS)   # before 2.0.0-alpha.2.4
     ap.add_argument('--check', action='store_true')
     ap.add_argument('--date')
     ap.add_argument('--no-prs', action='store_true')
@@ -2759,15 +2833,16 @@ def main():
     fc = forecast(phases, today)
     totals = collections.Counter(i['state'] for i in items)
     in_scope = sum(totals[k] for k in STATES)
-    recorded = [r for r in read_history() if r['date'] < today.isoformat()]
-    ledger = load_scope(in_scope, today)
+    if args.record:
+        print('dashboard.py: --record is no longer needed: the history comes from git.', file=sys.stderr)
+    ledger = load_scope(in_scope, today, lambda: start_scope(cfg['tracks']))
     if args.scope is not None:
         row = add_scope(args, ledger, in_scope, totals['done'], today)
         print(f'docs/dashboard/scope.tsv: the scope went from {ledger[-1]["scope"]} to {row["scope"]} items '
               f'({"no decision" if row["decision"] == "-" else row["decision"]}, by the {row["by"]}): {row["what"]}')
         return
     lag = scope_lag(ledger, in_scope)
-    if lag and (args.check or args.record):
+    if lag and args.check:
         sys.exit(lag)
     if args.check:
         print(f'{len(items)} items, {len(phases)} phases, {len(backlog)} backlog rows: the sources agree')
@@ -2779,23 +2854,9 @@ def main():
     except OSError:                 # git is not installed
         commit = '-'
 
-    row = {'date': today.isoformat(), 'in_scope': in_scope, **{k: totals[k] for k in STATES},
-           'backlog_open': sum(b['status'] == 'open' for b in backlog),
-           'forecast': fc['now']['likely'].isoformat()}
-    row = {k: str(v) for k, v in row.items()}
-    snap = snapshot_now(items, phases, backlog)
-    changes, _ = load_changes(snap, today)
-    if args.record:
-        rows = [r for r in read_history() if r['date'] != row['date']] + [row]
-        write_tsv(HERE / 'history.tsv', HISTORY_COLUMNS, sorted(rows, key=lambda r: r['date']))
-        write_tsv(HERE / 'changes.tsv', ['date', 'kind', 'id', 'from', 'to'], changes)
-        # Where the status and the scope started is written once; after it,
-        # only rows are added, which two branches can both do.
-        if not read_tsv(HERE / 'snapshot.tsv'):
-            write_tsv(HERE / 'snapshot.tsv', ['kind', 'id', 'state'],
-                      [{'kind': k, 'id': i, 'state': v} for (k, i), v in sorted(snap.items())])
-        if tsv_columns(HERE / 'scope.tsv') != SCOPE_COLUMNS or not read_tsv(HERE / 'scope.tsv'):
-            write_tsv(HERE / 'scope.tsv', SCOPE_COLUMNS, ledger)
+    row = day_row(today, items, phases, backlog)
+    days = [d for d in past(cfg['tracks'], tz) if d[0] <= today]
+    changes = load_changes(days, snapshot_now(items, phases, backlog), today)
 
     import ponytail
     reviews = read_tsv(HERE / 'reviews.tsv') if (HERE / 'reviews.tsv').exists() else []
@@ -2803,7 +2864,8 @@ def main():
     c = types.SimpleNamespace(
         cfg=cfg, t=t, today=today, commit=commit, items=items, phases=phases, backlog=backlog, fc=fc, ledger=ledger,
         prs=prs, prs_source=prs_source, changes=changes, decisions=decisions, goals=load_goals(), reviews=reviews,
-        history=recorded + [row],           # the page always shows today as the last point, recorded or not
+        # One point per day, the last; today is the working tree, committed or not.
+        history=list({d: r for d, _, r in days if d < today}.values()) + [row],
         assumed=[d for d in decisions if 'assumed' in d['status'].lower()],
         sessions=load_sessions(tz, today), marks=ponytail.shortcuts(ROOT), security=security_data(today),
         show_cost=cfg.get('show_cost', True),

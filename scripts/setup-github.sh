@@ -3,12 +3,14 @@
 # needs (docs/kit.md, "The automatic review"), so that nobody has to click
 # through the settings:
 #
-#   1. the secret CLAUDE_CODE_OAUTH_TOKEN, the token of the owner's Claude
+#   1. the secret CLAUDE_CODE_OAUTH_TOKEN, the token of the maker's Claude
 #      Pro or Max plan, made by `claude setup-token`;
 #   2. two rulesets on the default branch: changes arrive by pull request,
 #      the checks `Review` and those of checks.yml must pass, from GitHub
 #      Actions and with no bypass, and a change to the files of
-#      .github/CODEOWNERS waits for the owner.
+#      .github/CODEOWNERS waits for the maker;
+#   3. a squash merge whose commit message is the title and the
+#      description of the pull request (scripts/records.py).
 #
 # Usage: scripts/setup-github.sh [--repo owner/name] [--check NAME]...
 #            [--replace-token] [--no-token] [--no-rules] [--dir DIR] [--dry-run]
@@ -25,7 +27,7 @@
 # through a pipe: never to a file, never on a command line.
 #
 # A personal account cannot approve its own pull request, so the ruleset
-# asks for no approval count; the repository's admins (the owner) may merge
+# asks for no approval count; the repository's admins (the maker) may merge
 # a pull request that waits for a Code Owner with the bypass, knowing why.
 # GitHub Free has no rulesets for private repositories: the script then
 # says so, and the review still comments on every pull request.
@@ -71,7 +73,7 @@ fi
 [[ "$REPO" =~ ^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$ ]] || die "--repo \"$REPO\" is not owner/name"
 say "Repository: $REPO"
 
-# 1. The token of the owner's Claude plan, as a secret of the repository.
+# 1. The token of the maker's Claude plan, as a secret of the repository.
 token_step() {
     if gh secret list --repo "$REPO" 2>/dev/null | grep -q '^CLAUDE_CODE_OAUTH_TOKEN[[:space:]]' \
         && [ "$REPLACE" = 0 ]; then
@@ -130,7 +132,7 @@ rules_step() {
             CHECKS=$CHECKS$rules_job$'\n'
         fi
     fi
-    [ -f .github/CODEOWNERS ] || say 'Note: there is no .github/CODEOWNERS here, so no file waits for the owner (docs/kit.md).'
+    [ -f .github/CODEOWNERS ] || say 'Note: there is no .github/CODEOWNERS here, so no file waits for the maker (docs/kit.md).'
     local body checks_body
     body=$(NAME=$RULESET_NAME python3 - <<'PY'
 import json, os
@@ -139,7 +141,7 @@ print(json.dumps({
     'target': 'branch',
     'enforcement': 'active',
     'conditions': {'ref_name': {'include': ['~DEFAULT_BRANCH'], 'exclude': []}},
-    # The repository's admins (the owner) may merge a pull request that
+    # The repository's admins (the maker) may merge a pull request that
     # waits for them, through the pull request only: never a direct push.
     'bypass_actors': [{'actor_id': 5, 'actor_type': 'RepositoryRole', 'bypass_mode': 'pull_request'}],
     'rules': [
@@ -147,7 +149,7 @@ print(json.dumps({
         {'type': 'non_fast_forward'},
         {'type': 'pull_request', 'parameters': {
             'required_approving_review_count': 0,   # a personal account cannot approve its own
-            'require_code_owner_review': True,       # .github/ and the review's judge wait for the owner
+            'require_code_owner_review': True,       # .github/ and the review's judge wait for the maker
             'dismiss_stale_reviews_on_push': False,
             'require_last_push_approval': False,
             'required_review_thread_resolution': False}},
@@ -156,7 +158,7 @@ print(json.dumps({
 PY
 )
     # The checks live in a ruleset of their own, with no bypass: the
-    # owner's bypass of the first one, meant for a review that waits for a
+    # maker's bypass of the first one, meant for a review that waits for a
     # Code Owner, must not also skip a failing check. Each check must come
     # from GitHub Actions (integration 15368), so that no other app or
     # token can post a passing status of the same name.
@@ -185,7 +187,7 @@ PY
     say "Rulesets saved. Changes to the default branch need a pull request whose checks,"
     local list=${CHECKS%$'\n'}
     say "  from GitHub Actions, pass (${list//$'\n'/; }), with no bypass;"
-    say "  a change to the files of CODEOWNERS waits for the owner."
+    say "  a change to the files of CODEOWNERS waits for the maker."
 }
 
 # Creates or updates, in place, the ruleset of this name. Returns 1 when
@@ -217,6 +219,20 @@ rules_failed() {
     fi
 }
 
+# 3. A squash merge takes the title and the description of the pull
+# request as its commit message: HISTORY.md and the project log are built
+# from those messages (scripts/records.py).
+merge_step() {
+    if [ "$DRY" = 1 ]; then say 'would: make a squash merge take the title and the description of the pull request'; return; fi
+    if gh api -X PATCH "repos/$REPO" -f squash_merge_commit_title=PR_TITLE \
+        -f squash_merge_commit_message=PR_BODY >/dev/null 2>&1; then
+        say 'Squash merge: its commit message is the title and the description of the pull request.'
+    else
+        say 'Squash merge: not set. In Settings, General, Pull Requests, set "Default commit message" to'
+        say '  "Pull request title and description" (scripts/records.py builds the history from it).'
+    fi
+}
+
 [ "$TOKEN_STEP" = 0 ] || token_step
-[ "$RULES_STEP" = 0 ] || rules_step
+[ "$RULES_STEP" = 0 ] || { rules_step; merge_step; }
 say 'Done.'

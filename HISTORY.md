@@ -6,11 +6,14 @@ motivos e os detalhes estão no [diário do projeto](docs/project-log.md),
 nas [decisões](docs/decisions.md) e nos pull requests, e o estado atual
 está no [painel](docs/dashboard/README.md).
 
-Como escrever uma linha: uma mudança, uma ou duas frases em palavras
-simples, com o prefixo `Added:`, `Changed:`, `Fixed:` ou `Removed:` e o
-número do pull request no fim. Os prefixos ficam em inglês, como o Project
-Kit os define. Quando sai uma versão, o título "desde" vira "Mudanças na
-VERSÃO (DATA)", e um novo título "desde" entra por cima.
+Depois do #20, as linhas saem dos pull requests: o título de cada um que
+entra na `main` com squash vira uma linha, e o `scripts/records.py` as
+escreve entre as marcas abaixo, agrupadas pelas tags das versões. As
+linhas mais abaixo foram escritas à mão, com o prefixo `Added:`,
+`Changed:`, `Fixed:` ou `Removed:` que o Project Kit definia.
+
+<!-- records: begin, after 3ce3078 -->
+<!-- records: end -->
 
 ## Mudanças desde 0.1.0
 
