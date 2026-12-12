@@ -90,7 +90,10 @@ MVP.
   e o 26.04; os outros, no CI.
 - Na máquina virtual de cada distro (C-011), com o mesmo perfil, cada
   aplicativo novo abriu numa sessão Wayland do desktop e o PDF abre no
-  leitor do perfil. As cinco passaram em 2026-12-11 (#12).
+  leitor do perfil. Com recomendados, as cinco passaram em 2026-12-11.
+  Sem eles (D-051), passam o Ubuntu 26.04, o Debian, o Fedora e o Arch;
+  no Ubuntu 24.04, que fica além do LTS mais novo da D-032, o Celluloid
+  cai numa sessão sem GPU e espera a B-015 (#12).
 
 ## O que foi assumido
 
