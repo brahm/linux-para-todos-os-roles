@@ -457,6 +457,19 @@ o catálogo de rolês no site (S-010), a página do Pronto para estudar
 - A página do rolê traz os comandos da versão "sem preferência" para
   fazer na mão, nas quatro distros (D-008).
 
+### 2026-12-12: o VLC no lugar do Celluloid no Ubuntu 24.04
+
+O Brahm fez o merge do #15. A rodada do #15 mostrou que a queda do
+Celluloid no Ubuntu 24.04 é intermitente: ali as cinco máquinas passaram
+sem mudança na sessão nem no rolê. O gdb já tinha mostrado a queda dentro
+da libva-wayland, numa sessão sem placa de vídeo. O Brahm decidiu trocar
+o player (D-054), e este pull request (#16) põe o VLC no passo do GNOME do
+Ubuntu 24.04. O VLC já era o player da versão sem preferência, e abre nas
+máquinas virtuais. A B-015 fecha com isto.
+
+- Achado: o Brahm instalou a `v0.1.0-teste.1` pelo `instalar.sh` na
+  máquina dele, a defiant, e funcionou: a primeira instalação fora do CI.
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)

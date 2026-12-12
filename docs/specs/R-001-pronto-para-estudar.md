@@ -47,7 +47,7 @@ manifesto é [roles/pronto-para-estudar/role.toml](../../roles/pronto-para-estud
 | Mapas e globo | Mapas do GNOME | Marble | Marble |
 | Imagem e vetor | GIMP e Inkscape | igual | igual |
 | Python para quem começa | Thonny (Geany no Arch) | igual | igual |
-| Vídeo | Celluloid | Haruna | VLC |
+| Vídeo | Celluloid (VLC no Ubuntu 24.04, D-054) | Haruna | VLC |
 
 Por que alguns são iguais nos três casos: não existe nos repositórios uma
 alternativa à altura feita para cada desktop. O Parley e o KmPlot são do
@@ -92,8 +92,8 @@ MVP.
   aplicativo novo abriu numa sessão Wayland do desktop e o PDF abre no
   leitor do perfil. Com recomendados, as cinco passaram em 2026-12-11.
   Sem eles (D-051), passam o Ubuntu 26.04, o Debian, o Fedora e o Arch;
-  no Ubuntu 24.04, que fica além do LTS mais novo da D-032, o Celluloid
-  cai numa sessão sem GPU e espera a B-015 (#12).
+  no Ubuntu 24.04 o Celluloid caía às vezes numa sessão sem GPU (B-015),
+  e o rolê passou a instalar o VLC ali (D-054, #16).
 
 ## O que foi assumido
 
