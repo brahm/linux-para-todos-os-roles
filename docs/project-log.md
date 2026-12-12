@@ -415,6 +415,11 @@ pela soma e apagado no fim (D-036, D-047), e só então troca o
   com uma versão publicada. O Brahm empurra a tag `v0.1.0-teste.1` depois
   do merge (D-048).
 - O `cosign` tem uns 140 MB. É o custo da D-047 a cada instalação.
+- D-053, do Brahm no cartão de decisão: no Arch o `bora` não sincroniza
+  nem atualiza o sistema. Sincronizar sem atualizar tudo quebra o Arch, e
+  o `-Syu` mudaria o sistema inteiro, que o desfazer não volta. Quando o
+  `pacman -S` falha, o erro pede o `sudo pacman -Syu`. Com isso saiu o
+  atalho do executor que esperava o Arch ser validado.
 
 ## Decisões, com os motivos e as consequências
 

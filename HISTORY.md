@@ -14,6 +14,8 @@ VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
 ## Mudanças desde 0.0.0 (ainda sem versão publicada)
 
+* Changed: No Arch, quando a instalação falha, o `bora` pede para
+  atualizar o sistema com `sudo pacman -Syu`. (#13)
 * Added: O script `instalar.sh` instala o `bora` com uma linha do `curl`,
   depois de conferir a soma e a atestação de origem do binário. (#13)
 * Added: Um workflow publica cada versão do `bora` com o binário estático,
