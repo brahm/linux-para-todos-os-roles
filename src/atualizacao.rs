@@ -286,15 +286,16 @@ fn instalar_com(
     soma_do_cosign: &str,
 ) -> Result<(), ErroDaAtualizacao> {
     arquivos::criar_pasta(pasta, 0o700)?;
-    // Duas atualizações ao mesmo tempo dividiriam a mesma pasta: a segunda
-    // para aqui, com o erro de ocupado.
-    let _trava = arquivos::travar(&pasta.join("trava"))?;
-    let resultado = instalar_em(rede, conferidor, versao, pasta, destino, soma_do_cosign);
-    for nome in [ARQUIVO, "bundle.json", "cosign", "trava"] {
-        // A limpeza não esconde o erro da instalação, que importa mais.
-        let _ = arquivos::apagar(&pasta.join(nome));
-    }
-    let _ = std::fs::remove_dir(pasta);
+    let resultado = {
+        // Duas atualizações ao mesmo tempo dividiriam a mesma pasta: a
+        // segunda para aqui, com o erro de ocupado.
+        let _trava = arquivos::travar(&pasta.join("trava"))?;
+        instalar_em(rede, conferidor, versao, pasta, destino, soma_do_cosign)
+    };
+    // A pasta inteira sai, com o cache que o cosign deixa nela (o HOME dele
+    // é ela). É só do root e foi criada aqui; o remove_dir_all não segue
+    // link. A limpeza não esconde o erro da instalação, que importa mais.
+    let _ = std::fs::remove_dir_all(pasta);
     resultado
 }
 
@@ -428,12 +429,15 @@ mod testes {
         fn conferir(
             &mut self,
             cosign: &Path,
-            _pasta: &Path,
+            pasta: &Path,
             _bundle: &Path,
             binario: &Path,
             versao: &Versao,
         ) -> Result<(), String> {
             assert!(cosign.exists() && binario.exists());
+            // Como o cosign de verdade, deixa o cache no HOME.
+            std::fs::create_dir_all(pasta.join(".sigstore/root")).unwrap();
+            std::fs::write(pasta.join(".sigstore/root/trusted_root.json"), b"{}").unwrap();
             self.visto = Some(versao.to_string());
             if self.aceita {
                 Ok(())
