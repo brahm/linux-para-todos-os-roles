@@ -78,7 +78,7 @@ jobs:
           # -I: the checkout is the pull request's, and Python must not import a module from it.
           REVIEW_ROOT="$PWD" python3 -I "$RUNNER_TEMP/review.py" prepare --base "origin/$BASE" \
               --rule "$RUNNER_TEMP/rule.json" --out "$RUNNER_TEMP/plan"
-          mkdir -p .review
+          rm -rf .review && mkdir -p .review
           cp "$RUNNER_TEMP/plan/plan.json" "$RUNNER_TEMP/plan/rules.md" .review/
           git diff --no-ext-diff --no-textconv --no-color "origin/$BASE...HEAD" >.review/change.diff
           git log --format='%h %s%n%n%b' "origin/$BASE..HEAD" >.review/commits.txt

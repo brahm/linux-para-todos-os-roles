@@ -536,11 +536,8 @@ e `close-task-set` e o trecho do `setup-github.sh` que liga o
 A conferência de evidências achou um buraco de verdade: F-020, F-024,
 C-011 e R-001 têm um teste que cita o item, mas nenhum teste cita os
 critérios das suas especificações (`F-020 AC-1` e assim por diante), e o
-`check-all.sh` para nela. Os testes do `bora` ficaram fora desta mudança,
-então citar os critérios espera a decisão de quem conduz o trabalho.
-
-## Decisões, com os motivos e as consequências
-
+`check-all.sh` para nela. Os testes que faltavam vieram no mesmo pull
+request (a entrada seguinte).
 
 ### 2026-12-12: a P3 começa pelo backlog
 
@@ -569,6 +566,8 @@ pull request (#18) fecha o que a fase herdou:
 - **B-003 (D-056):** o Brahm escolheu tirar o `ocr`. O passo do npm saiu
   do job que depois recebe o token da revisão, e os arquivos são
   escolhidos pelo git.
+
+## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)
 

@@ -68,8 +68,7 @@ jobs:
         env:
           BASE: ${{ github.base_ref }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-          CI_REVIEW: ${{ (secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '') && 'yes' || 'no' }}
-        run: python3 scripts/review.py classify --base "origin/$BASE" --head "$HEAD" --ci-review "$CI_REVIEW" --require
+        run: python3 scripts/review.py classify --base "origin/$BASE" --head "$HEAD" --require
       - name: Licenças (REUSE)
         uses: fsfe/reuse-action@bb774aa972c2a89ff34781233d275075cbddf542 # v5.0.0
 
