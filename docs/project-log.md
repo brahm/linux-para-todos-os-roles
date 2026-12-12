@@ -598,6 +598,31 @@ fato fora do código:
 As 32 notas de endurecimento (sem fronteira atravessada) ficam no
 relatório; nenhuma virou trabalho nesta fase.
 
+### 2026-12-12: a 0.1.0 publicada e a P3 fechada
+
+Com o #19 na main, o Brahm criou a tag `v0.1.0`. O workflow de versões
+publicou o binário, a SHA256SUMS e a atestação, e o job seguinte instalou
+pelo script e rodou a versão. Na defiant, o `sudo bora atualizar` disse
+que já estava na mais nova, porque a versão de teste se apresenta como
+0.1.0. Pedida pelo nome (`sudo bora atualizar v0.1.0`), a troca baixou,
+conferiu a soma e a atestação e instalou. Com isso a F-030, a C-020 e a
+C-021 estão prontas.
+
+A auditoria do repositório do fechamento (`docs/audits/2026-12-12-p3.md`)
+não achou nada crítico ou alto. Ficaram três médios:
+
+- **A versão de teste diz ser a 0.1.0**, então o `atualizar` não oferece
+  a final a quem a tem: B-019, na P4.
+- **O `check-evidence.py` não vê os testes de unidade em `src/`**, o que
+  deixa itens testados como legacy: B-020, na P4, com a correção levada
+  ao template.
+- **O `raiz.sh` dependia da versão de teste**, e um check obrigatório
+  travaria se ela sumisse. Passou a usar a `v0.1.0` neste pull request.
+
+A P3 levou um dia, contra os dois da estimativa. A estimativa total fica
+em 39 dias. Não há decisão assumida esperando o Brahm nem lição aberta.
+O kit foi atualizado no começo da fase (1.28.3).
+
 ## Decisões, com os motivos e as consequências
 
 ### As decisões do briefing (D-001 a D-020, 2026-12-02)

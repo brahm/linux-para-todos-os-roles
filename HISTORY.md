@@ -12,7 +12,16 @@ número do pull request no fim. Os prefixos ficam em inglês, como o Project
 Kit os define. Quando sai uma versão, o título "desde" vira "Mudanças na
 VERSÃO (DATA)", e um novo título "desde" entra por cima.
 
-## Mudanças desde 0.0.0 (ainda sem versão publicada)
+## Mudanças desde 0.1.0
+
+* Changed: O README, o site e o manual passam a instalar a 0.1.0, sem a
+  versão de teste. (#20)
+* Changed: O teste do instalador como root usa a versão publicada v0.1.0,
+  e não mais a de teste, que pode sumir. (#20)
+* Added: A auditoria do repositório no fechamento da P3, sem achado
+  crítico ou alto. (#20)
+
+## Mudanças na 0.1.0 (2026-12-12)
 
 * Fixed: Os comandos de conferir de um rolê rodam numa sessão nova, sem o
   terminal do bora root, onde podiam digitar (`S-013`). (#19)

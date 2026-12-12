@@ -91,3 +91,9 @@ date	kind	id	from	to
 2026-12-12	backlog	B-018	new	open
 2026-12-12	phase	P3	not-started	in-progress
 2026-12-12	backlog	B-018	open	done
+2026-12-12	backlog	B-019	new	open
+2026-12-12	backlog	B-020	new	open
+2026-12-12	item	C-020	partial	done
+2026-12-12	item	C-021	missing	done
+2026-12-12	item	F-030	missing	done
+2026-12-12	phase	P3	in-progress	done

@@ -19,14 +19,14 @@ projeto quer ser está em [docs/goals.md](docs/goals.md).
 
 ## Status
 
-Em 2026-12-09 os nove itens do motor de rolês, a fase P1 do
-[roteiro](docs/roadmap.md), estão feitos. O `bora` 0.1.0 lê um rolê de
-uma pasta, confere se a máquina serve, mostra o que vai mudar, aplica,
-confere e desfaz, e tem um menu de terminal para escolher o rolê. Ele foi testado de verdade só no Ubuntu
-24.04; o Debian, o Fedora e o Arch estão no código e nos testes
-automáticos, e a validação numa máquina de cada um vem na P2, com o
-primeiro rolê de verdade, o catálogo oficial e o script de instalação.
-Ainda não existe uma versão publicada para baixar.
+A versão 0.1.0, a primeira publicada, saiu em 2026-12-12, com o
+binário, as somas de verificação e a atestação de origem. O `bora` baixa
+um rolê do catálogo oficial ou o lê de uma pasta, confere se a máquina
+serve, mostra o que vai mudar, aplica, confere e desfaz, tem um menu de
+terminal e se atualiza sozinho. O primeiro rolê, o Pronto para estudar,
+foi validado em máquinas virtuais com Ubuntu, Debian, Fedora e Arch. As
+fases P1 a P3 do [roteiro](docs/roadmap.md) estão feitas, inclusive uma
+auditoria de segurança do repositório inteiro.
 
 O [manual do bora](https://brahm.github.io/linux-para-todos-os-roles/manual.html)
 explica como instalar em cada distro, como escrever um rolê e como usar
