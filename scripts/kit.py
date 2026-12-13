@@ -123,13 +123,17 @@ def defer(args):
           'pull request, and remove its notes in the same change.')
 
 
-def table_rows(text, section):
-    """The span of the table under the heading `## section`: (start of its first row, end of its last)."""
+def table_rows(text, section, nth=None):
+    """The span of the table under the heading `## section`, or of the page's table number nth (from 0)
+    when the page names its sections in another language: (start of its first row, end of its last)."""
+    seps = [m.start() for m in re.finditer(r'^\| --- \|', text, re.M)]
     try:
         start = text.index(f'## {section}\n')
         sep = text.index('| --- |', start)
     except ValueError:
-        sys.exit(f'kit.py: no table under "## {section}"; nothing written')
+        if nth is None or nth >= len(seps):
+            sys.exit(f'kit.py: no table under "## {section}"; nothing written')
+        sep = seps[nth]
     first = text.index('\n', sep) + 1
     end = first
     while text.startswith('| ', end):
@@ -142,14 +146,14 @@ def decide(args):
     text = DECISIONS.read_text(encoding='utf-8')
     row_id = next_id('D', text)
     status = ASSUMED if args.assumed else 'Current'
-    first, _ = table_rows(text, 'Current')
+    first, _ = table_rows(text, 'Current', 0)
     text = text[:first] + f'| {row_id} | {today()} | {decision} | {status} |\n' + text[first:]
     if args.replaces:
         old = re.search(rf'^\| {re.escape(args.replaces)} \| (.*) \| (Current[^|]*) \|\n', text, re.M)
         if not old:
             sys.exit(f'kit.py: {args.replaces} is not a current decision of docs/decisions.md; nothing written')
         text = text[:old.start()] + text[old.end():]
-        _, end = table_rows(text, 'Replaced')
+        _, end = table_rows(text, 'Replaced', 1)
         text = text[:end] + f'| {args.replaces} | {old.group(1)} | Replaced by {row_id} |\n' + text[end:]
     DECISIONS.write_text(text, encoding='utf-8')
     print(f'{row_id}\t{status}' + (f'\treplaces {args.replaces}' if args.replaces else ''))

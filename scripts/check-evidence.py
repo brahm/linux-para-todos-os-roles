@@ -10,7 +10,9 @@ review `-` (docs/inventory/README.md). Its evidence is one of:
 
   - a test that cites the id of the item (`F-012`), in a comment, a name
     or a string: a file under a folder named test, tests, __tests__ or
-    e2e, or named like test_x, x_test, x.test, x.spec or XTest;
+    e2e, or named like test_x, x_test, x.test, x.spec or XTest, or the
+    test module of a Rust source file (`#[cfg(test)] mod tests` and what
+    follows it);
   - a file whose name holds the id, outside docs/specs: a parity
     document or a capture (`docs/parity/F-012-export.md`,
     `F-012-screen.png`).
@@ -46,6 +48,8 @@ SKIP_DIRS = {'.git', 'graphify-out', 'node_modules', 'target', 'dist', 'build', 
              '__pycache__', 'LICENSES'}
 TEST_DIRS = {'test', 'tests', '__tests__', 'e2e'}
 TEST_NAME = re.compile(r'^test_|_test\.|\.test\.|\.spec\.|_spec\.|[a-z0-9]Tests?\.')
+# A test module inside a source file: what follows the marker is test code (Rust's `#[cfg(test)] mod tests`).
+INLINE_TEST = {'.rs': re.compile(r'^[ \t]*#\[cfg\(test\)\]\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+\s*\{', re.M)}
 CRITERION = re.compile(r'^\s*[-*]?\s*(AC-\d+)\b', re.M)
 LEGACY_HEAD = ('# Items done before scripts/check-evidence.py existed, written by its first run.\n'
                '# They are not asked for evidence. An id leaves when its item gets its evidence;\n'
@@ -124,11 +128,18 @@ def survey():
     items = done_items()
     all_files = files()
     tests = {}
-    for path in filter(is_test, all_files):
+    for path in all_files:
+        inline = INLINE_TEST.get(path.suffix)
+        if not is_test(path) and inline is None:
+            continue
         try:
-            tests[path] = path.read_text(encoding='utf-8')
+            text = path.read_text(encoding='utf-8')
         except (UnicodeDecodeError, OSError):
             continue
+        if is_test(path):
+            tests[path] = text
+        elif found := inline.search(text):
+            tests[path] = text[found.start():]
 
     def evidence(item):
         """The first file that is evidence of the item, or None."""

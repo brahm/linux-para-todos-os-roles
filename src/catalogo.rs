@@ -328,6 +328,10 @@ pub fn baixar_role(rede: &mut dyn Rede, entrada: &Entrada) -> Result<Role, ErroD
 fn escrever_lista(roles: &[(Role, Vec<u8>)]) -> String {
     let mut ordenados: Vec<&(Role, Vec<u8>)> = roles.iter().collect();
     ordenados.sort_by(|a, b| a.0.manifesto().id.cmp(&b.0.manifesto().id));
+    // O cabeçalho SPDX abaixo é texto do arquivo gerado, não deste. A
+    // reuse 6.x leria o resto da linha (`\n\`) como parte da licença e
+    // acusaria uma expressão inválida; as marcas a fazem pular o trecho.
+    // REUSE-IgnoreStart
     let mut texto = String::from(
         "# SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors\n\
          # SPDX-License-Identifier: 0BSD\n\
@@ -338,6 +342,7 @@ fn escrever_lista(roles: &[(Role, Vec<u8>)]) -> String {
          \n\
          formato = 1\n",
     );
+    // REUSE-IgnoreEnd
     for (lido, bytes) in ordenados {
         let manifesto = lido.manifesto();
         texto.push_str(&format!(
