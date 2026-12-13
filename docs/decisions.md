@@ -22,6 +22,7 @@ scripts de conferência e o painel as leem: `Current` (em vigor), `Current
 
 ## Em vigor
 
+<!-- decisions: current -->
 | Id | Data | Decisão | Status |
 | --- | --- | --- | --- |
 | D-057 | 2026-12-12 | O projeto passa ao Project Kit 2.0 no perfil `guided` (`docs/kit.toml`), o mais perto do jeito de trabalhar da 1.x: os passos de `docs/guided.md` em toda tarefa. O `HISTORY.md` e a linha do tempo do diário passam a sair dos títulos e das descrições dos pull requests (`scripts/records.py`), com os títulos de seção que o kit escreve em inglês (D-021); o que veio até o #20 fica como foi escrito. | Current (assumed, not contested) |
@@ -82,6 +83,7 @@ scripts de conferência e o painel as leem: `Current` (em vigor), `Current
 
 ## Substituídas
 
+<!-- decisions: replaced -->
 | Id | Data | Decisão | Status |
 | --- | --- | --- | --- |
 | D-052 | 2026-12-12 | O workflow que publica as versões (`versao.yml`) nasce na P2, junto do script de instalação, para a versão de teste da D-036 e da D-048; a C-020 fica parcial e é conferida com a versão publicada na P3. O script fica na raiz, como `instalar.sh`. | Replaced by D-055 |

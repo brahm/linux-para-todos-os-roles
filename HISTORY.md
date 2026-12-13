@@ -13,6 +13,13 @@ linhas mais abaixo foram escritas à mão, com o prefixo `Added:`,
 `Changed:`, `Fixed:` ou `Removed:` que o Project Kit definia.
 
 <!-- records: begin, after 3ce3078 -->
+<!-- Built by scripts/records.py from the commits of main: edit the pull request, not these lines. -->
+
+## Mudanças desde a última versão
+
+* Corrige três conferências do kit para o projeto e guarda os ajustes do kit fora do docs/kit.md (#22)
+* Atualiza o Project Kit para a 2.0.1 (#21)
+
 <!-- records: end -->
 
 ## Mudanças desde 0.1.0

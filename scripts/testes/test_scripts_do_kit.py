@@ -6,9 +6,10 @@
 O `check-evidence.py` não via os testes de unidade do Rust, que ficam no
 `mod testes` do próprio arquivo de `src/` (B-020). O `kit.py decide`
 procurava as tabelas do `docs/decisions.md` pelos títulos em inglês, e
-as deste projeto se chamam "Em vigor" e "Substituídas" (B-021). Os dois
-scripts são do kit: os ajustes estão listados em
-`docs/brain/kit.md`, para a próxima atualização não os perder.
+as deste projeto se chamam "Em vigor" e "Substituídas" (B-021); desde o
+kit 2.0.6 ele as acha pelas marcas `<!-- decisions: ... -->`. Os dois
+scripts são do kit: o ajuste que falta no kit está listado em
+`docs/brain/kit.md`, para a próxima atualização não o perder.
 
 Cada teste roda o script numa cópia de `docs/` e `scripts/`, para não
 mexer nos registros do repositório.

@@ -12,7 +12,7 @@ maker_language = "português do Brasil"
 dashboard_language = "pt-BR"
 timezone = "America/Sao_Paulo"
 license = "0BSD"
-dashboard_url = "none yet (set it here when the maker creates one)"
+dashboard_url = "https://brahm.github.io/linux-para-todos-os-roles/painel/"
 year = "2026"
 
 [kit]
