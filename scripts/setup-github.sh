@@ -7,8 +7,8 @@
 #      Pro or Max plan, made by `claude setup-token`;
 #   2. two rulesets on the default branch: changes arrive by pull request,
 #      the checks `Review`, those of checks.yml and those of project.yml
-#      must pass, from GitHub Actions and with no bypass, and a change to
-#      the files of .github/CODEOWNERS waits for the maker;
+#      must pass, with no bypass, and a change to the files of
+#      .github/CODEOWNERS waits for the maker;
 #   3. a squash merge whose commit message is the title and the
 #      description of the pull request (scripts/records.py).
 #
@@ -21,12 +21,13 @@
 # it changes anything (--yes does not ask); it stops when the repository
 # is not the one of docs/kit.toml, unless --repo names it. It can be run
 # again at any time: a secret that exists is kept unless --replace-token
-# is given, and the rulesets, named "agent-kit: main" and "agent-kit: main
-# checks", are updated in place, keeping the checks the second one already
-# requires. Each --check adds a required check, such as the job of a CI the
-# project had before the kit; --only-checks requires only those given and
-# `Review`. --dir names the project when the script runs from elsewhere
-# (the kit's install.sh does).
+# is given, and the rulesets, named "agent-kit: main checks" (the required
+# checks, which nobody bypasses) and "agent-kit: main" (a pull request and
+# the Code Owner), are updated in place, keeping the checks they already
+# require. Each --check adds a required
+# check, such as the job of a CI the project had before the kit;
+# --only-checks requires only those given and `Review`. --dir names the
+# project when the script runs from elsewhere (the kit's install.sh does).
 #
 # The token is read from the variable CLAUDE_CODE_OAUTH_TOKEN, or typed at
 # the terminal without being shown. It goes from memory to `gh secret set`
@@ -35,14 +36,15 @@
 # A personal account cannot approve its own pull request, so the ruleset
 # asks for no approval count; the repository's admins (the maker) may merge
 # a pull request that waits for a Code Owner with the bypass, knowing why.
+# A bypass covers every rule of its ruleset, so the checks are in the other
+# one, which has none: a red check stops the merge even for an admin.
 # GitHub Free has no rulesets for private repositories: the script then
 # says so, and the review still comments on every pull request.
 
 set -euo pipefail
 
 DIR=$(dirname "$0")/.. REPO= REPO_GIVEN=0 CHECKS= ONLY=0 YES=0 REPLACE=0 TOKEN_STEP=1 RULES_STEP=1 DRY=0
-RULESET_NAME='agent-kit: main'
-CHECKS_RULESET_NAME='agent-kit: main checks'
+RULESET_NAME='agent-kit: main' CHECKS_RULESET='agent-kit: main checks'
 while [ $# -gt 0 ]; do
     case "$1" in
         --repo) REPO=$2; REPO_GIVEN=1; shift 2 ;;
@@ -173,11 +175,20 @@ PY
     fi
     CHECKS=$CHECKS$given
     [ -f .github/CODEOWNERS ] || say 'Note: there is no .github/CODEOWNERS here, so no file waits for the maker (docs/kit.md).'
-    # The checks the checks ruleset already requires stay, unless --only-checks.
-    local checks_id
-    checks_id=$(gh api "repos/$REPO/rulesets?includes_parents=false" --jq ".[] | select(.name == \"$CHECKS_RULESET_NAME\") | .id" 2>/dev/null | head -n 1 || true)
-    if [ -n "$checks_id" ] && [ "$ONLY" = 0 ]; then
-        CHECKS=$CHECKS$(gh api "repos/$REPO/rulesets/$checks_id" 2>/dev/null | python3 -c '
+    # Two rulesets, since a bypass covers every rule of its ruleset: "agent-kit: main" asks
+    # for a pull request and the Code Owner, which the maker may bypass; "agent-kit: main
+    # checks" requires the checks, and nobody bypasses it, an agent with the maker's token
+    # included.
+    local id checks_id action=created
+    id=$(ruleset_id "$RULESET_NAME")
+    checks_id=$(ruleset_id "$CHECKS_RULESET")
+    [ -z "$checks_id" ] || action=updated
+    # The checks either ruleset already requires stay (before 2.0.9 they were in the first),
+    # unless --only-checks.
+    if [ "$ONLY" = 0 ]; then
+        local r
+        for r in $id $checks_id; do
+            CHECKS=$CHECKS$(gh api "repos/$REPO/rulesets/$r" 2>/dev/null | python3 -c '
 import json, sys
 try:
     rules = json.load(sys.stdin).get("rules", [])
@@ -188,81 +199,64 @@ for r in rules:
         for c in r.get("parameters", {}).get("required_status_checks", []):
             print(c.get("context", ""))
 ' || true)$'\n'
+        done
     fi
     CHECKS=$(printf '%s' "$CHECKS" | awk 'NF && !seen[$0]++')$'\n'
-    local body checks_body
-    body=$(NAME=$RULESET_NAME python3 - <<'PY'
+    if [ "$DRY" = 1 ]; then
+        say "would: save ($action) the ruleset \"$CHECKS_RULESET\" requiring: ${CHECKS//$'\n'/; }"
+        say "would: save the ruleset \"$RULESET_NAME\": a pull request, and the Code Owner for .github/"
+        return
+    fi
+    # The checks first, so that main is never without them.
+    save_ruleset "$checks_id" "$(CHECKS=$CHECKS NAME=$CHECKS_RULESET ruleset_body checks)" || return 0
+    save_ruleset "$id" "$(NAME=$RULESET_NAME ruleset_body review)" || return 0
+    say "Rulesets \"$CHECKS_RULESET\" and \"$RULESET_NAME\": $action. Changes to the default branch need a pull"
+    say "  request whose checks pass (${CHECKS//$'\n'/; }), with no bypass; a change to the files of"
+    say '  CODEOWNERS waits for the maker, who may merge it with the bypass.'
+}
+ruleset_id() {
+    gh api "repos/$REPO/rulesets?includes_parents=false" --jq ".[] | select(.name == \"$1\") | .id" 2>/dev/null \
+        | head -n 1 || true
+}
+# The JSON of one ruleset: `checks` (the required checks, the branch kept, no bypass) or `review`
+# (a pull request, the Code Owner, the admins' bypass through a pull request).
+ruleset_body() {
+    KIND=$1 python3 - <<'PY'
 import json, os
-print(json.dumps({
-    'name': os.environ['NAME'],
-    'target': 'branch',
-    'enforcement': 'active',
-    'conditions': {'ref_name': {'include': ['~DEFAULT_BRANCH'], 'exclude': []}},
-    # The repository's admins (the maker) may merge a pull request that
-    # waits for them, through the pull request only: never a direct push.
-    'bypass_actors': [{'actor_id': 5, 'actor_type': 'RepositoryRole', 'bypass_mode': 'pull_request'}],
-    'rules': [
+base = {'name': os.environ['NAME'], 'target': 'branch', 'enforcement': 'active',
+        'conditions': {'ref_name': {'include': ['~DEFAULT_BRANCH'], 'exclude': []}}}
+if os.environ['KIND'] == 'checks':
+    # Each check must come from GitHub Actions (integration 15368), so that no
+    # other app or token can post a passing status of the same name.
+    checks = [c.strip() for c in os.environ['CHECKS'].splitlines() if c.strip()]
+    base |= {'bypass_actors': [], 'rules': [
         {'type': 'deletion'},
         {'type': 'non_fast_forward'},
-        {'type': 'pull_request', 'parameters': {
+        {'type': 'required_status_checks', 'parameters': {
+            'strict_required_status_checks_policy': False,
+            'required_status_checks': [{'context': c, 'integration_id': 15368} for c in checks]}}]}
+else:
+    base |= {
+        # The repository's admins (the maker) may merge a pull request that
+        # waits for them, through the pull request only: never a direct push.
+        'bypass_actors': [{'actor_id': 5, 'actor_type': 'RepositoryRole', 'bypass_mode': 'pull_request'}],
+        'rules': [{'type': 'pull_request', 'parameters': {
             'required_approving_review_count': 0,   # a personal account cannot approve its own
             'require_code_owner_review': True,       # .github/ and the review's judge wait for the maker
             'dismiss_stale_reviews_on_push': False,
             'require_last_push_approval': False,
-            'required_review_thread_resolution': False}},
-    ],
-}))
+            'required_review_thread_resolution': False}}]}
+print(json.dumps(base))
 PY
-)
-    # The checks live in a ruleset of their own, with no bypass: the
-    # maker's bypass of the first one, meant for a review that waits for a
-    # Code Owner, must not also skip a failing check. Each check must come
-    # from GitHub Actions (integration 15368), so that no other app or
-    # token can post a passing status of the same name.
-    checks_body=$(CHECKS=$CHECKS NAME=$CHECKS_RULESET_NAME python3 - <<'PY'
-import json, os
-checks = [c.strip() for c in os.environ['CHECKS'].splitlines() if c.strip()]
-print(json.dumps({
-    'name': os.environ['NAME'],
-    'target': 'branch',
-    'enforcement': 'active',
-    'conditions': {'ref_name': {'include': ['~DEFAULT_BRANCH'], 'exclude': []}},
-    'bypass_actors': [],
-    'rules': [
-        {'type': 'required_status_checks', 'parameters': {
-            'strict_required_status_checks_policy': False,
-            'required_status_checks': [{'context': c, 'integration_id': 15368} for c in checks]}},
-    ],
-}))
-PY
-)
-    # The checks first: updating the older ruleset in place takes its
-    # checks away, so the checks ruleset must already exist by then.
-    save_ruleset "$CHECKS_RULESET_NAME" "$checks_body" || return 0
-    save_ruleset "$RULESET_NAME" "$body" || return 0
-    [ "$DRY" = 1 ] && return 0
-    say "Rulesets saved. Changes to the default branch need a pull request whose checks,"
-    local list=${CHECKS%$'\n'}
-    say "  from GitHub Actions, pass (${list//$'\n'/; }), with no bypass;"
-    say "  a change to the files of CODEOWNERS waits for the maker."
 }
-
-# Creates or updates, in place, the ruleset of this name. Returns 1 when
-# GitHub refused it, after saying why.
+# Creates the ruleset, or updates the one of that id; fails, having said why, when GitHub refuses.
 save_ruleset() {
-    local name=$1 body=$2 id action=created out
-    id=$(gh api "repos/$REPO/rulesets?includes_parents=false" --jq ".[] | select(.name == \"$name\") | .id" 2>/dev/null | head -n 1 || true)
-    [ -z "$id" ] || action=updated
-    if [ "$DRY" = 1 ]; then
-        say "would: save ($action) the ruleset \"$name\""
-        return 0
-    fi
-    if [ -n "$id" ]; then
-        out=$(printf '%s' "$body" | gh api -X PUT "repos/$REPO/rulesets/$id" --input - 2>&1 >/dev/null) || { rules_failed "$out"; return 1; }
+    local out
+    if [ -n "$1" ]; then
+        out=$(printf '%s' "$2" | gh api -X PUT "repos/$REPO/rulesets/$1" --input - 2>&1 >/dev/null) || { rules_failed "$out"; return 1; }
     else
-        out=$(printf '%s' "$body" | gh api -X POST "repos/$REPO/rulesets" --input - 2>&1 >/dev/null) || { rules_failed "$out"; return 1; }
+        out=$(printf '%s' "$2" | gh api -X POST "repos/$REPO/rulesets" --input - 2>&1 >/dev/null) || { rules_failed "$out"; return 1; }
     fi
-    say "Ruleset \"$name\": $action."
 }
 rules_failed() {
     RULES_FAILED=1

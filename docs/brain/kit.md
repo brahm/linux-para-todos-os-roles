@@ -12,7 +12,7 @@ Updated: 2026-12-13
 - Como atualizar: clone o kit com `git clone --filter=blob:none`, que
   traz o histórico, e rode
   `python3 KIT/project-template/scripts/update-kit.py KIT/project-template --project .`.
-  Ele lista os arquivos em conflito. A atualização para a 2.0.8 foi
+  Ele lista os arquivos em conflito. A atualização para a 2.0.9 foi
   feita assim.
 - O que guardar ao resolver um conflito:
   - a `actions/checkout` na v7.0.1 (o kit fixa a v6.1.0; as duas clonam
@@ -22,19 +22,14 @@ Updated: 2026-12-13
     `persist-credentials: false`, a `classify` sem `--ci-review` (D-030) e
     o REUSE pela `fsfe/reuse-action` fixada por SHA, e não um
     `pip install` sem soma de verificação;
-  - no `scripts/setup-github.sh`, a segunda regra da `main`
-    ("agent-kit: main checks"), com os checks vindos do GitHub Actions e
-    sem exceção. Os checks que ela já exige ficam, como o kit faz com a
-    regra única dele;
+  - no `scripts/setup-github.sh`, os checks exigidos vindos só do GitHub
+    Actions (`integration_id` 15368), para outro app ou token não poder
+    mandar um status verde com o mesmo nome, e nada de `ci_review_on`
+    (D-030);
   - as permissões mais estreitas do `.claude/settings.json`;
   - o `open-code-review` e o `close-task-set` pedindo a revisão de toda
     mudança (D-030), e o parágrafo do `ci_review` em `false` no
     `docs/kit.md`;
-  - no `scripts/check-evidence.py`, o `mod testes` de um arquivo Rust
-    contado como teste só quando o módulo está no próprio arquivo
-    (`mod testes {`). O kit conta tudo depois de `#[cfg(test)]`, e um
-    `mod testes;` que aponta para outro arquivo faria o resto do código
-    virar teste. Os testes estão em `scripts/testes/test_scripts_do_kit.py`;
   - as páginas de `docs` que o projeto escreveu em português ou
     ajustou: `README.md`, o índice do `brain/README.md` e a publicação do
     painel pelo `site.yml` no `dashboard/README.md` (D-022). O kit não
@@ -43,8 +38,10 @@ Updated: 2026-12-13
   do `review.yml` (base que não é a `main`, regras lidas do ramo de base,
   `python3 -I`, nada de `ocr` pelo npm), o `kit.py decide` com as tabelas
   traduzidas (pelas marcas `<!-- decisions: current -->` e
-  `<!-- decisions: replaced -->` do `decisions.md`) e os títulos do
-  `records.py` em português.
+  `<!-- decisions: replaced -->` do `decisions.md`), os títulos do
+  `records.py` em português, a regra dos checks sem exceção no
+  `setup-github.sh` e o `check-evidence.py` que só conta um módulo de
+  teste escrito no próprio arquivo Rust (2.0.9).
 - Quando a lista encolhe: quando o template trouxer um destes ajustes,
   tire a linha daqui na mesma atualização.
 

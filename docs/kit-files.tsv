@@ -79,6 +79,7 @@ scripts/check-docs.py	24496084cfa89a7fe9bf13b50ff710dbc78e08fa
 scripts/check-prose.py	3f995545e4fc56395d51ad218de9fa48a2d00f43
 scripts/code-graph.sh	7a4943e1ea8652a18ff2d7ccd0937901376c27d4
 scripts/dashboard.py	77e4e454358b49ca99bcbd64ab923206132fd2fb
+scripts/kit.py	0777aa52188455fdb2fe98a8e8b925dc7c118c98
 scripts/ponytail.py	f6cf37a119091e5093e77f9ad2f33ad9c1a03b48
 scripts/records.py	fb4329dceb16b121db755fec5792905519b6e41c
 scripts/review-report.py	7b5f129f50b835ee738b47f0d0d2628c1bc01dcd
