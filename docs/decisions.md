@@ -24,6 +24,7 @@ scripts de conferência e o painel as leem: `Current` (em vigor), `Current
 
 | Id | Data | Decisão | Status |
 | --- | --- | --- | --- |
+| D-057 | 2026-12-12 | O projeto passa ao Project Kit 2.0 no perfil `guided` (`docs/kit.toml`), o mais perto do jeito de trabalhar da 1.x: os passos de `docs/guided.md` em toda tarefa. O `HISTORY.md` e a linha do tempo do diário passam a sair dos títulos e das descrições dos pull requests (`scripts/records.py`), com os títulos de seção que o kit escreve em inglês (D-021); o que veio até o #20 fica como foi escrito. | Current (assumed, not contested) |
 | D-056 | 2026-12-12 | A revisão automática do CI não instala o `ocr` pelo npm: os arquivos são escolhidos pelo git. Fecha a B-003. | Current |
 | D-055 | 2026-12-12 | O script de instalação fica em `install/instalar.sh`, e não na raiz. O resto da D-052 continua: o workflow que publica as versões (`versao.yml`) nasce na P2, para a versão de teste, e a C-020 é conferida com a versão publicada na P3. | Current |
 | D-054 | 2026-12-12 | No GNOME do Ubuntu 24.04, o Pronto para estudar instala o VLC no lugar do Celluloid, que cai às vezes ao abrir numa sessão sem placa de vídeo (B-015). | Current |

@@ -1,0 +1,109 @@
+# As conferências do projeto em todo pull request e em todo commit da main
+# (D-018): o bora, os workflows e a montagem do site. Este arquivo é do
+# projeto: uma atualização do Project Kit não o troca. O
+# scripts/project-checks.sh roda as mesmas na máquina de quem contribui.
+#
+# Toda action é fixada pelo SHA do commit, com a versão no comentário
+# (D-010); o job "workflows" barra a que não estiver. A actions/checkout
+# precisa ser a 6.0.3 ou mais nova: este repositório usa SHA-256, e as
+# anteriores não sabem baixá-lo. Os nomes dos jobs são os das conferências
+# exigidas na main: mudar um nome é mudar a regra da main também.
+name: Project checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# Num pull request, um push novo cancela a conferência do anterior. Na
+# main, não: dois merges seguidos cancelariam a conferência do primeiro, e
+# esse commit ficaria sem resultado.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  bora:
+    name: "bora: formatação, clippy e testes"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Instala a versão do Rust que o rust-toolchain.toml fixa.
+      - name: Rust do projeto
+        run: rustup toolchain install
+      - name: Formatação
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- --deny warnings
+      - name: Testes
+        run: cargo test --locked
+      - name: Documentação do código
+        env:
+          RUSTDOCFLAGS: --deny warnings
+        run: cargo doc --no-deps --locked
+      # A parte do script de instalação que não precisa da rede nem do
+      # root (F-024); o runner roda como pessoa comum.
+      - name: Script de instalação
+        run: tests/instalar/testar.sh
+      # Como root e com a rede, na máquina descartável do CI: as conferências
+      # do instalador falham quando devem e a instalação funciona (F-024).
+      - name: O instalador como root
+        run: sudo env BORA_TESTE_RAIZ=1 tests/instalar/raiz.sh
+
+  # Aplica, confere e desfaz um rolê de teste de verdade, como root, num
+  # contêiner de cada distro do MVP (C-010, D-032). O binário é compilado
+  # no runner, que tem a glibc mais velha das cinco, e roda nas imagens.
+  # Um job só, e não uma matriz, para a regra da main exigir um nome só.
+  conteiner:
+    name: "Contêiner: as distros do MVP"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust do projeto
+        run: rustup toolchain install
+      - name: Compilar o bora
+        run: cargo build --release --locked
+      - name: Aplicar, conferir e desfazer em cada distro
+        run: tests/conteiner/todas.sh
+
+  workflows:
+    name: "Workflows: YAML válido e actions fixadas por SHA"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
+      - name: PyYAML, com versão e soma de verificação fixas
+        run: python3 -m pip install --require-hashes --no-deps -r scripts/requisitos-ci.txt
+      - name: Workflows
+        run: python3 scripts/conferir-workflows.py
+      - name: Testes da conferência
+        run: python3 -m unittest discover -s scripts/testes
+
+  site:
+    name: "Site: montagem e links"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0      # o painel lê do git o histórico inteiro (kit 2.0)
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
+      - name: Montar o site e conferir os links
+        run: site/montar.sh

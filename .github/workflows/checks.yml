@@ -1,10 +1,11 @@
-# As conferências de todo pull request e de todo commit da main (D-018):
-# as regras do Project Kit, o bora, os workflows e a montagem do site.
-# O scripts/check-all.sh roda as mesmas, na mesma ordem, na máquina de quem
-# contribui.
+# As conferências das regras do Project Kit em todo pull request e em todo
+# commit da main (D-018): o backlog, o painel, as páginas, a prosa, as
+# evidências e as licenças. As do bora, dos workflows e do site ficam em
+# .github/workflows/project.yml, que é do projeto. O scripts/check-all.sh
+# roda as mesmas na máquina de quem contribui.
 #
 # Toda action é fixada pelo SHA do commit, com a versão no comentário
-# (D-010); o job "workflows" barra a que não estiver. A actions/checkout
+# (D-010); o job "workflows" do project.yml barra a que não estiver. A actions/checkout
 # precisa ser a 6.0.3 ou mais nova: este repositório usa SHA-256, e as
 # anteriores não sabem baixá-lo.
 name: Checks
@@ -13,6 +14,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, edited]   # edited: o texto do pull request também é conferido
 
 permissions:
   contents: read
@@ -34,7 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0    # a conferência dos registros compara com o ramo de base
+          fetch-depth: 0    # a prosa dos commits e a revisão local comparam com o ramo de base
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
@@ -51,16 +53,25 @@ jobs:
         run: python3 scripts/check-docs.py
       - name: Evidências dos itens prontos
         run: python3 scripts/check-evidence.py
-      # Um pull request precisa registrar o painel e trazer a linha do
-      # HISTORY.md e a entrada do diário. Os abertos por um robô
-      # (atualizações de dependência) passam direto. Quem conta é o autor do
-      # pull request, e não o `github.actor`, que é só quem fez o último
-      # push: um robô que atualiza o ramo de uma pessoa não pula a conferência.
-      - name: Registros do conjunto de tarefas
+      # A prosa das páginas que o pull request muda, do título e do texto
+      # dele e das mensagens dos commits, pelo docs/writing-style.md. Os
+      # abertos por um robô (atualizações de dependência) passam direto.
+      # Quem conta é o autor do pull request, e não o `github.actor`, que é
+      # só quem fez o último push: um robô que atualiza o ramo de uma pessoa
+      # não pula a conferência.
+      - name: Prosa
         if: github.event_name == 'pull_request' && !endsWith(github.event.pull_request.user.login, '[bot]')
         env:
           BASE: ${{ github.base_ref }}
-        run: python3 scripts/check-records.py --base "origin/$BASE"
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          status=0
+          python3 scripts/check-prose.py --base "origin/$BASE" || status=1
+          printf '%s\n\n%s\n' "$TITLE" "$BODY" | python3 scripts/check-prose.py --stdin 'the pull request' || status=1
+          git log --no-merges --format='%B' "origin/$BASE..HEAD" | grep -v -E '^(Co-Authored-By|Claude-Session|Signed-off-by): ' \
+              | python3 scripts/check-prose.py --stdin 'the commit messages' || status=1
+          exit $status
       # Uma mudança que precisa de revisão antes do pull request
       # (docs/review.md) a tem registrada em docs/dashboard/reviews.tsv.
       - name: Revisão local da mudança
@@ -71,85 +82,3 @@ jobs:
         run: python3 scripts/review.py classify --base "origin/$BASE" --head "$HEAD" --require
       - name: Licenças (REUSE)
         uses: fsfe/reuse-action@bb774aa972c2a89ff34781233d275075cbddf542 # v5.0.0
-
-  bora:
-    name: "bora: formatação, clippy e testes"
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # Instala a versão do Rust que o rust-toolchain.toml fixa.
-      - name: Rust do projeto
-        run: rustup toolchain install
-      - name: Formatação
-        run: cargo fmt --all --check
-      - name: Clippy
-        run: cargo clippy --all-targets --locked -- --deny warnings
-      - name: Testes
-        run: cargo test --locked
-      - name: Documentação do código
-        env:
-          RUSTDOCFLAGS: --deny warnings
-        run: cargo doc --no-deps --locked
-      # A parte do script de instalação que não precisa da rede nem do
-      # root (F-024); o runner roda como pessoa comum.
-      - name: Script de instalação
-        run: tests/instalar/testar.sh
-      # Como root e com a rede, na máquina descartável do CI: as conferências
-      # do instalador falham quando devem e a instalação funciona (F-024).
-      - name: O instalador como root
-        run: sudo env BORA_TESTE_RAIZ=1 tests/instalar/raiz.sh
-
-  # Aplica, confere e desfaz um rolê de teste de verdade, como root, num
-  # contêiner de cada distro do MVP (C-010, D-032). O binário é compilado
-  # no runner, que tem a glibc mais velha das cinco, e roda nas imagens.
-  # Um job só, e não uma matriz, para a regra da main exigir um nome só.
-  conteiner:
-    name: "Contêiner: as distros do MVP"
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Rust do projeto
-        run: rustup toolchain install
-      - name: Compilar o bora
-        run: cargo build --release --locked
-      - name: Aplicar, conferir e desfazer em cada distro
-        run: tests/conteiner/todas.sh
-
-  workflows:
-    name: "Workflows: YAML válido e actions fixadas por SHA"
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
-        with:
-          python-version: "3.12"
-      - name: PyYAML, com versão e soma de verificação fixas
-        run: python3 -m pip install --require-hashes --no-deps -r scripts/requisitos-ci.txt
-      - name: Workflows
-        run: python3 scripts/conferir-workflows.py
-      - name: Testes da conferência
-        run: python3 -m unittest discover -s scripts/testes
-
-  site:
-    name: "Site: montagem e links"
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 100    # o painel lê o histórico recente
-          persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
-        with:
-          python-version: "3.12"
-      - name: Montar o site e conferir os links
-        run: site/montar.sh
