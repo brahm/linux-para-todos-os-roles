@@ -268,9 +268,9 @@ of `sensitive_paths`, a dependency or a migration. The check
 classification on the pull request and fails when such a change has no
 review recorded.
 
-In this project `ci_review` stays `false`, although the pull requests
-have the automatic review: D-030 asks a code review of every task, so
-every change of code is reviewed here first, whatever its size. The
+In this project `ci_review` stays `false`. The pull requests have the
+automatic review, but D-030 asks a code review of every task. So every
+change of code is reviewed here first, whatever its size. The
 proportional review of kit 1.27.0 waits for the maker.
 
 | Agent | Where the gate runs |
