@@ -17,6 +17,7 @@ linhas mais abaixo foram escritas à mão, com o prefixo `Added:`,
 
 ## Mudanças desde a última versão
 
+* Atualiza o Project Kit para a 2.0.9 (#23)
 * Corrige três conferências do kit para o projeto e guarda os ajustes do kit fora do docs/kit.md (#22)
 * Atualiza o Project Kit para a 2.0.1 (#21)
 

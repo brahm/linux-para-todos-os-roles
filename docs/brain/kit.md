@@ -12,7 +12,7 @@ Updated: 2026-12-13
 - Como atualizar: clone o kit com `git clone --filter=blob:none`, que
   traz o histórico, e rode
   `python3 KIT/project-template/scripts/update-kit.py KIT/project-template --project .`.
-  Ele lista os arquivos em conflito. A atualização para a 2.0.9 foi
+  Ele lista os arquivos em conflito. A atualização para a 2.0.10 foi
   feita assim.
 - O que guardar ao resolver um conflito:
   - a `actions/checkout` na v7.0.1 (o kit fixa a v6.1.0; as duas clonam

@@ -633,6 +633,54 @@ marcas abaixo; o que está acima delas foi escrito à mão até o #20.
 
 ### 2026-12-13
 
+#### Atualiza o Project Kit para a 2.0.9 (#23)
+
+_Requested by **Brahm** · [project thread](https://claude.ai/code/project/chan_017KDnqTgmv8XSoC71hRScsQ?thread=cmsg_017KDnqTgmv8XSoC71hRScsQLURXAACtEXdcNweWgqubPe)_
+
+##### O que muda
+
+O projeto passa do Project Kit 2.0.1 para o 2.0.9, a versão mais nova do [brahm/project-kit](https://github.com/brahm/project-kit). Desta vez o `update-kit.py` do kit juntou tudo em três vias e marcou sete conflitos, resolvidos à mão.
+
+O que a 2.0.8 e a 2.0.9 trazem e o projeto já fazia por conta própria:
+
+- O `review.yml` do kit agora tem o endurecimento que o projeto tinha: recusa a base que não é a `main`, lê as regras do ramo de base, roda o Python com `-I` e não instala o `ocr` pelo npm. O arquivo fica com o texto do kit, mudando só a `actions/checkout` para a v7.0.1.
+- Todas as actions do kit vêm fixadas por SHA, e o `security.py check` falha numa action fixada por tag.
+- O `kit.py decide` acha as tabelas traduzidas pelas marcas `` e ``, que o `decisions.md` ganhou. A correção local do #22 saiu.
+- O `records.py` escreve os títulos em português.
+- A conferência da prosa só cobra os sinais nas linhas que a mudança toca.
+- O `check-evidence.py` só conta um módulo de teste do Rust escrito no próprio arquivo, como a correção do #22, e o arquivo volta ao texto do kit (2.0.9).
+- O `setup-github.sh` põe os checks exigidos numa regra própria, sem exceção, como o projeto já fazia (2.0.9).
+
+O que ficou do projeto, contra o texto do kit:
+
+- No `checks.yml`, os passos do projeto: o REUSE pela action fixada por SHA, e não por `pip install` sem soma; a `classify` sem `--ci-review` (D-030).
+- No `setup-github.sh`, o texto do kit com duas mudanças: os checks exigidos só valem vindos do GitHub Actions (`integration_id` 15368), e não há o `ci_review_on` (D-030).
+
+O `docs/kit.toml` ganhou o endereço do painel, e a nota `docs/brain/kit.md` foi reescrita: diz o que o kit já resolve e o que ainda precisa ser guardado a cada atualização.
+
+##### Itens do inventário e decisões
+
+C-001 (o Project Kit no projeto). Segue a D-010, a D-022, a D-030 e a D-056. Nenhuma decisão nova.
+
+##### Decisões assumidas
+
+Nenhuma.
+
+##### Como foi testado
+
+- `scripts/check-all.sh` passou inteiro, com o REUSE (reuse 6.3.0).
+- `scripts/testes/test_scripts_do_kit.py` passou com o `check-evidence.py` da 2.0.9. Com o da 2.0.8, o teste do `mod testes;` falhava.
+- Revisão de código registrada: 4 achados, todos corrigidos. Os arquivos iguais ao modelo do kit foram comparados byte a byte com ele e rodados pelo check-all, sem leitura linha a linha.
+- Não rodei o `setup-github.sh` de verdade: o `gh` desta sessão não passa na conferência de login dele. Conferi a sintaxe e a leitura dos jobs do `project.yml`.
+
+##### Risco do merge
+
+Um revert desfaz tudo. O risco está no CI: a revisão automática muda de texto e de versão da action.
+
+##### Ficou por fazer
+
+- B-023, na P4: o `review.py` e o `update-kit.py` do kit calculam o id de arquivo com SHA-1, e este repositório usa SHA-256. A revisão automática achou; o efeito é do lado seguro (revisa mais), e com o `ci_review` em `false` o `kit-files.tsv` nem atua aqui. A correção é do template.
+
 #### Corrige três conferências do kit para o projeto e guarda os ajustes do kit fora do docs/kit.md (#22)
 
 _Requested by **Brahm** · [project
