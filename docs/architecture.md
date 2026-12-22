@@ -4,7 +4,7 @@ Como o Linux para todos os rolês é construído, para quem vai mexer nele.
 Esta página é o documento próprio do diagrama de arquitetura (D-016): ela
 é atualizada na mesma mudança que cria, divide ou junta uma parte.
 
-Estado em 2026-12-12: o `bora` tem oito partes construídas, `cli`,
+Estado em 2026-12-22: o `bora` tem oito partes construídas, `cli`,
 `menus`, `inventario`, `role`, `catalogo`, `executor`, `arquivos` e
 `atualizacao`. As outras estão
 planejadas, cada uma com a fase do [roteiro](roadmap.md) em que nasce.
@@ -74,7 +74,7 @@ vale para o código da parte; os testes podem usar o que precisarem.
 | Parte | O que faz | Pode depender de | Fase |
 | --- | --- | --- | --- |
 | `cli` | Lê os argumentos, escolhe o comando, escreve na tela e devolve o código de saída | todas as outras | P0, construída |
-| `inventario` | Olha a máquina, só lendo, e devolve o inventário como dados | nenhuma | P0, primeira fatia; P1, o básico de um rolê; completa em P4 |
+| `inventario` | Olha a máquina, só lendo, e devolve o inventário como dados: o básico de um rolê, o inventário completo e o resumo sem dados sensíveis | nenhuma | P0, primeira fatia; P1, o básico de um rolê; P4, completa ([F-040 a F-046](specs/F-040-inventario-completo.md)) |
 | `menus` | Menus de terminal para escolher o rolê, ler a descrição, revisar o que vai mudar e confirmar | `role`, `inventario` | P1, construída |
 | `role` | O formato do rolê: lê o manifesto, valida pelo esquema e recusa o que foge dele, e diz se a máquina atende ao rolê (D-031) | nenhuma | P1, construída |
 | `executor` | Roda as três operações de um rolê e mantém o registro que permite desfazer | `role`, `arquivos` | P1, construída |
@@ -150,7 +150,9 @@ vez, quando ainda não existe um `bora` na máquina.
 
 Hoje existem os passos 1 a 5. O rolê vem do catálogo, ou de uma pasta
 quando o argumento tem barra. O passo 2 lê o inventário básico: a distro, a
-arquitetura, o kernel, a memória e o disco livre.
+arquitetura, o kernel, a memória e o disco livre. O `bora inventario` lê
+o inventário completo e pode gravá-lo num arquivo; o resumo sem dados
+sensíveis já existe, à espera do `ajuste` da P5.
 
 ## Extensões de padrões
 
@@ -162,3 +164,4 @@ comportamento de quem não a entende, na mesma mudança que a cria.
 | --- | --- | --- | --- |
 | O manifesto do rolê, `role.toml` (F-010, F-018, D-039) | TOML 1.0, com o esquema em JSON Schema draft 2020-12 | [specs/F-010-formato-do-role.md](specs/F-010-formato-do-role.md) e [specs/esquema-do-role.json](specs/esquema-do-role.json) | O `bora` recusa um manifesto de outro `formato`, dizendo as duas versões |
 | O registro de uma aplicação, `registro.json` (F-012) | JSON | [specs/F-012-motor-do-role.md](specs/F-012-motor-do-role.md#o-registro) | O `bora` recusa um registro de outro `formato` e não desfaz nada dele |
+| O arquivo do inventário, gravado por `bora inventario --gravar` (F-045), e o resumo para a IA (F-046) | JSON, com `formato` 1 | [specs/F-040-inventario-completo.md](specs/F-040-inventario-completo.md) e os tipos `Completo` e `Resumo` de `src/inventario.rs` | Hoje nada no `bora` lê o arquivo. Quem ler confere o `formato` e recusa outro; um campo novo não muda a versão |

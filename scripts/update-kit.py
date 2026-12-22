@@ -46,7 +46,6 @@ scripts/check-all.sh (the update-from-template skill does both).
 """
 import argparse
 import filecmp
-import hashlib
 import os
 import pathlib
 import re
@@ -172,8 +171,9 @@ def is_kit(rel):
 
 
 def blob(path):
-    data = path.read_bytes()
-    return hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()
+    """The git id of a file, in the object format of the project's repository (SHA-1 or SHA-256)."""
+    return subprocess.run(['git', 'hash-object', '--', str(path)], cwd=ROOT, check=True,
+                          capture_output=True, text=True).stdout.strip()
 
 
 def write_manifest(names):

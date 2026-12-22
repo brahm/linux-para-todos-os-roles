@@ -11,10 +11,16 @@ kit 2.0.6 ele as acha pelas marcas `<!-- decisions: ... -->`. Desde o kit 2.0.9,
 scripts trazem as correções; os testes ficam para pegar uma volta atrás
 numa atualização.
 
+O `review.py` e o `update-kit.py` calculavam o id de um arquivo com o
+SHA-1 à mão, e este repositório usa o SHA-256: o id nunca batia com o do
+git (B-023). Os testes de `IdsDoGit` conferem o id contra o próprio git,
+num repositório SHA-256 de verdade.
+
 Cada teste roda o script numa cópia de `docs/` e `scripts/`, para não
 mexer nos registros do repositório.
 """
 
+import importlib.util
 import pathlib
 import re
 import shutil
@@ -112,6 +118,54 @@ class Decisoes(unittest.TestCase):
             substituidas = texto[texto.index('## Substituídas'):]
             self.assertRegex(substituidas, rf'\| {antiga} \| .* \| Replaced by D-\d+ \|')
             self.assertNotRegex(texto[:texto.index('## Substituídas')], rf'^\| {antiga} \|')
+
+
+def carregar(nome, arquivo, raiz):
+    """Carrega um script do kit pelo caminho, com a raiz apontando para `raiz`."""
+    spec = importlib.util.spec_from_file_location(nome, RAIZ / 'scripts' / arquivo)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    modulo.ROOT = raiz
+    return modulo
+
+
+class IdsDoGit(unittest.TestCase):
+    """B-023: o id de arquivo dos scripts do kit é o do git, no formato do repositório."""
+
+    def repositorio(self, pasta):
+        raiz = pathlib.Path(pasta)
+        subprocess.run(['git', 'init', '-q', '--object-format=sha256', str(raiz)], check=True)
+        (raiz / 'texto.md').write_text('um arquivo\n', encoding='utf-8')
+        (raiz / 'link').symlink_to('texto.md')
+        git = ['git', '-C', str(raiz), '-c', 'user.name=t', '-c', 'user.email=t@t']
+        subprocess.run([*git, 'add', '.'], check=True)
+        subprocess.run([*git, 'commit', '-qm', 'um'], check=True)
+        return raiz
+
+    def id_no_git(self, raiz, caminho):
+        return subprocess.run(['git', '-C', str(raiz), 'rev-parse', f'HEAD:{caminho}'],
+                              capture_output=True, text=True, check=True).stdout.strip()
+
+    def test_review_da_o_id_do_git_ao_arquivo_da_pasta(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            raiz = self.repositorio(pasta)
+            review = carregar('review_b023', 'review.py', raiz)
+            self.assertEqual(review.blob('texto.md'), self.id_no_git(raiz, 'texto.md'))
+            self.assertEqual(review.blob('texto.md', 'HEAD'), self.id_no_git(raiz, 'texto.md'))
+
+    def test_review_da_ao_link_o_mesmo_id_na_sessao_e_no_ci(self):
+        # A impressão digital da mudança usa o id do alvo do link na pasta de
+        # trabalho, e o do commit no CI: as duas têm que bater.
+        with tempfile.TemporaryDirectory() as pasta:
+            raiz = self.repositorio(pasta)
+            review = carregar('review_b023_link', 'review.py', raiz)
+            self.assertEqual(review.link_id('link'), self.id_no_git(raiz, 'link'))
+
+    def test_update_kit_grava_o_id_do_git(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            raiz = self.repositorio(pasta)
+            kit = carregar('update_kit_b023', 'update-kit.py', raiz)
+            self.assertEqual(kit.blob(raiz / 'texto.md'), self.id_no_git(raiz, 'texto.md'))
 
 
 if __name__ == '__main__':

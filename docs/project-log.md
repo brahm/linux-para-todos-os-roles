@@ -1296,6 +1296,46 @@ ver números repetidos com outro conteúdo. Se isso incomodar, a saída é o
 Brahm escolher outro número de partida antes da primeira versão pública
 (F-030).
 
+### D-058: os três modos do `bora inventario` (2026-12-22, assumida)
+
+Decisão: `bora inventario` mostra o inventário completo em texto,
+`bora inventario --gravar ARQUIVO` grava em JSON, com `formato` 1 e modo
+`0600`, e `bora inventario --resumo` mostra o resumo que vai para a IA. Os
+pacotes vêm dos bancos presentes na máquina (`dpkg`, `rpm`, `pacman`),
+sem Flatpak nem Snap. Uma parte que não pode ser lida vira aviso.
+
+Por quê: A D-003 pede que o `bora` faça e registre o inventário, e não
+dizia onde nem como. Gravar onde a pessoa pedir evita uma pasta escondida
+que ninguém acha. O JSON já é o formato do registro das aplicações. Com
+`sudo`, o arquivo fica com quem chamou, e a escrita passa pela
+`arquivos`, que recusa link simbólico. Perguntar aos bancos presentes
+mantém o `inventario` sem depender do `role`, como pede a arquitetura.
+Flatpak e Snap ficam fora porque o MVP instala só dos repositórios
+oficiais (D-050).
+
+Consequência a observar: Um contêiner, ou uma máquina sem systemd ou sem
+o comando `ip`, mostra o inventário com avisos, e não falha.
+
+### D-059: o que o resumo leva para a IA (2026-12-22, assumida)
+
+Decisão: O resumo leva a distro, o hardware sem o modelo dos discos, as
+sessões, o início, UEFI, o idioma, quantos pacotes tem cada banco, os
+serviços ativos e com falha sem o que vem depois do `@`, e quantas
+interfaces de cabo e sem fio existem. Deixa fora o nome da máquina, MAC,
+IP, gateway, DNS, fuso horário, os nomes das interfaces e a lista dos
+pacotes.
+
+Por quê: A fronteira 8 da arquitetura manda deixar de fora senhas,
+chaves, tokens e os identificadores da máquina. O nome de uma interface
+sem fio pode conter o MAC (`wlx00c0ca...`), e a instância de um serviço
+pode ser um uid (`user@1000.service`). O resumo é montado campo a campo,
+e não copiado e limpo: um campo novo do inventário só entra nele quando
+alguém o escreve ali.
+
+Consequência a observar: Na P5, o prompt pode precisar de um dado que o
+resumo não leva, como um pacote específico. Aí a decisão é acrescentar o
+campo ao resumo, com o teste que confere que nada sensível entrou.
+
 ## O que mudou de direção, e o que custou
 
 A D-023, assumida pelo agente, dizia que o MVP seria validado primeiro no

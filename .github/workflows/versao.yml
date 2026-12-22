@@ -38,8 +38,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # A tag tem que começar pela versão do Cargo.toml, para o
-      # `bora versao` dizer a mesma coisa que a página da versão.
+      # A tag tem que ser a versão do Cargo.toml, com o sufixo da
+      # pré-versão, para o `bora versao` dizer a mesma coisa que a página
+      # da versão (B-019).
       - name: A tag bate com o Cargo.toml
         env:
           TAG: ${{ github.ref_name }}

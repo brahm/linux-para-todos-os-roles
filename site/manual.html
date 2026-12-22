@@ -215,6 +215,8 @@ bora 0.1.0</code></pre>
             <tr><td><code>bora conferir ROLÊ</code></td><td>Diz, passo a passo, se o rolê está aplicado</td><td>Não</td></tr>
             <tr><td><code>bora desfazer</code></td><td>Mostra o que vai voltar, pede confirmação e desfaz a aplicação mais recente</td><td>Sim</td></tr>
             <tr><td><code>bora inventario</code></td><td>Mostra o que o <code>bora</code> sabe desta máquina</td><td>Não</td></tr>
+            <tr><td><code>bora inventario --gravar ARQUIVO</code></td><td>Grava o inventário completo em JSON, com a lista dos pacotes e dos serviços</td><td>Não</td></tr>
+            <tr><td><code>bora inventario --resumo</code></td><td>Mostra o resumo que vai para a IA, sem dados sensíveis</td><td>Não</td></tr>
             <tr><td><code>bora esquema</code></td><td>Mostra o esquema do rolê, em JSON Schema</td><td>Não</td></tr>
             <tr><td><code>bora ajuda</code></td><td>Mostra a lista de comandos</td><td>Não</td></tr>
             <tr><td><code>bora versao</code></td><td>Mostra a versão</td><td>Não</td></tr>
@@ -229,15 +231,52 @@ bora 0.1.0</code></pre>
         Serve para scripts. No dia a dia, deixe o <code>bora</code>
         perguntar: ler a revisão é metade da graça.
       </p>
-      <p>O inventário é o que o rolê confere antes de ser aplicado:</p>
+      <p>
+        O inventário é tudo o que o <code>bora</code> enxerga da máquina: o
+        sistema, as peças, os pacotes, os serviços e a rede. Ele só lê, não
+        muda nada e não precisa de <code>sudo</code>. O
+        <code>--gravar</code> e o <code>--resumo</code> chegam na versão
+        seguinte à 0.1.0; a 0.1.0 mostra só a distro, a arquitetura, o
+        kernel, a memória e o disco livre. Num notebook com Ubuntu, sai
+        algo assim:
+      </p>
       <pre class="terminal"><code><span class="pronto">$</span> bora inventario
 Inventário desta máquina
 
+Sistema
   Distro        Ubuntu 24.04.1 LTS (ubuntu 24.04)
   Arquitetura   x86_64
   Kernel        6.8.0-49-generic
-  Memória       15,6 GiB
-  Disco livre   59,3 GiB em /</code></pre>
+  Início        systemd, UEFI
+  Sessões       ubuntu, ubuntu-xorg
+  Idioma        pt_BR.UTF-8
+  Fuso          America/Sao_Paulo
+  Nome          notebook
+
+Hardware
+  Processador   Intel(R) Core(TM) i5-7200U CPU @ 2.50GHz (2 núcleos, 4 threads)
+  Memória       15,6 GiB, e 2,0 GiB de swap
+  Disco livre   59,3 GiB em /
+  Disco         nvme0n1: SSD de 476,9 GiB
+  Vídeo         Intel (i915)
+
+Pacotes e serviços
+  Pacotes       1874 no dpkg
+  Serviços      212 instalados, 41 ativos, 0 com falha
+
+Rede
+  enp3s0        cabo, down
+  lo            loopback, unknown, 127.0.0.1/8 ::1/128
+  wlp2s0        sem fio, up, 192.168.0.10/24
+  Rota padrão   wlp2s0 por 192.168.0.1
+  DNS           127.0.0.53</code></pre>
+      <p>
+        O nome da máquina, os endereços e o fuso aparecem aqui porque o
+        inventário é seu. O resumo que vai para a IA deixa de fora tudo o
+        que identifica você ou a sua máquina: o nome, os endereços MAC e
+        IP, o roteador, o DNS, o fuso e a lista de pacotes. Confira com
+        <code>bora inventario --resumo</code>.
+      </p>
     </section>
 
     <section id="role" aria-labelledby="titulo-role">

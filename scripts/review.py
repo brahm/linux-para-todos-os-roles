@@ -213,9 +213,8 @@ def fingerprint(base, head=None):
         out = subprocess.run(['git', '-C', str(ROOT), 'hash-object', '--stdin-paths'], input='\n'.join(files) + '\n',
                              capture_output=True, text=True, check=True).stdout if files else ''
         ids = dict(zip(files, out.split()))
-        for n in links:                         # git keeps the target of a link, not what it points to
-            target = os.readlink(ROOT / n).encode()
-            ids[n] = hashlib.sha1(b'blob %d\0' % len(target) + target).hexdigest()
+        for n in links:
+            ids[n] = link_id(n)
     parts = [f'{n}\t{ids.get(n) or "deleted"}' for n in names]
     return hashlib.sha256('\n'.join(parts).encode()).hexdigest()[:16] if parts else ''
 
@@ -330,11 +329,18 @@ def blob(path, head=None):
         done = subprocess.run(['git', 'rev-parse', '-q', '--verify', f'{head}:{path}'], cwd=ROOT,
                               capture_output=True, text=True)
         return done.stdout.strip() if done.returncode == 0 else ''
-    try:
-        data = (ROOT / path).read_bytes()
-    except OSError:
+    if not (ROOT / path).is_file():
         return ''
-    return hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()
+    # git computes the id, in the object format of the repository (SHA-1 or SHA-256), cleaning the file
+    # as `git add` would, so it matches the committed one.
+    done = subprocess.run(['git', 'hash-object', '--', path], cwd=ROOT, capture_output=True, text=True)
+    return done.stdout.strip() if done.returncode == 0 else ''
+
+
+def link_id(path):
+    """The git id of a symbolic link in the working tree: git keeps the target of a link, not what it points to."""
+    return subprocess.run(['git', 'hash-object', '--no-filters', '--stdin'], cwd=ROOT, check=True,
+                          input=os.readlink(ROOT / path).encode(), capture_output=True).stdout.decode().strip()
 
 
 def shown(path, ref=None):

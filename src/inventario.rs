@@ -1,19 +1,45 @@
 // SPDX-FileCopyrightText: 2026 Linux para todos os rolês contributors
 // SPDX-License-Identifier: 0BSD
 
-//! O inventário da máquina (D-003), no básico de que um rolê precisa
-//! (F-002, F-017): a distro, a arquitetura, o kernel, a memória e o disco
-//! livre. Quem chama é o `cli`.
+//! O inventário da máquina (D-003). Quem chama é o `cli`.
+//!
+//! Tem duas medidas. [`ler`] traz o básico de que um rolê precisa (F-002,
+//! F-017): a distro, a arquitetura, o kernel, a memória e o disco livre.
+//! [`completo`] junta a ele o hardware, a configuração do sistema, os
+//! pacotes, os serviços e a rede (F-040 a F-044), que podem ser gravados
+//! num arquivo (F-045); [`Resumo`] é a parte sem dados sensíveis que vai
+//! para a IA (F-046). A especificação está em
+//! `docs/specs/F-040-inventario-completo.md`.
 //!
 //! O módulo só lê, nunca muda nada na máquina, e não escreve na tela. A
-//! interpretação dos arquivos do sistema fica em funções que recebem o texto
-//! (fronteira 2 de `docs/architecture.md`), e só [`ler`] abre arquivos.
+//! interpretação dos arquivos do sistema e da saída dos comandos fica em
+//! funções que recebem o texto (fronteira 2 de `docs/architecture.md`); só
+//! as funções sem `interpretar` no nome abrem arquivos ou rodam comandos.
 
+mod hardware;
+mod pacotes;
+mod rede;
+mod resumo;
+mod servicos;
+mod sistema;
+
+pub use hardware::{Disco, Hardware, PlacaDeVideo, Processador};
+pub use pacotes::{BancoDePacotes, Pacote};
+pub use rede::{Interface, Rede, RotaPadrao};
+pub use resumo::Resumo;
+pub use servicos::Servico;
+pub use sistema::Sistema;
+
+use serde::Serialize;
 use std::fmt;
 use std::fs;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+
+/// A versão do formato do arquivo do inventário (F-045). Muda quando um
+/// campo muda de sentido ou sai; um campo novo não muda a versão.
+pub const FORMATO_DO_INVENTARIO: u32 = 1;
 
 /// Onde a distro se apresenta, e a reserva que o `os-release(5)` manda
 /// tentar quando o primeiro caminho não existe.
@@ -40,7 +66,7 @@ pub struct Inventario {
 }
 
 /// A distro, como ela se descreve no `os-release`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Distro {
     /// O identificador em minúsculas, como `ubuntu` ou `debian`. É por ele
     /// que um rolê diz para quais distros foi validado.
@@ -120,7 +146,98 @@ pub fn ler() -> Result<Inventario, ErroDeInventario> {
 }
 
 fn ler_arquivo(caminho: &'static str) -> Result<String, ErroDeInventario> {
-    fs::read_to_string(caminho).map_err(|causa| ErroDeInventario::Leitura { caminho, causa })
+    ler_texto(Path::new(caminho)).map_err(|causa| ErroDeInventario::Leitura { caminho, causa })
+}
+
+/// Lê um arquivo do sistema como texto. O que não for UTF-8 vira o
+/// caractere de substituição, em vez de derrubar a leitura: um byte
+/// estragado no `os-release` não pode deixar a máquina sem inventário
+/// (achado 3 de `docs/audits/2026-12-02.md`).
+fn ler_texto(caminho: &Path) -> io::Result<String> {
+    fs::read(caminho).map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// Lê um arquivo do sistema que pode faltar: `None` quando não existe ou
+/// não abre, já sem o espaço e a quebra de linha das pontas.
+fn ler_se_der(caminho: impl AsRef<Path>) -> Option<String> {
+    ler_texto(caminho.as_ref())
+        .ok()
+        .map(|texto| texto.trim().to_string())
+}
+
+/// O que aconteceu ao rodar um comando que só lê.
+enum Rodado {
+    /// O comando rodou e deu certo; a saída, como texto.
+    Saida(String),
+    /// O comando não existe nesta máquina.
+    NaoExiste,
+    /// O comando existe, mas falhou; o motivo, para o aviso.
+    Falhou(String),
+}
+
+/// Roda um comando que só lê, sem entrada, em inglês (`LC_ALL=C`) para a
+/// saída ter sempre a mesma forma, e sem cores.
+fn rodar(programa: &str, argumentos: &[&str]) -> Rodado {
+    let saida = Command::new(programa)
+        .args(argumentos)
+        .env("LC_ALL", "C")
+        .env("SYSTEMD_COLORS", "0")
+        .stdin(Stdio::null())
+        .output();
+    match saida {
+        Err(erro) if erro.kind() == io::ErrorKind::NotFound => Rodado::NaoExiste,
+        Err(erro) => Rodado::Falhou(erro.to_string()),
+        Ok(saida) if saida.status.success() => {
+            Rodado::Saida(String::from_utf8_lossy(&saida.stdout).into_owned())
+        }
+        Ok(saida) => Rodado::Falhou(format!(
+            "{}: {}",
+            saida.status,
+            String::from_utf8_lossy(&saida.stderr).trim()
+        )),
+    }
+}
+
+/// O inventário completo (F-040 a F-045): o que vai para o arquivo.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Completo {
+    /// A versão do formato, [`FORMATO_DO_INVENTARIO`].
+    pub formato: u32,
+    /// A versão do `bora` que fez o inventário.
+    pub bora: String,
+    pub sistema: Sistema,
+    pub hardware: Hardware,
+    /// Um banco por gerenciador presente na máquina; quase sempre um só.
+    pub pacotes: Vec<BancoDePacotes>,
+    /// Os serviços do systemd. `None` numa máquina sem systemd.
+    pub servicos: Option<Vec<Servico>>,
+    pub rede: Rede,
+    /// O que não pôde ser lido, em frases para a pessoa. O resto saiu.
+    pub avisos: Vec<String>,
+}
+
+/// Lê a máquina inteira. Não muda nada no sistema.
+///
+/// Falha só quando falha o básico de [`ler`]. Qualquer outra parte que
+/// não pode ser lida vira uma frase em [`Completo::avisos`].
+pub fn completo() -> Result<Completo, ErroDeInventario> {
+    let basico = ler()?;
+    let mut avisos = Vec::new();
+    let sistema = sistema::ler(&basico);
+    let hardware = hardware::ler(&basico, &mut avisos);
+    let pacotes = pacotes::ler(&mut avisos);
+    let servicos = servicos::ler(&mut avisos);
+    let rede = rede::ler(&mut avisos);
+    Ok(Completo {
+        formato: FORMATO_DO_INVENTARIO,
+        bora: env!("CARGO_PKG_VERSION").to_string(),
+        sistema,
+        hardware,
+        pacotes,
+        servicos,
+        rede,
+        avisos,
+    })
 }
 
 /// Quem pediu o trabalho: com sudo, a pessoa que chamou o sudo; sem, quem
@@ -282,9 +399,14 @@ fn entre(valor: &str, aspa: char) -> Option<&str> {
 ///
 /// Devolve `None` quando a linha `MemTotal` não existe ou não traz um número.
 pub fn interpretar_meminfo(texto: &str) -> Option<u64> {
+    campo_do_meminfo(texto, "MemTotal:")
+}
+
+/// O número, em kibibytes, da linha `campo` de um `/proc/meminfo`.
+fn campo_do_meminfo(texto: &str, campo: &str) -> Option<u64> {
     texto
         .lines()
-        .find_map(|linha| linha.strip_prefix("MemTotal:"))?
+        .find_map(|linha| linha.strip_prefix(campo))?
         .split_whitespace()
         .next()?
         .parse()
@@ -292,8 +414,100 @@ pub fn interpretar_meminfo(texto: &str) -> Option<u64> {
 }
 
 #[cfg(test)]
-mod testes {
+pub(crate) mod testes {
     use super::*;
+
+    /// Um inventário cheio de dados sensíveis, cada um com uma marca que
+    /// não pode aparecer no resumo.
+    pub(crate) fn inventario_sensivel() -> Completo {
+        let servico = |nome: &str, ativo: &str| Servico {
+            nome: nome.to_string(),
+            ativo: ativo.to_string(),
+            estado: "running".to_string(),
+            habilitado: Some("enabled".to_string()),
+        };
+        let interface = |nome: &str, tipo: &str, mac: &str, endereco: &str| Interface {
+            nome: nome.to_string(),
+            tipo: tipo.to_string(),
+            estado: "up".to_string(),
+            mac: Some(mac.to_string()),
+            enderecos: vec![endereco.to_string()],
+        };
+        Completo {
+            formato: 1,
+            bora: "0.1.0".to_string(),
+            sistema: Sistema {
+                distro: Distro {
+                    id: "ubuntu".to_string(),
+                    nome: "Ubuntu 24.04.1 LTS".to_string(),
+                    versao: Some("24.04".to_string()),
+                    parecida_com: vec!["debian".to_string()],
+                },
+                arquitetura: "x86_64".to_string(),
+                kernel: "6.8.0-49-generic".to_string(),
+                inicio: Some("systemd".to_string()),
+                uefi: true,
+                sessoes: vec!["ubuntu".to_string()],
+                idioma: Some("pt_BR.UTF-8".to_string()),
+                fuso_horario: Some("America/Fuso_Secreto".to_string()),
+                nome_da_maquina: Some("maquina-secreta".to_string()),
+            },
+            hardware: Hardware {
+                processador: Processador {
+                    modelo: Some("Intel(R) Core(TM) i5".to_string()),
+                    nucleos: Some(4),
+                    threads: 8,
+                },
+                memoria_total_kib: 16 * 1024 * 1024,
+                swap_total_kib: 2 * 1024 * 1024,
+                disco_livre_kib: 100 * 1024 * 1024,
+                discos: vec![Disco {
+                    nome: "nvme0n1".to_string(),
+                    tamanho_kib: 500 * 1024 * 1024,
+                    modelo: Some("MODELO-SERIE-123".to_string()),
+                    rotacional: false,
+                    removivel: false,
+                }],
+                placas_de_video: vec![PlacaDeVideo {
+                    fabricante: "Intel".to_string(),
+                    id_do_fabricante: "0x8086".to_string(),
+                    id_do_dispositivo: "0x5917".to_string(),
+                    driver: Some("i915".to_string()),
+                }],
+            },
+            pacotes: vec![BancoDePacotes {
+                banco: "dpkg".to_string(),
+                pacotes: vec![Pacote {
+                    nome: "pacote-secreto".to_string(),
+                    versao: "1.0".to_string(),
+                }],
+            }],
+            servicos: Some(vec![
+                servico("cron.service", "active"),
+                servico("user@1000.service", "active"),
+                servico("backup@pessoa-secreta.service", "failed"),
+                servico("parado.service", "inactive"),
+            ]),
+            rede: Rede {
+                interfaces: vec![
+                    interface("lo", "loopback", "00:00:00:00:00:01", "127.0.0.1/8"),
+                    interface("enp3s0", "cabo", "aa:bb:cc:dd:ee:01", "192.168.77.10/24"),
+                    interface(
+                        "wlx00c0cafe0102",
+                        "sem fio",
+                        "00:c0:ca:fe:01:02",
+                        "10.99.88.77/16",
+                    ),
+                ],
+                rota_padrao: Some(RotaPadrao {
+                    interface: "enp3s0".to_string(),
+                    gateway: Some("192.168.77.1".to_string()),
+                }),
+                dns: vec!["9.9.9.9".to_string()],
+            },
+            avisos: vec!["aviso-secreto".to_string()],
+        }
+    }
 
     // Cópias do /etc/os-release do Ubuntu 24.04 LTS e do Debian 12. O Ubuntu
     // e o Debian são duas das quatro distros do MVP (D-032). Em P2 estas
@@ -383,6 +597,19 @@ HOME_URL="https://www.debian.org/"
         // Antes de outra letra ela fica no texto.
         let distro = interpretar_os_release(r#"PRETTY_NAME="C:\Temp \n \\ fim""#);
         assert_eq!(distro.nome, r"C:\Temp \n \ fim");
+    }
+
+    #[test]
+    fn f041_os_release_que_nao_e_utf8_nao_derruba_o_inventario() {
+        // Achado 3 da auditoria de 2026-12-02: um byte inválido fazia a
+        // leitura falhar, e o inventário inteiro saía com erro.
+        let pasta = crate::arquivos::testes::Pasta::nova("os-release-latin1");
+        let caminho = pasta.0.join("os-release");
+        fs::write(&caminho, b"ID=distro\nPRETTY_NAME=\"Distr\xe3o\"\n").unwrap();
+        let texto = ler_texto(&caminho).unwrap();
+        let distro = interpretar_os_release(&texto);
+        assert_eq!(distro.id, "distro");
+        assert_eq!(distro.nome, "Distr\u{FFFD}o");
     }
 
     #[test]
