@@ -153,20 +153,27 @@ pub(super) fn interpretar_ip(json: &str) -> Option<BTreeMap<String, Vec<String>>
 }
 
 /// A rota padrão IPv4 do `/proc/net/route`: a linha de destino
-/// `00000000`. O kernel escreve o gateway em hexadecimal, na ordem de
-/// bytes da máquina.
+/// `00000000`. Com duas (cabo e sem fio ligados), vale a de menor métrica,
+/// como o kernel escolhe. O kernel escreve o gateway em hexadecimal, na
+/// ordem de bytes da máquina.
 pub(super) fn interpretar_rota(texto: &str) -> Option<RotaPadrao> {
-    texto.lines().skip(1).find_map(|linha| {
-        let campos: Vec<&str> = linha.split_whitespace().collect();
-        let [interface, "00000000", gateway, ..] = campos[..] else {
-            return None;
-        };
-        let gateway = u32::from_str_radix(gateway, 16).ok()?;
-        Some(RotaPadrao {
-            interface: interface.to_string(),
-            gateway: (gateway != 0).then(|| Ipv4Addr::from(gateway.to_ne_bytes()).to_string()),
+    texto
+        .lines()
+        .skip(1)
+        .filter_map(|linha| {
+            let campos: Vec<&str> = linha.split_whitespace().collect();
+            let [interface, "00000000", gateway, _, _, _, metrica, ..] = campos[..] else {
+                return None;
+            };
+            let gateway = u32::from_str_radix(gateway, 16).ok()?;
+            let rota = RotaPadrao {
+                interface: interface.to_string(),
+                gateway: (gateway != 0).then(|| Ipv4Addr::from(gateway.to_ne_bytes()).to_string()),
+            };
+            Some((metrica.parse::<u32>().ok()?, rota))
         })
-    })
+        .min_by_key(|(metrica, _)| *metrica)
+        .map(|(_, rota)| rota)
 }
 
 /// Os servidores das linhas `nameserver` de um `resolv.conf`.
@@ -221,10 +228,15 @@ mod testes {
             interpretar_rota(rotas).unwrap().gateway.as_deref(),
             Some("192.168.0.1")
         );
-        let sem_padrao = "Iface\tDestination\tGateway\n eth0\t0000A8C0\t00000000\n";
+        let sem_padrao = "Iface\tDestination\tGateway\n eth0\t0000A8C0\t00000000\t1\t0\t0\t0\n";
         assert_eq!(interpretar_rota(sem_padrao), None);
-        let vpn = "Iface\tDestination\tGateway\ntun0\t00000000\t00000000\n";
+        let vpn = "Iface\tDestination\tGateway\ntun0\t00000000\t00000000\t1\t0\t0\t0\n";
         assert_eq!(interpretar_rota(vpn).unwrap().gateway, None);
+        // Cabo e sem fio ligados: vale a de menor métrica.
+        let duas = "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\n\
+                    wlp2s0\t00000000\t0100A8C0\t0003\t0\t0\t600\n\
+                    enp3s0\t00000000\t0100A8C0\t0003\t0\t0\t100\n";
+        assert_eq!(interpretar_rota(duas).unwrap().interface, "enp3s0");
     }
 
     #[test]

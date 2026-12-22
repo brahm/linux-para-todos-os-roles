@@ -176,6 +176,29 @@ fn f045_gravar_por_um_link_simbolico_e_recusado() {
     assert_eq!(std::fs::read_to_string(&alvo).unwrap(), "antes");
 }
 
+// F-045: gravar de novo troca um inventário antigo, mas nunca apaga um
+// arquivo que não é inventário, como um ~/.bashrc digitado por engano.
+#[test]
+fn f045_gravar_nao_apaga_um_arquivo_que_nao_e_inventario() {
+    let pasta = Pasta::nova("gravar-por-cima");
+    let outro = pasta.0.join("notas.txt");
+    std::fs::write(&outro, "minhas notas").unwrap();
+    let resultado = bora(&["inventario", "--gravar", outro.to_str().unwrap()]);
+    assert_eq!(resultado.status.code(), Some(1));
+    assert!(
+        erro(&resultado).contains("não é um inventário"),
+        "{}",
+        erro(&resultado)
+    );
+    assert_eq!(std::fs::read_to_string(&outro).unwrap(), "minhas notas");
+
+    let inventario = pasta.0.join("maquina.json");
+    for _ in 0..2 {
+        let resultado = bora(&["inventario", "--gravar", inventario.to_str().unwrap()]);
+        assert_eq!(resultado.status.code(), Some(0), "{}", erro(&resultado));
+    }
+}
+
 // F-046: o resumo para a IA sai em JSON, sem os campos sensíveis.
 #[test]
 fn f046_o_resumo_sai_em_json() {

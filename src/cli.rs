@@ -1113,6 +1113,19 @@ fn gravar_inventario(completo: &Completo, caminho: &Path) -> Result<PathBuf, Str
     } else {
         None
     };
+    // Um inventário antigo é trocado pelo novo; qualquer outro arquivo
+    // fica como está. Um `~/.bashrc` digitado por engano não pode virar
+    // JSON. A leitura também recusa link simbólico.
+    const LIMITE_DO_ANTIGO: usize = 64 * 1024 * 1024;
+    let antigo =
+        crate::arquivos::ler(&caminho, LIMITE_DO_ANTIGO).map_err(|erro| erro.to_string())?;
+    if let Some((antigo, _)) = antigo
+        && !inventario::e_um_inventario(&antigo)
+    {
+        return Err(
+            "o arquivo já existe e não é um inventário do bora; escolha outro nome".to_string(),
+        );
+    }
     let mut json = em_json(completo);
     json.push('\n');
     crate::arquivos::escrever(&caminho, json.as_bytes(), 0o600, dono)

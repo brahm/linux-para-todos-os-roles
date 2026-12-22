@@ -216,6 +216,14 @@ pub struct Completo {
     pub avisos: Vec<String>,
 }
 
+/// Diz se os bytes são um arquivo de inventário gravado pelo `bora`, de
+/// qualquer formato: um objeto JSON com `formato` e `sistema`. É o que o
+/// `--gravar` aceita trocar por um novo.
+pub fn e_um_inventario(bytes: &[u8]) -> bool {
+    serde_json::from_slice::<serde_json::Value>(bytes)
+        .is_ok_and(|valor| valor["formato"].is_u64() && valor["sistema"].is_object())
+}
+
 /// Lê a máquina inteira. Não muda nada no sistema.
 ///
 /// Falha só quando falha o básico de [`ler`]. Qualquer outra parte que
@@ -597,6 +605,25 @@ HOME_URL="https://www.debian.org/"
         // Antes de outra letra ela fica no texto.
         let distro = interpretar_os_release(r#"PRETTY_NAME="C:\Temp \n \\ fim""#);
         assert_eq!(distro.nome, r"C:\Temp \n \ fim");
+    }
+
+    #[test]
+    fn f045_reconhece_um_arquivo_de_inventario() {
+        let gravado = serde_json::to_vec(&inventario_sensivel()).unwrap();
+        assert!(e_um_inventario(&gravado));
+        for outro in [
+            &b""[..],
+            b"minhas notas",
+            b"{}",
+            b"{\"formato\": 1}",
+            b"[1]",
+        ] {
+            assert!(
+                !e_um_inventario(outro),
+                "{:?}",
+                String::from_utf8_lossy(outro)
+            );
+        }
     }
 
     #[test]

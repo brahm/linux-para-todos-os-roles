@@ -48,7 +48,8 @@ O inventário só lê. Ele não muda nada na máquina e não precisa de root.
 - F-043 AC-2. Sem systemd, a lista de serviços fica ausente, com um aviso.
 - F-044 AC-1. A rede traz cada interface: nome, tipo (cabo, sem fio,
   loopback ou virtual), estado, endereço MAC e endereços IP. Traz também a
-  rota padrão (a interface e o gateway) e os servidores DNS.
+  rota padrão IPv4 (a interface e o gateway; com duas, a de menor
+  métrica) e os servidores DNS.
 - F-044 AC-2. Sem o comando `ip`, as interfaces saem sem endereços IP, com
   um aviso.
 - F-045 AC-1. O arquivo gravado é JSON com `"formato": 1` e a versão do
@@ -57,6 +58,9 @@ O inventário só lê. Ele não muda nada na máquina e não precisa de root.
 - F-045 AC-2. O arquivo nasce com o modo `0600`, pela `arquivos` (que
   recusa link simbólico no caminho). Com `sudo`, o dono é quem chamou o
   `sudo`, e não o root.
+- F-045 AC-3. Gravar por cima de um inventário antigo troca o arquivo.
+  Um arquivo que já existe e não é um inventário do `bora` fica como está,
+  e o comando falha dizendo para escolher outro nome.
 - F-046 AC-1. O resumo traz só o que ajuda a ajustar um rolê: a distro, a
   arquitetura, o kernel, o processador, a memória, o disco livre, o tipo e
   o tamanho de cada disco, o fabricante e o driver de cada placa de vídeo,
