@@ -168,5 +168,18 @@ class IdsDoGit(unittest.TestCase):
             self.assertEqual(kit.blob(raiz / 'texto.md'), self.id_no_git(raiz, 'texto.md'))
 
 
+class Registros(unittest.TestCase):
+    """Um link da descrição do pull request parte da raiz do repositório, e o diário mora em docs/."""
+
+    def test_link_relativo_da_descricao_passa_a_partir_da_raiz(self):
+        records = carregar('records_link', 'records.py', RAIZ)
+        corpo = records.clean_body('Ver [a página](docs/specs/x.md), [o site](https://a.b/c), '
+                                   '[a seção](#a) e [a raiz](/README.md).')
+        self.assertIn('[a página](/docs/specs/x.md)', corpo)
+        self.assertIn('[o site](https://a.b/c)', corpo)
+        self.assertIn('[a seção](#a)', corpo)
+        self.assertIn('[a raiz](/README.md)', corpo)
+
+
 if __name__ == '__main__':
     unittest.main()

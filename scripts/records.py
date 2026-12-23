@@ -66,6 +66,12 @@ def clean_body(body):
     body = ''.join(p if p.startswith('```')
                    else re.sub(r'^#{1,6} ', '##### ', re.sub(r'<!--.*?-->', '', p, flags=re.S), flags=re.M)
                    for p in parts)
+    # A link of the description is relative to the root of the repository, and the project log
+    # lives in docs/: it is written from the root (`/docs/x.md`), outside fenced code.
+    parts = re.split(r'(^```.*?^```[^\n]*$)', body, flags=re.S | re.M)
+    body = ''.join(p if p.startswith('```')
+                   else re.sub(r'\]\((?![a-z][a-z0-9+.-]*:|[/#<])', '](/', p, flags=re.I)
+                   for p in parts)
     paras = [p.strip('\n') for p in re.split(r'\n\s*\n', body.strip()) if p.strip()]
     while paras and (all(TRAILER.match(line) for line in paras[-1].splitlines())
                      or re.fullmatch(r'https?://\S+', paras[-1].strip())

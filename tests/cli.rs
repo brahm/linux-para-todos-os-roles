@@ -209,10 +209,43 @@ fn f046_o_resumo_sai_em_json() {
     assert_eq!(json["formato"], 1);
     assert!(json["distro"]["id"].is_string());
     // Os campos sensíveis do inventário não existem no resumo; o teste
-    // `f046_o_resumo_nao_leva_dado_sensivel` confere os valores.
+    // `f046_o_resumo_nao_leva_dado_sensivel` confere os valores. A busca é
+    // pelas chaves do JSON, e não pelo texto: um serviço ativo como o
+    // `systemd-machined.service` ou o `dnsmasq.service` contém `mac` e
+    // `dns` no nome, e não é dado sensível (B-025).
+    let chaves = chaves_do_json(&json);
     for campo in ["nome_da_maquina", "fuso_horario", "mac", "enderecos", "dns"] {
-        assert!(!saida(&resultado).contains(campo), "o resumo leva {campo}");
+        assert!(!chaves.contains(campo), "o resumo leva {campo}");
     }
+}
+
+/// Todas as chaves de um valor JSON, em qualquer nível.
+fn chaves_do_json(valor: &serde_json::Value) -> std::collections::BTreeSet<String> {
+    let mut chaves = std::collections::BTreeSet::new();
+    let mut pendentes = vec![valor];
+    while let Some(valor) = pendentes.pop() {
+        match valor {
+            serde_json::Value::Object(mapa) => {
+                chaves.extend(mapa.keys().cloned());
+                pendentes.extend(mapa.values());
+            }
+            serde_json::Value::Array(lista) => pendentes.extend(lista),
+            _ => {}
+        }
+    }
+    chaves
+}
+
+#[test]
+fn f046_a_conferencia_do_resumo_olha_as_chaves_e_nao_o_texto() {
+    // B-025: um nome de serviço com `mac` ou `dns` não é uma chave.
+    let resumo = serde_json::json!({
+        "servicos": {"ativos": ["systemd-machined.service", "dnsmasq.service"]},
+        "rede": {"rota_padrao": true}
+    });
+    let chaves = chaves_do_json(&resumo);
+    assert!(!chaves.contains("mac") && !chaves.contains("dns"));
+    assert!(chaves.contains("ativos") && chaves.contains("rota_padrao"));
 }
 
 #[test]

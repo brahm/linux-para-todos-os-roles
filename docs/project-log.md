@@ -631,6 +631,168 @@ marcas abaixo; o que está acima delas foi escrito à mão até o #20.
 <!-- records: begin, after 3ce3078 -->
 <!-- Built by scripts/records.py from the commits of main: edit the pull request, not these lines. -->
 
+### 2026-12-23
+
+#### Constrói o inventário completo do bora, com o arquivo e o resumo para a IA (#25)
+
+_Requested by **Brahm** · [project
+thread](https://claude.ai/code/project/chan_017KDnqTgmv8XSoC71hRScsQ?thread=cmsg_017KDnqTgmv8XSoC71hRScsQR6ebyt3cAmNYsNRurHjoKB)_
+
+##### O que muda
+
+O `bora inventario` passa a levantar a máquina inteira: o sistema, o
+hardware, os pacotes, os serviços e a rede. `bora inventario --gravar
+ARQUIVO` grava tudo em JSON, com `formato` 1, e `bora inventario
+--resumo` mostra o resumo sem dados sensíveis que a P5 vai pôr no prompt
+de ajuste. Um `os-release` que não é UTF-8 não derruba mais o inventário
+(achado 3 da auditoria de 2026-12-02).
+
+Junto vão os dois bugs da fase. B-019: a tag de uma versão tem que ser
+igual à versão do `Cargo.toml`, e uma pré-versão leva o sufixo no
+`Cargo.toml` também, para o binário de teste não se dizer a versão
+final. B-023: o `review.py` e o `update-kit.py` pedem o id de arquivo ao
+`git hash-object`, no formato do repositório (SHA-256 aqui), em vez de
+calcular SHA-1 à mão.
+
+O código novo fica em `src/inventario/`, um arquivo por parte (hardware,
+sistema, pacotes, serviços, rede e resumo). Cada leitura do sistema tem
+a interpretação numa função que recebe o texto, testada com cópias das
+saídas de verdade. Uma parte que não pode ser lida, como os serviços num
+contêiner sem systemd, vira aviso, e o resto sai.
+
+##### Itens do inventário e decisões
+
+F-040 a F-046, especificados em
+[docs/specs/F-040-inventario-completo.md](/docs/specs/F-040-inventario-completo.md).
+B-019 e B-023 fechadas. Segue a D-003, a D-010 (a escrita do arquivo
+passa pela `arquivos`, que recusa link simbólico), a D-048 e a D-050.
+
+##### Decisões assumidas
+
+- D-058 (assumida): os três modos do `bora inventario`; o arquivo em
+JSON com modo `0600` e, com `sudo`, dono igual a quem chamou; os pacotes
+dos bancos presentes (`dpkg`, `rpm`, `pacman`), sem Flatpak nem Snap;
+uma parte ilegível vira aviso.
+- D-059 (assumida): o resumo leva distro, hardware sem modelo de disco,
+sessões, início, UEFI, idioma, contagem de pacotes, serviços ativos e
+com falha sem a instância, e a contagem de interfaces. Ficam fora o nome
+da máquina, MAC, IP, gateway, DNS, fuso, os nomes das interfaces e a
+lista de pacotes.
+
+##### Como foi testado
+
+- `scripts/check-all.sh` passou inteiro: 130 testes de unidade, 15 de
+linha de comando e 28 dos scripts.
+- `tests/instalar/testar.sh` rodado como pessoa comum: a tag
+`v0.1.0-teste.1` agora é recusada com o `Cargo.toml` em `0.1.0`. O teste
+falhou antes da correção.
+- Os três testes novos da B-023 falharam antes da correção e conferem o
+id contra o próprio git num repositório SHA-256.
+- O teste do achado 3 não compilava antes (a função não existia); agora
+lê um `os-release` em Latin-1.
+- `f046_o_resumo_nao_leva_dado_sensivel` monta um inventário cheio de
+dados sensíveis e confere que nenhum aparece no resumo.
+- O `bora inventario` rodou neste contêiner (Ubuntu 24.04, sem systemd e
+sem o comando `ip`) e saiu com os dois avisos esperados. Não rodou numa
+máquina com systemd, nem no Fedora ou no Arch: a leitura do `rpm`, do
+`pacman` e do `systemctl` está conferida só pelas cópias das saídas nos
+testes. Os testes em contêiner do CI rodam o `bora`, mas não o
+`inventario`.
+- Revisão de código: 26 de 26 arquivos. Um achado médio e um baixo,
+corrigidos no segundo commit: o `--gravar` apagava qualquer arquivo com
+o nome dado (agora só troca um inventário antigo) e a rota padrão era a
+primeira da lista, e não a de menor métrica. Um baixo dispensado: o
+resumo leva os nomes dos serviços, que a pessoa pode ter criado; na P5 o
+resumo deve ser mostrado antes de ir para a IA.
+- Revisão de segurança: as fronteiras tocadas são a escrita como root
+(pela `arquivos`), o resumo que vai para a IA (fronteira 8) e os
+comandos que o inventário roda (nomes fixos, sem argumento vindo de
+fora). Nenhum achado. A segunda leitura foi minha, e não de um agente
+independente.
+
+##### Risco do merge
+
+Um revert desfaz tudo. A saída do `bora inventario` muda, e um script
+que lesse as cinco linhas antigas veria mais linhas. A próxima
+pré-versão precisa da versão com sufixo no `Cargo.toml` antes da tag;
+sem isso, o workflow de versões recusa a tag.
+
+##### Ficou por fazer
+
+- A correção da B-023 ainda não foi levada ao template do kit, que fica
+fora deste repositório. Ela está registrada como lição proposta (L-013).
+- A P4 fica `in-progress`: todos os itens estão feitos, e o fechamento
+da fase (auditoria do código e a revisão do backlog) é o próximo passo.
+- O exemplo do `bora inventario` no manual é ilustrativo, de um notebook
+com Ubuntu; pode dar lugar à saída de uma máquina de verdade.
+
+##### Registros atualizados
+
+- [x] Linhas do inventário e `docs/dashboard/phases.tsv`
+- [x] `docs/backlog/deferred.tsv` (e `scripts/check-backlog.py` passa)
+- [x] O título, uma mudança em palavras simples
+- [x] Esta descrição
+- [x] `docs/decisions.md`, com a D-058 e a D-059
+- [x] `docs/lessons.md`, com a L-013
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_
+
+---------
+
+### 2026-12-14
+
+#### Atualiza o Project Kit para a 2.0.10 (#24)
+
+_Requested by **Brahm** · [project
+thread](https://claude.ai/code/project/chan_017KDnqTgmv8XSoC71hRScsQ?thread=cmsg_017KDnqTgmv8XSoC71hRScsQLURXAACtEXdcNweWgqubPe)_
+
+##### O que muda
+
+O projeto passa do Project Kit 2.0.9 para o 2.0.10, a versão mais nova
+do [brahm/project-kit](https://github.com/brahm/project-kit). A 2.0.10
+só muda texto: o kit diz que é o ponto de partida do projeto, e que
+trazer uma versão nova é escolha do Brahm. O `close-phase` deixa de
+pedir a atualização no fim de cada fase e só avisa em uma linha que há
+versão nova; o `docs/guided.md` e a skill `update-from-template` dizem o
+mesmo.
+
+A junção do `update-kit.py` não teve conflito. O parágrafo novo do
+`docs/kit.md` deixou a página com 31% de frases longas, acima do limite
+da conferência da prosa, e dividi em frases curtas o parágrafo do
+projeto sobre o `ci_review`. O `HISTORY.md` e o diário trazem a entrada
+do #23.
+
+##### Itens do inventário e decisões
+
+C-001 (o Project Kit no projeto). Segue a D-030. Nenhuma decisão nova.
+
+##### Decisões assumidas
+
+Nenhuma.
+
+##### Como foi testado
+
+- `scripts/check-all.sh` passou inteiro.
+- Revisão de código registrada: 1 achado baixo, corrigido (a frase longa
+do `docs/kit.md`). Sem mudança de código nem de segurança: só texto de
+skills e páginas.
+
+##### Risco do merge
+
+Um revert desfaz tudo. Nada muda em código, workflow ou permissão.
+
+##### Ficou por fazer
+
+- B-023 continua na P4, para o template.
+- O `docs/kit.md` da 2.0.10 falha a conferência da prosa do próprio kit
+(31% de frases longas). Vale levar ao template junto com a B-023.
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_
+
+---------
+
 ### 2026-12-13
 
 #### Atualiza o Project Kit para a 2.0.9 (#23)
