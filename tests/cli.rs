@@ -97,8 +97,8 @@ fn f001_comando_desconhecido_sai_com_2_e_explica_no_erro() {
 #[test]
 fn f002_o_inventario_mostra_a_maquina_em_que_roda() {
     // Roda de verdade, na máquina do teste: qualquer Linux tem os arquivos
-    // que esta fatia lê. Os valores mudam de máquina para máquina, então o
-    // teste confere só que as quatro linhas saíram.
+    // do básico. Os valores mudam de máquina para máquina, então o teste
+    // confere só que cada parte saiu (F-040 a F-044).
     let resultado = bora(&["inventario"]);
     assert_eq!(
         resultado.status.code(),
@@ -107,8 +107,111 @@ fn f002_o_inventario_mostra_a_maquina_em_que_roda() {
         erro(&resultado)
     );
     let texto = saida(&resultado);
-    for rotulo in ["Distro", "Arquitetura", "Kernel", "Memória", "Disco livre"] {
+    for rotulo in [
+        "Distro",
+        "Arquitetura",
+        "Kernel",
+        "Memória",
+        "Disco livre",
+        "Processador",
+        "Pacotes",
+        "Serviços",
+        "Rede",
+    ] {
         assert!(texto.contains(rotulo), "o inventário não traz {rotulo}");
+    }
+}
+
+/// Uma pasta temporária só deste teste, apagada no fim.
+struct Pasta(std::path::PathBuf);
+
+impl Pasta {
+    fn nova(nome: &str) -> Self {
+        let caminho = std::env::temp_dir().join(format!("bora-cli-{nome}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&caminho);
+        std::fs::create_dir_all(&caminho).unwrap();
+        Self(std::fs::canonicalize(&caminho).unwrap())
+    }
+}
+
+impl Drop for Pasta {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+// F-045 AC-1 e AC-2: o arquivo do inventário é JSON com o formato, só
+// para o dono, e não segue link simbólico.
+#[test]
+fn f045_o_inventario_e_gravado_em_json_so_para_o_dono() {
+    use std::os::unix::fs::PermissionsExt;
+    let pasta = Pasta::nova("gravar");
+    let arquivo = pasta.0.join("maquina.json");
+    let resultado = bora(&["inventario", "--gravar", arquivo.to_str().unwrap()]);
+    assert_eq!(resultado.status.code(), Some(0), "{}", erro(&resultado));
+    assert!(saida(&resultado).contains("Inventário gravado em"));
+    let json: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&arquivo).unwrap()).expect("o arquivo é JSON");
+    assert_eq!(json["formato"], 1);
+    assert_eq!(json["bora"], env!("CARGO_PKG_VERSION"));
+    for parte in [
+        "sistema", "hardware", "pacotes", "servicos", "rede", "avisos",
+    ] {
+        assert!(json.get(parte).is_some(), "o arquivo não traz {parte}");
+    }
+    let modo = std::fs::metadata(&arquivo).unwrap().permissions().mode();
+    assert_eq!(modo & 0o777, 0o600);
+}
+
+#[test]
+fn f045_gravar_por_um_link_simbolico_e_recusado() {
+    let pasta = Pasta::nova("gravar-link");
+    let alvo = pasta.0.join("alvo.json");
+    std::fs::write(&alvo, "antes").unwrap();
+    let link = pasta.0.join("link.json");
+    std::os::unix::fs::symlink(&alvo, &link).unwrap();
+    let resultado = bora(&["inventario", "--gravar", link.to_str().unwrap()]);
+    assert_eq!(resultado.status.code(), Some(1));
+    assert!(erro(&resultado).contains("não consegui gravar o inventário"));
+    assert_eq!(std::fs::read_to_string(&alvo).unwrap(), "antes");
+}
+
+// F-045: gravar de novo troca um inventário antigo, mas nunca apaga um
+// arquivo que não é inventário, como um ~/.bashrc digitado por engano.
+#[test]
+fn f045_gravar_nao_apaga_um_arquivo_que_nao_e_inventario() {
+    let pasta = Pasta::nova("gravar-por-cima");
+    let outro = pasta.0.join("notas.txt");
+    std::fs::write(&outro, "minhas notas").unwrap();
+    let resultado = bora(&["inventario", "--gravar", outro.to_str().unwrap()]);
+    assert_eq!(resultado.status.code(), Some(1));
+    assert!(
+        erro(&resultado).contains("não é um inventário"),
+        "{}",
+        erro(&resultado)
+    );
+    assert_eq!(std::fs::read_to_string(&outro).unwrap(), "minhas notas");
+
+    let inventario = pasta.0.join("maquina.json");
+    for _ in 0..2 {
+        let resultado = bora(&["inventario", "--gravar", inventario.to_str().unwrap()]);
+        assert_eq!(resultado.status.code(), Some(0), "{}", erro(&resultado));
+    }
+}
+
+// F-046: o resumo para a IA sai em JSON, sem os campos sensíveis.
+#[test]
+fn f046_o_resumo_sai_em_json() {
+    let resultado = bora(&["inventario", "--resumo"]);
+    assert_eq!(resultado.status.code(), Some(0), "{}", erro(&resultado));
+    let json: serde_json::Value =
+        serde_json::from_slice(&resultado.stdout).expect("o resumo é JSON");
+    assert_eq!(json["formato"], 1);
+    assert!(json["distro"]["id"].is_string());
+    // Os campos sensíveis do inventário não existem no resumo; o teste
+    // `f046_o_resumo_nao_leva_dado_sensivel` confere os valores.
+    for campo in ["nome_da_maquina", "fuso_horario", "mac", "enderecos", "dns"] {
+        assert!(!saida(&resultado).contains(campo), "o resumo leva {campo}");
     }
 }
 

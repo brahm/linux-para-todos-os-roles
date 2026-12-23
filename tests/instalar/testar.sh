@@ -37,8 +37,10 @@ espera 1 "BORA_VERSAO precisa ser" BORA_VERSAO=latest
 espera 1 "Rode o script com sudo" BORA_VERSAO=v0.1.0-teste.1
 espera 1 "Rode o script com sudo" BORA_VERSAO=
 
-# F-024 AC-6: o workflow de versões recusa a tag que não começa pela
-# versão do Cargo.toml.
+# F-024 AC-6: o workflow de versões recusa a tag que não é igual à
+# versão do Cargo.toml. Uma pré-versão leva o sufixo no Cargo.toml também,
+# para o binário dizer a versão certa e o `bora atualizar` oferecer a
+# final a quem tem a de teste (B-019).
 versao=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$raiz/Cargo.toml" | head -n 1)
 tag() {
     esperado=$1 tag=$2
@@ -51,7 +53,7 @@ tag() {
     fi
 }
 tag 0 "v$versao"
-tag 0 "v$versao-teste.1"
+tag 1 "v$versao-teste.1"
 tag 1 "$versao"
 tag 1 "v${versao}0"
 tag 1 "v9$versao"

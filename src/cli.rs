@@ -18,7 +18,7 @@ use crate::arquivos::Dono;
 use crate::atualizacao::{self, Versao};
 use crate::catalogo::{self, ErroDoCatalogo};
 use crate::executor::{self, Contexto, Evento, SistemaReal};
-use crate::inventario::{self, Inventario};
+use crate::inventario::{self, Completo, Resumo};
 use crate::menus;
 use crate::role::{self, Desktop, Gerenciador, Maquina, Role};
 
@@ -36,7 +36,9 @@ const SAIDA_DE_USO: u8 = 2;
 pub enum Comando {
     Ajuda,
     Versao,
-    Inventario,
+    /// Mostra o inventário completo, grava-o num arquivo ou mostra o
+    /// resumo que vai para a IA (F-040 a F-046, D-058).
+    Inventario(ModoDoInventario),
     /// Mostra o esquema do rolê em JSON Schema (F-018).
     Esquema,
     /// Aplica o rolê (F-012): sem barra, o id de um rolê do catálogo; com
@@ -72,6 +74,17 @@ pub enum Comando {
     Menu {
         pasta: Option<PathBuf>,
     },
+}
+
+/// O que fazer com o inventário.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ModoDoInventario {
+    /// Mostrar em texto, no terminal.
+    Texto,
+    /// Gravar em JSON no arquivo dado (F-045).
+    Gravar(PathBuf),
+    /// Mostrar em JSON o resumo sem dados sensíveis (F-046).
+    Resumo,
 }
 
 /// Um pedido que o `bora` não entendeu.
@@ -142,7 +155,20 @@ pub fn interpretar(args: impl IntoIterator<Item = String>) -> Result<Comando, Er
     let comando = match nome.as_str() {
         "ajuda" | "--help" | "-h" => Comando::Ajuda,
         "versao" | "versão" | "--version" | "-V" => Comando::Versao,
-        "inventario" | "inventário" => Comando::Inventario,
+        // O argumento seguinte, quando existe; a falta dele não é erro aqui.
+        "inventario" | "inventário" => Comando::Inventario(match caminho("").ok() {
+            None => ModoDoInventario::Texto,
+            Some(arg) if arg == Path::new("--resumo") => ModoDoInventario::Resumo,
+            Some(arg) if arg == Path::new("--gravar") => {
+                ModoDoInventario::Gravar(caminho("o arquivo depois de --gravar")?)
+            }
+            Some(argumento) => {
+                return Err(ErroDeUso::ArgumentoSobrando {
+                    comando: nome,
+                    argumento: argumento.to_string_lossy().into_owned(),
+                });
+            }
+        }),
         "esquema" => Comando::Esquema,
         "aplicar" => Comando::Aplicar {
             caminho: caminho("o rolê")?,
@@ -231,7 +257,7 @@ pub fn executar_em(args: impl IntoIterator<Item = String>, terminal: &mut Termin
         Comando::Ajuda
             | Comando::Versao
             | Comando::Esquema
-            | Comando::Inventario
+            | Comando::Inventario(ModoDoInventario::Texto | ModoDoInventario::Resumo)
             | Comando::Lista
             | Comando::Ver { .. }
             | Comando::Atualizar {
@@ -243,15 +269,7 @@ pub fn executar_em(args: impl IntoIterator<Item = String>, terminal: &mut Termin
         Comando::Ajuda => write!(terminal.saida, "{}", ajuda()).map(|()| 0),
         Comando::Versao => writeln!(terminal.saida, "bora {VERSAO}").map(|()| 0),
         Comando::Esquema => write!(terminal.saida, "{}", role::esquema()).map(|()| 0),
-        Comando::Inventario => match inventario::ler() {
-            Ok(inventario) => {
-                write!(terminal.saida, "{}", texto_do_inventario(&inventario)).map(|()| 0)
-            }
-            Err(erro) => {
-                terminal.avisar(&format!("o inventário não saiu: {erro}"));
-                Ok(FALHOU)
-            }
-        },
+        Comando::Inventario(modo) => inventario(terminal, modo),
         Comando::Aplicar { caminho, sim } => {
             lendo_o_role(terminal, &caminho, |t, role| aplicar(t, role, sim))
         }
@@ -1032,6 +1050,89 @@ fn menu(
     Ok(ultimo)
 }
 
+/// `bora inventario`, nos três modos (F-040 a F-046).
+fn inventario(terminal: &mut Terminal, modo: ModoDoInventario) -> io::Result<u8> {
+    let completo = match inventario::completo() {
+        Ok(completo) => completo,
+        Err(erro) => {
+            terminal.avisar(&format!("o inventário não saiu: {erro}"));
+            return Ok(FALHOU);
+        }
+    };
+    match modo {
+        ModoDoInventario::Texto => {
+            write!(terminal.saida, "{}", texto_do_inventario(&completo)).map(|()| 0)
+        }
+        ModoDoInventario::Resumo => {
+            writeln!(terminal.saida, "{}", em_json(&Resumo::de(&completo))).map(|()| 0)
+        }
+        ModoDoInventario::Gravar(caminho) => match gravar_inventario(&completo, &caminho) {
+            Ok(caminho) => {
+                writeln!(
+                    terminal.saida,
+                    "Inventário gravado em {}.",
+                    caminho.display()
+                )?;
+                for aviso in &completo.avisos {
+                    terminal.avisar(&format!("aviso: {aviso}"));
+                }
+                Ok(0)
+            }
+            Err(erro) => {
+                terminal.avisar(&format!(
+                    "não consegui gravar o inventário em {}: {erro}",
+                    caminho.display()
+                ));
+                Ok(FALHOU)
+            }
+        },
+    }
+}
+
+/// Um valor em JSON indentado. Os tipos do inventário sempre viram JSON:
+/// só têm textos, números, listas e campos com nome.
+fn em_json(valor: &impl serde::Serialize) -> String {
+    serde_json::to_string_pretty(valor).expect("o inventário sempre vira JSON")
+}
+
+/// Grava o inventário em JSON, com o modo `0600` (F-045). O caminho
+/// relativo parte da pasta atual. Com sudo, o dono do arquivo é quem
+/// chamou o sudo, e não o root; a `arquivos` recusa link simbólico em
+/// qualquer trecho do caminho, porque o root pode estar escrevendo numa
+/// pasta da pessoa (fronteira 4). Devolve o caminho absoluto gravado.
+fn gravar_inventario(completo: &Completo, caminho: &Path) -> Result<PathBuf, String> {
+    let caminho = std::env::current_dir()
+        .map_err(|erro| format!("não sei a pasta atual: {erro}"))?
+        .join(caminho);
+    let dono = if inventario::e_root() {
+        let pessoa = inventario::quem_chamou().map_err(|erro| erro.to_string())?;
+        Some(Dono {
+            uid: pessoa.uid,
+            gid: pessoa.gid,
+        })
+    } else {
+        None
+    };
+    // Um inventário antigo é trocado pelo novo; qualquer outro arquivo
+    // fica como está. Um `~/.bashrc` digitado por engano não pode virar
+    // JSON. A leitura também recusa link simbólico.
+    const LIMITE_DO_ANTIGO: usize = 64 * 1024 * 1024;
+    let antigo =
+        crate::arquivos::ler(&caminho, LIMITE_DO_ANTIGO).map_err(|erro| erro.to_string())?;
+    if let Some((antigo, _)) = antigo
+        && !inventario::e_um_inventario(&antigo)
+    {
+        return Err(
+            "o arquivo já existe e não é um inventário do bora; escolha outro nome".to_string(),
+        );
+    }
+    let mut json = em_json(completo);
+    json.push('\n');
+    crate::arquivos::escrever(&caminho, json.as_bytes(), 0o600, dono)
+        .map_err(|erro| erro.to_string())?;
+    Ok(caminho)
+}
+
 fn ajuda() -> String {
     format!(
         "bora {VERSAO}, do Linux para todos os rolês
@@ -1045,7 +1146,11 @@ Comandos:
   aplicar <rolê>        aplica o rolê, depois de mostrar o que muda
   conferir <rolê>       confere, passo a passo, se o rolê está aplicado
   desfazer              desfaz a aplicação de rolê mais recente
-  inventario            mostra o que o bora sabe desta máquina
+  inventario [--gravar <arquivo> | --resumo]
+                        mostra o que o bora sabe desta máquina; --gravar
+                        grava tudo em JSON, com os pacotes e os serviços;
+                        --resumo mostra o que vai para a IA, sem dados
+                        sensíveis
   esquema               mostra o esquema do rolê, em JSON Schema
   ajuda                 mostra esta ajuda
   versao                mostra a versão do bora
@@ -1066,31 +1171,164 @@ O roteiro e o painel do projeto estão em {SITE}
     )
 }
 
-/// O inventário como texto para o terminal.
-fn texto_do_inventario(inventario: &Inventario) -> String {
-    let distro = &inventario.distro;
+/// O inventário completo como texto para o terminal. As listas inteiras
+/// de pacotes e de serviços ficam para o arquivo: aqui saem as contagens.
+fn texto_do_inventario(completo: &Completo) -> String {
+    use std::fmt::Write as _;
+    let sistema = &completo.sistema;
+    let hardware = &completo.hardware;
+    let distro = &sistema.distro;
+    let ou_nao_sei =
+        |valor: &Option<String>| valor.clone().unwrap_or_else(|| "não sei".to_string());
     let identificacao = match &distro.versao {
         Some(versao) => format!("{} {versao}", distro.id),
         None => distro.id.clone(),
     };
-    menus::limpar(&format!(
-        "Inventário desta máquina
+    let processador = &hardware.processador;
+    let nucleos = match processador.nucleos {
+        Some(nucleos) => format!("{nucleos} núcleos, {} threads", processador.threads),
+        None => format!("{} threads", processador.threads),
+    };
+    let sessoes = if sistema.sessoes.is_empty() {
+        "nenhuma".to_string()
+    } else {
+        sistema.sessoes.join(", ")
+    };
 
-  Distro        {} ({identificacao})
-  Arquitetura   {}
-  Kernel        {}
-  Memória       {}
-  Disco livre   {} em /
+    // `write!` numa String não falha; o resultado é ignorado por isso.
+    let mut texto = String::from("Inventário desta máquina\n\nSistema\n");
+    let _ = writeln!(texto, "  Distro        {} ({identificacao})", distro.nome);
+    let _ = writeln!(texto, "  Arquitetura   {}", sistema.arquitetura);
+    let _ = writeln!(texto, "  Kernel        {}", sistema.kernel);
+    let _ = writeln!(
+        texto,
+        "  Início        {}, {}",
+        ou_nao_sei(&sistema.inicio),
+        if sistema.uefi { "UEFI" } else { "BIOS" }
+    );
+    let _ = writeln!(texto, "  Sessões       {sessoes}");
+    let _ = writeln!(texto, "  Idioma        {}", ou_nao_sei(&sistema.idioma));
+    let _ = writeln!(
+        texto,
+        "  Fuso          {}",
+        ou_nao_sei(&sistema.fuso_horario)
+    );
+    let _ = writeln!(
+        texto,
+        "  Nome          {}",
+        ou_nao_sei(&sistema.nome_da_maquina)
+    );
 
-Este é o inventário básico, o que um rolê confere antes de ser aplicado.
-Pacotes, serviços e rede chegam numa fase posterior do roteiro.
+    texto.push_str("\nHardware\n");
+    let _ = writeln!(
+        texto,
+        "  Processador   {} ({nucleos})",
+        ou_nao_sei(&processador.modelo)
+    );
+    let _ = writeln!(
+        texto,
+        "  Memória       {}, e {} de swap",
+        em_gib(hardware.memoria_total_kib),
+        em_gib(hardware.swap_total_kib)
+    );
+    let _ = writeln!(
+        texto,
+        "  Disco livre   {} em /",
+        em_gib(hardware.disco_livre_kib)
+    );
+    for disco in &hardware.discos {
+        let tipo = if disco.rotacional { "HD" } else { "SSD" };
+        let removivel = if disco.removivel { ", removível" } else { "" };
+        let modelo = disco
+            .modelo
+            .as_deref()
+            .map(|m| format!(", {m}"))
+            .unwrap_or_default();
+        let _ = writeln!(
+            texto,
+            "  Disco         {}: {tipo} de {}{removivel}{modelo}",
+            disco.nome,
+            em_gib(disco.tamanho_kib)
+        );
+    }
+    for placa in &hardware.placas_de_video {
+        let driver = placa.driver.as_deref().unwrap_or("sem driver");
+        let _ = writeln!(texto, "  Vídeo         {} ({driver})", placa.fabricante);
+    }
+
+    texto.push_str("\nPacotes e serviços\n");
+    if completo.pacotes.is_empty() {
+        texto.push_str("  Pacotes       nenhum banco de pacotes conhecido\n");
+    }
+    for banco in &completo.pacotes {
+        let _ = writeln!(
+            texto,
+            "  Pacotes       {} no {}",
+            banco.pacotes.len(),
+            banco.banco
+        );
+    }
+    match &completo.servicos {
+        Some(servicos) => {
+            let contar = |ativo: &str| servicos.iter().filter(|s| s.ativo == ativo).count();
+            let _ = writeln!(
+                texto,
+                "  Serviços      {} instalados, {} ativos, {} com falha",
+                servicos.len(),
+                contar("active"),
+                contar("failed")
+            );
+            for servico in servicos.iter().filter(|s| s.ativo == "failed") {
+                let _ = writeln!(texto, "                com falha: {}", servico.nome);
+            }
+        }
+        None => texto.push_str("  Serviços      sem systemd\n"),
+    }
+
+    texto.push_str("\nRede\n");
+    for interface in &completo.rede.interfaces {
+        let enderecos = if interface.enderecos.is_empty() {
+            String::new()
+        } else {
+            format!(", {}", interface.enderecos.join(" "))
+        };
+        let _ = writeln!(
+            texto,
+            "  {:<13} {}, {}{enderecos}",
+            interface.nome, interface.tipo, interface.estado
+        );
+    }
+    match &completo.rede.rota_padrao {
+        Some(rota) => {
+            let gateway = rota
+                .gateway
+                .as_deref()
+                .map(|g| format!(" por {g}"))
+                .unwrap_or_default();
+            let _ = writeln!(texto, "  Rota padrão   {}{gateway}", rota.interface);
+        }
+        None => texto.push_str("  Rota padrão   nenhuma\n"),
+    }
+    if !completo.rede.dns.is_empty() {
+        let _ = writeln!(texto, "  DNS           {}", completo.rede.dns.join(" "));
+    }
+
+    if !completo.avisos.is_empty() {
+        texto.push_str("\nO que não consegui ler\n");
+        for aviso in &completo.avisos {
+            let _ = writeln!(texto, "  {aviso}");
+        }
+    }
+    texto.push_str(
+        "\nPara guardar tudo, com a lista dos pacotes e dos serviços:
+  bora inventario --gravar inventario.json
+Para ver o resumo que vai para a IA, sem dados sensíveis:
+  bora inventario --resumo
 ",
-        distro.nome,
-        inventario.arquitetura,
-        inventario.kernel,
-        em_gib(inventario.memoria_total_kib),
-        em_gib(inventario.disco_livre_kib),
-    ))
+    );
+    // O texto traz nomes que vêm da máquina (o modelo do disco, o nome das
+    // interfaces): nada deles pode mandar comandos ao terminal.
+    menus::limpar(&texto)
 }
 
 /// Kibibytes em gibibytes, com uma casa e vírgula decimal: `15,6 GiB`.
@@ -1234,7 +1472,6 @@ quando = { desktop = ["gnome"] }
         );
     }
     use super::*;
-    use crate::inventario::Distro;
 
     fn pedir(args: &[&str]) -> Result<Comando, ErroDeUso> {
         interpretar(args.iter().map(|arg| arg.to_string()))
@@ -1254,8 +1491,38 @@ quando = { desktop = ["gnome"] }
             assert_eq!(pedir(&[nome]), Ok(Comando::Versao), "{nome}");
         }
         for nome in ["inventario", "inventário"] {
-            assert_eq!(pedir(&[nome]), Ok(Comando::Inventario), "{nome}");
+            assert_eq!(
+                pedir(&[nome]),
+                Ok(Comando::Inventario(ModoDoInventario::Texto)),
+                "{nome}"
+            );
         }
+    }
+
+    #[test]
+    fn f045_f046_inventario_le_o_modo() {
+        assert_eq!(
+            pedir(&["inventario", "--resumo"]),
+            Ok(Comando::Inventario(ModoDoInventario::Resumo))
+        );
+        assert_eq!(
+            pedir(&["inventario", "--gravar", "maquina.json"]),
+            Ok(Comando::Inventario(ModoDoInventario::Gravar(
+                PathBuf::from("maquina.json")
+            )))
+        );
+        assert!(matches!(
+            pedir(&["inventario", "--gravar"]),
+            Err(ErroDeUso::FaltaArgumento { .. })
+        ));
+        assert!(matches!(
+            pedir(&["inventario", "--outro"]),
+            Err(ErroDeUso::ArgumentoSobrando { .. })
+        ));
+        assert!(matches!(
+            pedir(&["inventario", "--resumo", "a"]),
+            Err(ErroDeUso::ArgumentoSobrando { .. })
+        ));
     }
 
     #[test]
@@ -1389,24 +1656,37 @@ quando = { desktop = ["gnome"] }
     }
 
     #[test]
-    fn f017_o_inventario_vira_texto_com_os_cinco_dados() {
-        let texto = texto_do_inventario(&Inventario {
-            distro: Distro {
-                id: "ubuntu".to_string(),
-                nome: "Ubuntu 24.04.1 LTS".to_string(),
-                versao: Some("24.04".to_string()),
-                parecida_com: vec!["debian".to_string()],
-            },
-            arquitetura: "x86_64".to_string(),
-            kernel: "6.8.0-49-generic".to_string(),
-            memoria_total_kib: 16_316_412,
-            disco_livre_kib: 52_428_800,
-        });
-        assert!(texto.contains("  Distro        Ubuntu 24.04.1 LTS (ubuntu 24.04)\n"));
-        assert!(texto.contains("  Arquitetura   x86_64\n"));
-        assert!(texto.contains("  Kernel        6.8.0-49-generic\n"));
-        assert!(texto.contains("  Memória       15,6 GiB\n"));
-        assert!(texto.contains("  Disco livre   50,0 GiB em /\n"));
+    fn f040_f044_o_inventario_vira_texto_com_cada_parte() {
+        let texto = texto_do_inventario(&crate::inventario::testes::inventario_sensivel());
+        for linha in [
+            "  Distro        Ubuntu 24.04.1 LTS (ubuntu 24.04)\n",
+            "  Arquitetura   x86_64\n",
+            "  Kernel        6.8.0-49-generic\n",
+            "  Início        systemd, UEFI\n",
+            "  Idioma        pt_BR.UTF-8\n",
+            "  Processador   Intel(R) Core(TM) i5 (4 núcleos, 8 threads)\n",
+            "  Memória       16,0 GiB, e 2,0 GiB de swap\n",
+            "  Disco livre   100,0 GiB em /\n",
+            "  Disco         nvme0n1: SSD de 500,0 GiB, MODELO-SERIE-123\n",
+            "  Vídeo         Intel (i915)\n",
+            "  Pacotes       1 no dpkg\n",
+            "  Serviços      4 instalados, 2 ativos, 1 com falha\n",
+            "                com falha: backup@pessoa-secreta.service\n",
+            "  enp3s0        cabo, up, 192.168.77.10/24\n",
+            "  Rota padrão   enp3s0 por 192.168.77.1\n",
+            "  DNS           9.9.9.9\n",
+            "  aviso-secreto\n",
+            "  bora inventario --resumo\n",
+        ] {
+            assert!(texto.contains(linha), "falta {linha:?} em:\n{texto}");
+        }
+    }
+
+    #[test]
+    fn f040_o_texto_do_inventario_nao_manda_comandos_ao_terminal() {
+        let mut completo = crate::inventario::testes::inventario_sensivel();
+        completo.hardware.discos[0].modelo = Some("disco\u{1b}[2Jlimpa".to_string());
+        assert!(!texto_do_inventario(&completo).contains('\u{1b}'));
     }
 
     #[test]

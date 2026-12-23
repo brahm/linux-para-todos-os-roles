@@ -42,8 +42,10 @@ curl -fsSL https://raw.githubusercontent.com/brahm/linux-para-todos-os-roles/mai
   não.
 - AC-5. O binário entra em `/usr/local/bin/bora` de uma vez (cópia ao
   lado e troca pelo `mv`), e o script termina mostrando `bora versao`.
-- AC-6. O workflow `versao.yml` recusa a tag que não começa pela versão do
-  `Cargo.toml`.
+- AC-6. O workflow `versao.yml` recusa a tag que não é igual à versão do
+  `Cargo.toml`, com o `v` na frente. Uma pré-versão leva o sufixo no
+  `Cargo.toml` também (`0.2.0-teste.1` para a tag `v0.2.0-teste.1`), para
+  o binário de teste não se dizer a versão final (B-019).
 
 ## Decisões assumidas
 
