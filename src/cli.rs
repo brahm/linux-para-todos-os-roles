@@ -1327,7 +1327,14 @@ fn gravar_role(terminal: &mut Terminal, role: &Role, origem: &str) -> io::Result
             Ok(0)
         }
         Err(erro) => {
-            terminal.avisar(&format!("não consegui gravar o rolê: {erro}"));
+            // A pasta pode ter nascido antes de a escrita falhar, e a próxima
+            // tentativa pararia nela.
+            let vazia = if pasta.is_dir() {
+                "\nSe a pasta ficou vazia, apague-a antes de tentar de novo."
+            } else {
+                ""
+            };
+            terminal.avisar(&format!("não consegui gravar o rolê: {erro}{vazia}"));
             Ok(FALHOU)
         }
     }
