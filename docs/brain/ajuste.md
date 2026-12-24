@@ -22,6 +22,12 @@ Updated: 2026-12-24
   escreve vai para a saída de erro (`SistemaReal::mudar`).
 - A máquina de 4 GB mostra menos de 4096 MiB, porque o kernel e o vídeo
   reservam uma parte. Um rolê para ela pede 3584.
+- Um rolê marcado (`adaptado_para`) só roda nas distros da marca. O
+  `distros`, a marca e o `responsavel` saem sempre do `bora`
+  (`Role::com_situacao`), e o que a resposta diz neles é jogado fora.
+- O `bora promover` compara a `Role::soma` do arquivo com a do registro.
+  Mudar o texto que o `em_toml` escreve muda a soma, e um rolê aplicado por
+  um `bora` antigo precisa ser aplicado de novo para ser promovido.
 - A P6 (o MCP) pode usar as mesmas funções: elas recebem e devolvem dados.
 
 ## Why it is so

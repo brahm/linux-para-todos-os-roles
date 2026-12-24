@@ -252,6 +252,8 @@ pub fn completo() -> Result<Completo, ErroDeInventario> {
 /// roda o `bora`. A pasta pessoal dela é o `~/` dos rolês.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pessoa {
+    /// O nome da conta, como `ana`.
+    pub nome: String,
     pub uid: u32,
     pub gid: u32,
     pub pasta: PathBuf,
@@ -317,12 +319,13 @@ pub fn quem_chamou() -> Result<Pessoa, ErroDeInventario> {
 /// absoluta.
 pub fn interpretar_passwd(linha: &str) -> Option<Pessoa> {
     let campos: Vec<&str> = linha.trim_end_matches('\n').split(':').collect();
-    let [_, _, uid, gid, _, pasta, _] = campos[..] else {
+    let [nome, _, uid, gid, _, pasta, _] = campos[..] else {
         return None;
     };
     let pasta = PathBuf::from(pasta);
     pasta.is_absolute().then_some(())?;
     Some(Pessoa {
+        nome: nome.to_string(),
         uid: uid.parse().ok()?,
         gid: gid.parse().ok()?,
         pasta,
@@ -651,6 +654,7 @@ HOME_URL="https://www.debian.org/"
         assert_eq!(
             interpretar_passwd("brahm:x:1000:1000:Brahm,,,:/home/brahm:/bin/bash\n"),
             Some(Pessoa {
+                nome: "brahm".to_string(),
                 uid: 1000,
                 gid: 1000,
                 pasta: PathBuf::from("/home/brahm"),

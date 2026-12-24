@@ -16,8 +16,8 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 use serde::Deserialize;
-use sha2::{Digest, Sha256};
 
+pub use crate::role::soma;
 use crate::role::{self, ErroDoRole, Role};
 
 /// Onde mora o catálogo: a pasta `roles/` da `main` deste repositório
@@ -208,14 +208,6 @@ impl fmt::Display for ErroDoCatalogo {
 }
 
 impl std::error::Error for ErroDoCatalogo {}
-
-/// A soma SHA-256 em hexadecimal minúsculo.
-pub fn soma(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
-}
 
 /// Interpreta e valida o texto da lista. Não toca em rede nem em disco.
 ///
@@ -599,6 +591,11 @@ desfazer = ["true"]
                 caminho.file_name().unwrap().to_str().unwrap(),
                 lido.manifesto().id,
                 "a pasta de um rolê tem o nome do id dele"
+            );
+            assert!(
+                lido.manifesto().adaptado_para.is_empty(),
+                // F-050 AC-18.
+                "o catálogo só tem rolê validado: tire a marca depois de validar (D-062)"
             );
             roles.push((lido, bytes));
         }

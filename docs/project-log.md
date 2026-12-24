@@ -1641,6 +1641,36 @@ ver números repetidos com outro conteúdo. Se isso incomodar, a saída é o
 Brahm escolher outro número de partida antes da primeira versão pública
 (F-030).
 
+### D-062 e D-063: a marca do rolê adaptado (2026-12-24)
+
+Decisão: O `bora` recusa um rolê numa distro em que ele não foi validado.
+O rolê que a pessoa adaptou com uma IA é a exceção: ele ganha a marca de
+adaptado e não validado, e só com ela roda ali. A D-062 é do Brahm e
+substitui a D-041, que recusava só até o ajuste existir.
+
+Por quê: Antes, a IA punha a distro na lista das validadas, e o rolê
+ajustado passava por testado sem ninguém ter testado.
+
+Consequências: O manifesto ganhou o campo `adaptado_para`, que só o `bora`
+escreve. A D-063, assumida, fecha o que faltava dizer. O rolê marcado não
+roda nem nas distros do original, porque mudou. O rolê criado com uma IA
+ganha a mesma marca. O catálogo não aceita rolê marcado.
+
+### D-064 e D-065: promover o rolê que funcionou (2026-12-24)
+
+Decisão: Quem rodou um rolê adaptado e não teve problema pode promovê-lo a
+compatível com a distro em que ele rodou, e fica marcado como responsável.
+A D-064 é do Brahm.
+
+Por quê: Quem testou numa máquina de verdade é quem pode dizer que
+funciona, e quem recebe o arquivo sabe a quem perguntar.
+
+Consequências: Entrou o item F-055, com o `bora promover`. A D-065,
+assumida, diz como: com `sudo`, porque só o root lê o registro; com uma
+aplicação completa do mesmo rolê e todos os passos conferindo; e com o
+nome que a pessoa escolher, porque ele fica escrito no arquivo. O rolê
+promovido cita só a distro em que rodou.
+
 ### D-058: os três modos do `bora inventario` (2026-12-22, confirmada em 2026-12-23)
 
 Decisão: `bora inventario` mostra o inventário completo em texto,

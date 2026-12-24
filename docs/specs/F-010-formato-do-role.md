@@ -123,6 +123,8 @@ revisão antes de aplicar mostra isso por inteiro.
 | `resumo` | Uma linha de até 120 caracteres |
 | `descricao` | Até 10 000 caracteres, várias linhas |
 | `distros` | De 1 a 50; `id` e `versao` com as letras que o `os-release(5)` permite; sem `versao`, vale qualquer versão |
+| `adaptado_para` | Opcional, até 50, com a regra de `distros`; só com ele `distros` pode ficar vazia. É a marca de não validado, que o `bora` escreve ([F-050](F-050-ajuste-com-ia.md)) |
+| `responsavel` | Opcional, uma linha de até 60 caracteres; o `bora promover` o escreve ([F-055](F-055-promover-role.md)) |
 | `requisitos.arquiteturas` | Ao menos uma, como o `uname -m` escreve |
 | `requisitos.memoria_mib`, `disco_mib` | Inteiros; zero ou ausentes quando não importam |
 | `passos` | De 1 a 200 |

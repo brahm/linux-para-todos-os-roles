@@ -29,7 +29,8 @@ confirmação, para scripts e testes.
   `ID_LIKE`), a arquitetura da máquina pelo `uname`, e não a do binário,
   a memória total e o espaço livre em `/`.
 - AC-2. Antes de aplicar, o `bora` recusa o rolê, com uma frase por
-  motivo, quando a distro não está entre as validadas (D-041), quando a
+  motivo, quando a distro não está entre as validadas nem na marca de
+  adaptado (D-062), quando a
   arquitetura não está na lista, quando falta memória ou disco, quando o
   gerenciador de pacotes da distro é desconhecido, e quando um passo de
   pacotes não diz os nomes para o gerenciador da máquina.
@@ -156,7 +157,7 @@ Desfeita, a aplicação continua no registro, marcada como desfeita.
 - Baixar o rolê do catálogo e escolher entre os rolês do catálogo (P2): o
   menu de hoje lê uma pasta.
 - Ajustar com IA um rolê não validado para a distro, que o `bora` recusa
-  (D-041): é a [F-050](F-050-ajuste-com-ia.md).
+  (D-062): é a [F-050](F-050-ajuste-com-ia.md).
 - Apagar as pastas vazias que um passo de arquivo criou: o desfazer apaga
   o arquivo e deixa a pasta.
 - Limpar o registro antigo: ele cresce uma pasta por aplicação.
@@ -186,8 +187,6 @@ Desfeita, a aplicação continua no registro, marcada como desfeita.
 
 ## O que foi assumido
 
-- Um rolê não validado para a distro é recusado até o ajuste com IA
-  existir (D-041).
 - A checagem de link simbólico vale para toda escrita do `bora`, e não só
   dentro da pasta pessoal; o registro fica em `/var/lib/bora` e o
   desfazer não apaga o que mudou depois do rolê (D-042).

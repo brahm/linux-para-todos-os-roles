@@ -440,9 +440,12 @@ fn pasta_de_outra_distro(nome: &str) -> Pasta {
 fn f053_ajuste_que_nao_serve_e_recusado_sem_gravar() {
     let args = ["ajustar", "./original.toml", "--resposta", "resposta.txt"];
     let pasta = pasta_de_outra_distro("nao-serve");
+    let original = std::fs::read_to_string(pasta.0.join("original.toml")).unwrap();
+    let grande = original.replace("x86_64\"]", "x86_64\"], memoria_mib = 999999999");
+    std::fs::write(pasta.0.join("resposta.txt"), grande).unwrap();
     let resultado = bora_na_pasta(&pasta.0, &args, "s\n");
     assert_eq!(resultado.status.code(), Some(1));
-    assert!(erro(&resultado).contains("validado em outra-distro"));
+    assert!(erro(&resultado).contains("999999999 MiB de memória"));
     assert!(!pasta.0.join("so-comandos").exists());
 
     let outro = resposta_ajustada().replace("\"so-comandos\"", "\"outro-id\"");
@@ -452,6 +455,38 @@ fn f053_ajuste_que_nao_serve_e_recusado_sem_gravar() {
     assert!(erro(&resultado).contains("o id mudou de so-comandos para outro-id"));
     assert!(!saida(&resultado).contains("[s/N]"));
     assert!(!pasta.0.join("outro-id").exists());
+}
+
+// F-050 AC-15 e AC-16 (D-062): numa distro não validada, o rolê só passa
+// depois do ajuste, e com a marca. O texto da resposta pode ser o mesmo.
+#[test]
+fn f053_o_ajuste_marca_o_role_como_nao_validado() {
+    let pasta = pasta_de_outra_distro("marca");
+    let args = ["ajustar", "./original.toml", "--resposta", "resposta.txt"];
+    let resultado = bora_na_pasta(&pasta.0, &args, "s\n");
+    assert_eq!(resultado.status.code(), Some(0), "{}", erro(&resultado));
+    assert!(saida(&resultado).contains("+ adaptado_para = ["));
+    let texto = std::fs::read_to_string(pasta.0.join("so-comandos/role.toml")).unwrap();
+    assert!(texto.contains("distros = [\n    { id = \"outra-distro\" },\n]"));
+    assert!(texto.contains("adaptado_para = ["), "{texto}");
+
+    // O mesmo rolê, já marcado para esta máquina, não tem o que ajustar.
+    std::fs::write(pasta.0.join("original.toml"), &texto).unwrap();
+    std::fs::remove_dir_all(pasta.0.join("so-comandos")).unwrap();
+    let resultado = bora_na_pasta(&pasta.0, &args, "s\n");
+    assert!(saida(&resultado).contains("não muda nada"));
+}
+
+// F-055 AC-1 e AC-6: sem a marca não há o que promover, e o id de um rolê do
+// catálogo não vale.
+#[test]
+fn f055_promover_recusa_o_que_nao_e_adaptado() {
+    let resultado = bora(&["promover", &fixture("so-comandos")]);
+    assert_eq!(resultado.status.code(), Some(1));
+    assert!(erro(&resultado).contains("não tem a marca"));
+    let resultado = bora(&["promover", "pronto-para-estudar"]);
+    assert_eq!(resultado.status.code(), Some(1));
+    assert!(erro(&resultado).contains("./pronto-para-estudar"));
 }
 
 // F-050 AC-14: criar um rolê que não serve aqui avisa e deixa gravar.
@@ -466,7 +501,7 @@ fn f054_criar_avisa_quando_o_role_nao_serve_aqui() {
         "{texto}"
     );
     assert!(
-        texto.contains("  - o rolê foi validado em outra-distro"),
+        texto.contains("  - o rolê foi adaptado só para outra-distro"),
         "{texto}"
     );
     assert!(pasta.0.join("so-comandos/role.toml").exists());

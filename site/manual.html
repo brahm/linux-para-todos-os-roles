@@ -167,7 +167,8 @@ bora 0.1.0</code></pre>
         ela. Uma distro derivada, como o Linux Mint ou o Pop!_OS, ganha o
         gerenciador da família (o campo <code>ID_LIKE</code>), mas um rolê
         só é aplicado nas distros que ele lista pelo nome: um rolê validado
-        no Ubuntu é recusado no Mint até alguém validar ali também.
+        no Ubuntu é recusado no Mint até alguém validar ali também, ou até
+        você <a href="#ajuste">adaptar o rolê com uma IA</a>.
       </p>
       <div class="tabela">
         <table>
@@ -222,6 +223,7 @@ bora 0.1.0</code></pre>
             <tr><td><code>bora ajustar ROLÊ --resposta ARQUIVO</code></td><td>Lê a resposta da IA, mostra o que mudou, pede confirmação e grava o rolê ajustado</td><td>Não</td></tr>
             <tr><td><code>bora criar PEDIDO</code></td><td>Mostra o prompt que pede a uma IA um rolê novo</td><td>Não</td></tr>
             <tr><td><code>bora criar --resposta ARQUIVO</code></td><td>Lê a resposta da IA, mostra o rolê inteiro, pede confirmação e grava</td><td>Não</td></tr>
+            <tr><td><code>bora promover PASTA</code></td><td>Declara validado nesta distro um rolê feito com uma IA que rodou bem aqui, com você como responsável</td><td>Sim</td></tr>
             <tr><td><code>bora esquema</code></td><td>Mostra o esquema do rolê, em JSON Schema</td><td>Não</td></tr>
             <tr><td><code>bora ajuda</code></td><td>Mostra a lista de comandos</td><td>Não</td></tr>
             <tr><td><code>bora versao</code></td><td>Mostra a versão</td><td>Não</td></tr>
@@ -297,7 +299,7 @@ Rede
         <li>Cole o conteúdo de <code>prompt.txt</code> no chat e salve a resposta inteira em <code>resposta.txt</code>.</li>
         <li>Rode <code>bora ajustar pronto-para-estudar --resposta resposta.txt</code>. O <code>bora</code> recusa o que foge do formato e mostra o que a IA mudou: <code>-</code> saiu, <code>+</code> entrou.</li>
         <li>Leia as mudanças. Se fizerem sentido, responda <code>s</code>, e o rolê vai para a pasta <code>pronto-para-estudar</code>, aí do lado. Nada foi aplicado ainda.</li>
-        <li>Rode <code>sudo bora aplicar ./pronto-para-estudar</code>. Ele mostra o plano e pergunta de novo.</li>
+        <li>Rode <code>sudo bora aplicar ./pronto-para-estudar</code>. Ele avisa que ninguém validou o rolê, mostra o plano e pergunta de novo.</li>
       </ol>
       <p>
         Se a resposta for recusada, copie a mensagem do <code>bora</code>
@@ -311,6 +313,17 @@ Rede
         <code>bora criar editar vídeo &gt; prompt.txt</code> e depois
         <code>bora criar --resposta resposta.txt</code>. Como não há
         original para comparar, o <code>bora</code> mostra o rolê inteiro.
+      </p>
+      <h3 id="promover">Funcionou? Promova</h3>
+      <p>
+        O rolê feito com uma IA leva a marca <code>adaptado_para</code>, de
+        não validado, e só roda na distro para a qual foi feito. Se você
+        aplicou, usou e gostou, rode
+        <code>sudo bora promover ./pronto-para-estudar</code>. O
+        <code>bora</code> confere se foi esse mesmo rolê que rodou aí,
+        pergunta um nome (vale apelido) e troca a marca por "validado na sua
+        distro". O nome fica no arquivo como responsável: é com você que vão
+        falar se o rolê aprontar.
       </p>
     </section>
 
@@ -358,6 +371,7 @@ modo = 0o644</code></pre>
         <li><code>id</code> é o nome técnico: letras minúsculas, números e hífen.</li>
         <li><code>nome</code> e <code>resumo</code> aparecem na lista do menu; a <code>descricao</code>, quando você escolhe o rolê.</li>
         <li><code>distros</code> são as distros em que o rolê foi validado. Sem <code>versao</code>, vale qualquer versão daquela distro; com <code>versao = "24.04"</code>, só aquela.</li>
+        <li><code>adaptado_para</code> e <code>responsavel</code> são do <code>bora</code>: a marca de rolê feito com uma IA e o nome de quem o promoveu. Não precisa escrever.</li>
         <li><code>requisitos</code> são a arquitetura, a memória e o disco livre mínimos, em MiB.</li>
       </ul>
 

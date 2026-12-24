@@ -19,6 +19,7 @@ use std::path::{Path, PathBuf};
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 /// A versão do formato que este `bora` entende. Um manifesto de outra
 /// versão é recusado com uma mensagem que diz as duas.
@@ -62,9 +63,23 @@ pub struct Manifesto {
     pub descricao: String,
     /// As distros em que o rolê foi validado (aplicado, conferido e
     /// desfeito numa máquina limpa). Em outra distro o `bora` recusa o
-    /// rolê, e `bora ajustar` o adapta com a ajuda de uma IA.
-    #[schemars(length(min = 1, max = 50))]
+    /// rolê, e `bora ajustar` o adapta com a ajuda de uma IA. Só fica
+    /// vazia num rolê criado com uma IA, que ninguém validou ainda.
+    #[schemars(length(max = 50))]
     pub distros: Vec<DistroValidada>,
+    /// A marca de um rolê adaptado ou criado com a ajuda de uma IA e não
+    /// validado: as distros para as quais ele foi feito. Quem a escreve é o
+    /// `bora`, ao gravar. Um rolê com a marca só é aplicado nessas distros,
+    /// porque mudou desde que as de `distros` foram validadas.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(length(max = 50))]
+    pub adaptado_para: Vec<DistroValidada>,
+    /// Quem testou o rolê nas distros de `distros` e responde por ele, numa
+    /// linha de até 60 caracteres. Quem o escreve é o `bora promover`; os
+    /// rolês do catálogo ficam sem ele.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(min = 1, max = 60))]
+    pub responsavel: Option<String>,
     /// O que a máquina precisa ter para receber o rolê.
     pub requisitos: Requisitos,
     /// Os passos, na ordem em que são aplicados. O desfazer roda na ordem
@@ -73,7 +88,7 @@ pub struct Manifesto {
     pub passos: Vec<Passo>,
 }
 
-/// Uma distro em que o rolê foi validado, como o `os-release` a descreve.
+/// Uma distro, como o `os-release` a descreve.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DistroValidada {
@@ -335,31 +350,28 @@ pub struct Maquina {
 /// Diz o que impede o rolê nesta máquina, uma frase por pendência; vazio
 /// quando a máquina serve (F-017).
 ///
-/// Um rolê não validado para a distro é recusado (D-041): quem o adapta é
-/// o `bora ajustar`, com uma IA (F-050).
+/// Um rolê não validado para a distro é recusado, menos quando ele tem a
+/// marca de adaptado com uma IA para ela (D-062). Quem adapta e marca é o
+/// `bora ajustar` (F-050).
 pub fn conferir_maquina(role: &Role, maquina: &Maquina) -> Vec<String> {
     let manifesto = role.manifesto();
     let mut pendencias = Vec::new();
-    let distro_validada = manifesto
-        .distros
+    let (distros, feito) = if manifesto.adaptado_para.is_empty() {
+        (&manifesto.distros, "validado em")
+    } else {
+        (&manifesto.adaptado_para, "adaptado só para")
+    };
+    let distro_aceita = distros
         .iter()
         .any(|distro| distro.serve(&maquina.distro_id, maquina.distro_versao.as_ref()));
-    if !distro_validada {
-        let validadas: Vec<String> = manifesto
-            .distros
-            .iter()
-            .map(|d| match &d.versao {
-                Some(versao) => format!("{} {versao}", d.id),
-                None => d.id.clone(),
-            })
-            .collect();
+    if !distro_aceita {
         let aqui = match &maquina.distro_versao {
             Some(versao) => format!("{} {versao}", maquina.distro_id),
             None => maquina.distro_id.clone(),
         };
         pendencias.push(format!(
-            "o rolê foi validado em {}, e esta máquina é {aqui}",
-            validadas.join(", ")
+            "o rolê foi {feito} {}, e esta máquina é {aqui}",
+            nomes_das_distros(distros)
         ));
     }
     let requisitos = &manifesto.requisitos;
@@ -457,6 +469,28 @@ impl Role {
             .retain(|passo| passo.vale(distro_id, versao, desktop));
         Role(manifesto, self.depende_do_desktop().then_some(desktop))
     }
+
+    /// O mesmo rolê com outra situação: as distros validadas, a marca de não
+    /// validado e o responsável, que só o `bora` escreve (D-062, D-064).
+    /// Quem passa um valor que não veio de um rolê confere o resultado com
+    /// [`validar`].
+    pub fn com_situacao(
+        mut self,
+        distros: Vec<DistroValidada>,
+        adaptado_para: Vec<DistroValidada>,
+        responsavel: Option<String>,
+    ) -> Role {
+        self.0.distros = distros;
+        self.0.adaptado_para = adaptado_para;
+        self.0.responsavel = responsavel;
+        self
+    }
+
+    /// A soma do conteúdo do rolê. O registro a guarda para o `bora
+    /// promover` saber que o rolê do arquivo é o que rodou (F-055).
+    pub fn soma(&self) -> String {
+        soma(em_toml(&self.0).as_bytes())
+    }
 }
 
 /// Por que um rolê foi recusado.
@@ -542,6 +576,51 @@ pub fn ler_texto(caminho: &Path) -> Result<String, ErroDoRole> {
         .map_err(|_| ErroDoRole::Forma(format!("{} não está em UTF-8", caminho.display())))
 }
 
+/// A soma SHA-256 em hexadecimal minúsculo.
+pub fn soma(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// A distro da máquina, como um rolê a cita.
+pub fn distro_da_maquina(maquina: &Maquina) -> DistroValidada {
+    DistroValidada {
+        id: maquina.distro_id.clone(),
+        versao: maquina.distro_versao.clone(),
+    }
+}
+
+/// Os nomes das distros numa linha, como `ubuntu 24.04, arch`.
+pub fn nomes_das_distros(distros: &[DistroValidada]) -> String {
+    let nomes: Vec<String> = distros
+        .iter()
+        .map(|d| match &d.versao {
+            Some(versao) => format!("{} {versao}", d.id),
+            None => d.id.clone(),
+        })
+        .collect();
+    nomes.join(", ")
+}
+
+/// O aviso de um rolê com a marca de feito com uma IA e não validado
+/// (D-062); `None` para um rolê sem a marca.
+pub fn aviso_de_nao_validado(manifesto: &Manifesto) -> Option<String> {
+    if manifesto.adaptado_para.is_empty() {
+        return None;
+    }
+    let feito = if manifesto.distros.is_empty() {
+        "criado"
+    } else {
+        "adaptado"
+    };
+    Some(format!(
+        "NÃO VALIDADO: {feito} com a ajuda de uma IA para {}. Ninguém testou este rolê ali.",
+        nomes_das_distros(&manifesto.adaptado_para)
+    ))
+}
+
 /// Interpreta e valida o texto de um manifesto.
 ///
 /// A forma (campos, tipos, campo desconhecido) é conferida pelo leitor de
@@ -597,6 +676,8 @@ pub fn em_toml(manifesto: &Manifesto) -> String {
         resumo,
         descricao,
         distros,
+        adaptado_para,
+        responsavel,
         requisitos:
             Requisitos {
                 arquiteturas,
@@ -605,18 +686,30 @@ pub fn em_toml(manifesto: &Manifesto) -> String {
             },
         passos,
     } = manifesto;
-    let distros: String = distros
-        .iter()
-        .map(|d| format!("    {},\n", distro_em_toml(d)))
-        .collect();
+    // Uma distro por linha: a diferença mostra só a que mudou.
+    let por_linha = |distros: &[DistroValidada]| -> String {
+        distros
+            .iter()
+            .map(|d| format!("    {},\n", distro_em_toml(d)))
+            .collect()
+    };
+    let distros = por_linha(distros);
+    let marca = if adaptado_para.is_empty() {
+        String::new()
+    } else {
+        format!("adaptado_para = [\n{}]\n", por_linha(adaptado_para))
+    };
     let mut texto = format!(
-        "formato = {formato}\nid = {}\nnome = {}\nresumo = {}\ndescricao = {}\ndistros = [\n{distros}]\nrequisitos = {{ arquiteturas = {}, memoria_mib = {memoria_mib}, disco_mib = {disco_mib} }}\n",
+        "formato = {formato}\nid = {}\nnome = {}\nresumo = {}\ndescricao = {}\ndistros = [\n{distros}]\n{marca}requisitos = {{ arquiteturas = {}, memoria_mib = {memoria_mib}, disco_mib = {disco_mib} }}\n",
         aspas(id),
         aspas(nome),
         aspas(resumo),
         aspas(descricao),
         lista_em_toml(arquiteturas),
     );
+    if let Some(nome) = responsavel {
+        texto.push_str(&format!("responsavel = {}\n", aspas(nome)));
+    }
     for passo in passos {
         texto.push_str("\n[[passos]]\n");
         // Cada campo do passo numa linha, como `nome = valor`.
@@ -790,8 +883,19 @@ pub fn validar(manifesto: &Manifesto) -> Vec<String> {
     linha("resumo", &manifesto.resumo, 120, &mut erro);
     texto_livre("descricao", &manifesto.descricao, 10_000, &mut erro);
 
-    if manifesto.distros.is_empty() || manifesto.distros.len() > 50 {
+    // Só um rolê marcado como não validado pode não ter distro validada.
+    let sem_distro = manifesto.distros.is_empty() && manifesto.adaptado_para.is_empty();
+    if sem_distro || manifesto.distros.len() > 50 {
         erro("distros: liste de 1 a 50 distros validadas".to_string());
+    }
+    if manifesto.adaptado_para.len() > 50 {
+        erro("adaptado_para: liste até 50 distros".to_string());
+    }
+    if let Some(nome) = &manifesto.responsavel {
+        linha("responsavel", nome, 60, &mut erro);
+    }
+    for (i, distro) in manifesto.adaptado_para.iter().enumerate() {
+        validar_distro(&format!("adaptado_para[{i}]"), distro, &mut erro);
     }
     for (i, distro) in manifesto.distros.iter().enumerate() {
         validar_distro(&format!("distros[{i}]"), distro, &mut erro);

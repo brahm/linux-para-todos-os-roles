@@ -19,7 +19,13 @@ num arquivo (D-006). O mesmo caminho cria um rolê novo a partir do esquema
 
 Nenhum deles precisa de root nem aplica nada. O rolê gravado em
 `./<id>/role.toml` é um rolê como outro qualquer: `sudo bora aplicar ./<id>`
-mostra o plano e pede outra confirmação.
+mostra o plano, com o aviso de que ninguém o validou, e pede outra
+confirmação.
+
+A marca de não validado é o campo `adaptado_para` do manifesto, com as
+distros para as quais a IA fez o rolê (D-062, D-063). Quem o escreve é o
+`bora`, e não a resposta. O `distros` continua com as do rolê original. A
+[F-055](F-055-promover-role.md) diz como a marca sai.
 
 ## Critérios de aceitação
 
@@ -58,18 +64,27 @@ mostra o plano e pede outra confirmação.
 - AC-11. Uma pasta que já existe com o nome do rolê fica como está, e o
   comando falha antes de perguntar. Se ela aparece durante a pergunta,
   gravar falha: a pasta do rolê é sempre criada pelo `bora`.
-- AC-12. Uma resposta igual ao original diz que nada muda e não grava.
+- AC-12. Uma resposta igual a um original que já serve aqui diz que nada
+  muda e não grava.
 - AC-13. O prompt da criação traz o pedido da pessoa, o resumo da máquina,
   o esquema, as regras e a forma da resposta.
 - AC-14. A criação mostra o rolê novo inteiro antes de perguntar. Se ele
   não serve nesta máquina, avisa e deixa gravar: ele pode ser para outra.
+- AC-15. Numa distro não validada, `aplicar` recusa o rolê, a não ser que
+  a marca cite a distro. Um rolê marcado só roda nas distros da marca.
+- AC-16. O ajuste grava a marca com a distro da máquina e mantém o
+  `distros` e o `responsavel` do original, diga a resposta o que disser.
+  Quando o original não serve só por causa da distro, uma resposta igual
+  a ele ainda é gravada, com a marca.
+- AC-17. O rolê criado sai sem distro validada, com a marca nas distros
+  que a resposta citou.
+- AC-18. `aplicar` e `menu` dizem que o rolê marcado não foi validado. O catálogo não tem rolê marcado.
 
 ## Fora deste item
 
 - Levar o prompt e a resposta sozinho até um agente: é o MCP, na P6.
-- Mostrar o rolê ajustado como "não validado" depois de gravado. O
-  `distros` dele cita a máquina, e `bora menu` o mostra como validado ali.
-  O comentário no começo do arquivo é o que diz a verdade.
+- Impedir que alguém escreva a marca, ou uma distro, à mão. O arquivo é da
+  pessoa, e o `bora` não assina rolês.
 - Conferir se os pacotes que a IA citou existem. Quem descobre é o
   gerenciador, ao aplicar.
 - O ajuste pelo `bora menu`.
@@ -85,6 +100,7 @@ Os testes `f050_` a `f054_` de `src/ajuste.rs`, `src/role.rs` e
   (D-060).
 - Onde o rolê é gravado, e que gravar e aplicar são passos separados
   (D-061).
+- Como a marca funciona, e que ela vale para o rolê criado (D-063).
 
 ## Perguntas para o Brahm
 

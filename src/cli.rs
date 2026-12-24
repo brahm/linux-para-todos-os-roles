@@ -75,6 +75,11 @@ pub enum Comando {
     },
     /// Cria um rolê novo com a ajuda de uma IA (F-054).
     Criar(ModoDeCriar),
+    /// Declara validado nesta distro um rolê feito com uma IA que rodou
+    /// aqui, com quem o promove como responsável (F-055).
+    Promover {
+        caminho: PathBuf,
+    },
     /// Desfaz a aplicação mais recente (F-014).
     Desfazer {
         sim: bool,
@@ -195,6 +200,9 @@ pub fn interpretar(args: impl IntoIterator<Item = String>) -> Result<Comando, Er
         },
         "conferir" => Comando::Conferir {
             caminho: caminho("o rolê")?,
+        },
+        "promover" => Comando::Promover {
+            caminho: caminho("a pasta do rolê, como ./meu-role")?,
         },
         "ajustar" => Comando::Ajustar {
             caminho: caminho("o rolê")?,
@@ -349,6 +357,7 @@ pub fn executar_em(args: impl IntoIterator<Item = String>, terminal: &mut Termin
                 Some(arquivo) => ajustar(t, role, &arquivo),
             })
         }
+        Comando::Promover { caminho } => promover(terminal, &caminho),
         Comando::Criar(ModoDeCriar::Prompt(pedido)) => prompt_de_criacao(terminal, &pedido),
         Comando::Criar(ModoDeCriar::Resposta(arquivo)) => criar(terminal, &arquivo),
         Comando::Desfazer { sim } => desfazer(terminal, sim),
@@ -834,6 +843,11 @@ fn aplicar_com(
     }
 
     writeln!(terminal.saida, "{}: {}\n", manifesto.nome, manifesto.resumo)?;
+    if let Some(aviso) = role::aviso_de_nao_validado(manifesto) {
+        writeln!(terminal.saida, "{aviso}\n")?;
+    } else if let Some(nome) = &manifesto.responsavel {
+        writeln!(terminal.saida, "Responsável por este rolê: {nome}\n")?;
+    }
     writeln!(terminal.saida, "O que vai mudar nesta máquina:")?;
     for linha in executor::planejar(role, &contexto) {
         writeln!(terminal.saida, "  {linha}")?;
@@ -859,6 +873,12 @@ fn aplicar_com(
                  Para desfazer: sudo bora desfazer",
                 manifesto.nome
             )?;
+            if !manifesto.adaptado_para.is_empty() {
+                writeln!(
+                    terminal.saida,
+                    "Se ele funcionar bem aqui, promova: sudo bora promover <rolê>"
+                )?;
+            }
             Ok(0)
         }
         Err(erro) if executor::ficou_pela_metade(&contexto, &manifesto.id) => {
@@ -1221,6 +1241,18 @@ fn ajustar(terminal: &mut Terminal, original: &Role, arquivo: &Path) -> io::Resu
             return Ok(FALHOU);
         }
     };
+    // Sem mudança nenhuma ainda há o que gravar quando o original não serve
+    // aqui: a marca de adaptado, que é o que deixa aplicar (D-062).
+    if !ajuste::muda_o_role(original, &ajustado)
+        && role::conferir_maquina(original, &maquina).is_empty()
+    {
+        writeln!(
+            terminal.saida,
+            "A resposta não muda nada no rolê. Não há o que gravar."
+        )?;
+        return Ok(0);
+    }
+    let ajustado = ajuste::marcar_ajuste(original, ajustado, &maquina);
     let problemas = ajuste::conferir_ajuste(original, &ajustado, &maquina);
     if !problemas.is_empty() {
         let lista: Vec<String> = problemas.iter().map(|p| format!("\n  - {p}")).collect();
@@ -1231,16 +1263,9 @@ fn ajustar(terminal: &mut Terminal, original: &Role, arquivo: &Path) -> io::Resu
         return Ok(FALHOU);
     }
     let diferenca = ajuste::diferenca(original, &ajustado);
-    if diferenca.is_empty() {
-        writeln!(
-            terminal.saida,
-            "A resposta não muda nada no rolê. Não há o que gravar."
-        )?;
-        return Ok(0);
-    }
     writeln!(
         terminal.saida,
-        "O que a IA mudou no rolê \"{}\" (- saiu, + entrou):\n\n{}\n",
+        "O que muda no rolê \"{}\" (- saiu, + entrou):\n\n{}\n",
         original.manifesto().nome,
         diferenca.trim_end()
     )?;
@@ -1254,7 +1279,7 @@ fn ajustar(terminal: &mut Terminal, original: &Role, arquivo: &Path) -> io::Resu
 /// Valida a resposta do modelo, mostra o rolê novo inteiro e, com a
 /// confirmação, grava (F-054). Não aplica nada.
 fn criar(terminal: &mut Terminal, arquivo: &Path) -> io::Result<u8> {
-    let Some(role) = ler_a_resposta(terminal, arquivo) else {
+    let Some(role) = ler_a_resposta(terminal, arquivo).map(ajuste::marcar_criacao) else {
         return Ok(FALHOU);
     };
     writeln!(
@@ -1340,6 +1365,161 @@ fn gravar_role(terminal: &mut Terminal, role: &Role, origem: &str) -> io::Result
             Ok(FALHOU)
         }
     }
+}
+
+/// Promove um rolê feito com uma IA: depois que ele rodou nesta máquina, a
+/// pessoa o declara validado na distro dela e fica como responsável (F-055,
+/// D-064). Não aplica nada.
+fn promover(terminal: &mut Terminal, caminho: &Path) -> io::Result<u8> {
+    if id_do_catalogo(caminho).is_some() {
+        terminal.avisar(&format!(
+            "promover é para um rolê gravado neste computador: escreva a pasta com barra, como ./{}",
+            caminho.display()
+        ));
+        return Ok(FALHOU);
+    }
+    // O `absolute` não segue link, e a escrita recusa os que achar.
+    let arquivo = std::path::absolute(caminho).map(|caminho| {
+        if caminho.is_dir() {
+            caminho.join(role::NOME_DO_MANIFESTO)
+        } else {
+            caminho
+        }
+    });
+    let lido = arquivo
+        .map_err(|erro| erro.to_string())
+        .and_then(|arquivo| match role::ler(&arquivo) {
+            Ok(role) => Ok((arquivo, role)),
+            Err(erro) => Err(format!(
+                "o rolê de {} foi recusado: {erro}",
+                caminho.display()
+            )),
+        });
+    let (arquivo, role) = match lido {
+        Ok(lido) => lido,
+        Err(erro) => {
+            terminal.avisar(&erro);
+            return Ok(FALHOU);
+        }
+    };
+    if role.manifesto().adaptado_para.is_empty() {
+        terminal.avisar(
+            "este rolê não tem a marca de adaptado ou criado com uma IA, e não há o que promover",
+        );
+        return Ok(FALHOU);
+    }
+    if !inventario::e_root() {
+        terminal.avisar(
+            "o registro do que rodou nesta máquina só abre para o root: rode de novo com sudo na frente",
+        );
+        return Ok(FALHOU);
+    }
+    match a_maquina().and_then(|dados| Ok((dados, inventario::quem_chamou()?.nome))) {
+        Ok(((maquina, contexto), conta)) => {
+            promover_em(terminal, &role, &arquivo, &maquina, &contexto, &conta)
+        }
+        Err(erro) => {
+            terminal.avisar(&format!("não consegui olhar a máquina: {erro}"));
+            Ok(FALHOU)
+        }
+    }
+}
+
+/// O [`promover`] com a máquina e a conta dadas, para os testes.
+fn promover_em(
+    terminal: &mut Terminal,
+    role: &Role,
+    arquivo: &Path,
+    maquina: &Maquina,
+    contexto: &Contexto,
+    conta: &str,
+) -> io::Result<u8> {
+    let (id, versao) = (&maquina.distro_id, maquina.distro_versao.as_ref());
+    // Os passos que valem aqui, com o desktop escolhido naquela aplicação.
+    let daqui = |registro: &executor::Registro| {
+        role.para(id, versao, registro.desktop.unwrap_or(Desktop::Outro))
+    };
+    // A soma garante que o rolê do arquivo é o que rodou, sem edição depois.
+    let achada = executor::achar_aplicacao(contexto, |registro| {
+        registro.estado == executor::Estado::Aplicado
+            && registro.soma.as_ref() == Some(&daqui(registro).soma())
+    });
+    let registro = match achada {
+        Ok(Some((_, registro))) if role::conferir_maquina(role, maquina).is_empty() => registro,
+        Ok(_) => {
+            terminal.avisar(
+                "não achei uma aplicação completa deste rolê nesta máquina, igual ao arquivo de agora e sem ter sido desfeita.\n\
+                 Aplique com sudo bora aplicar <rolê>, use por um tempo e promova depois",
+            );
+            return Ok(FALHOU);
+        }
+        Err(erro) => {
+            terminal.avisar(&erro.to_string());
+            return Ok(FALHOU);
+        }
+    };
+    let faltam: String = executor::conferir(&daqui(&registro), contexto, &mut sistema(contexto))
+        .iter()
+        .filter(|conferencia| !conferencia.certo)
+        .map(|conferencia| format!("\n  - {}", conferencia.descricao))
+        .collect();
+    if !faltam.is_empty() {
+        terminal.avisar(&format!(
+            "o rolê rodou aqui, mas estes passos não conferem mais, e ele não pode ser promovido:{faltam}"
+        ));
+        return Ok(FALHOU);
+    }
+
+    let aqui = role::distro_da_maquina(maquina);
+    let distro = menus::limpar(&role::nomes_das_distros(std::slice::from_ref(&aqui)));
+    writeln!(
+        terminal.saida,
+        "O rolê \"{}\" rodou em {distro}, e todos os passos conferem.\n\
+         Promover diz, a quem receber o arquivo, que você o testou nesta distro e responde por ele.\n\
+         O nome abaixo fica escrito no rolê. Pode ser um apelido.\n",
+        role.manifesto().nome
+    )?;
+    let nome = menus::perguntar(
+        terminal.entrada,
+        terminal.saida,
+        "Nome do responsável:",
+        &menus::limpar(conta),
+    )?;
+    let Some(nome) = nome else {
+        writeln!(terminal.saida, "\nNada foi mudado.")?;
+        return Ok(0);
+    };
+    // Só esta distro: o rolê mudou desde que as outras foram validadas.
+    let promovido = role
+        .clone()
+        .com_situacao(vec![aqui], Vec::new(), Some(nome.clone()));
+    let problemas = role::validar(promovido.manifesto());
+    if !problemas.is_empty() {
+        terminal.avisar(&problemas.join("\n"));
+        return Ok(FALHOU);
+    }
+    let pergunta = format!("Promover em {distro}, com {nome} como responsável?");
+    if !menus::confirmar(terminal.entrada, terminal.saida, &pergunta)? {
+        writeln!(terminal.saida, "Nada foi mudado.")?;
+        return Ok(0);
+    }
+    let texto = format!(
+        "# Rolê feito com a ajuda de uma IA e testado pelo responsável.\n{}",
+        role::em_toml(promovido.manifesto())
+    );
+    let gravado = dono_dos_arquivos().and_then(|dono| {
+        crate::arquivos::escrever(arquivo, texto.as_bytes(), 0o644, dono)
+            .map_err(|erro| erro.to_string())
+    });
+    if let Err(erro) = gravado {
+        terminal.avisar(&format!("não consegui gravar o rolê: {erro}"));
+        return Ok(FALHOU);
+    }
+    writeln!(
+        terminal.saida,
+        "\nPronto: o rolê foi promovido em {distro}."
+    )?;
+    Ok(0)
 }
 
 /// Escreve na saída de erro o que o inventário não conseguiu ler.
@@ -1457,6 +1637,9 @@ Comandos:
                         respondeu, mostra a diferença e grava o rolê ajustado
   criar <pedido> | --resposta <arquivo>
                         o mesmo para um rolê novo, como: criar editar vídeo
+  promover <pasta>      declara validado nesta distro um rolê feito com uma
+                        IA, depois que ele rodou bem aqui, com o seu nome
+                        como responsável
   inventario [--gravar <arquivo> | --resumo]
                         mostra o que o bora sabe desta máquina; --gravar
                         grava tudo em JSON, com os pacotes e os serviços;
@@ -1734,6 +1917,127 @@ quando = { desktop = ["gnome"] }
         assert!(String::from_utf8(erro).unwrap().contains("precisa de root"));
     }
 
+    // F-055 AC-2 (o rolê que rodou aqui, igual ao arquivo), F-055 AC-3 (os
+    // passos conferem), F-055 AC-4 (o nome e a confirmação), F-055 AC-5 (o
+    // que muda no rolê) e F-055 AC-7 (o link recusado).
+    #[test]
+    fn f055_promove_so_o_que_rodou_aqui() {
+        use std::os::unix::fs::MetadataExt;
+        let pasta = crate::arquivos::testes::Pasta::na_vez("promover");
+        let eu = std::fs::metadata(&pasta.0).unwrap();
+        let arquivo = pasta.0.join(role::NOME_DO_MANIFESTO);
+        let maquina = Maquina {
+            distro_id: "linuxmint".to_string(),
+            distro_versao: Some("23".to_string()),
+            arquitetura: "x86_64".to_string(),
+            memoria_mib: 8192,
+            disco_livre_mib: 50_000,
+            gerenciador: Some(Gerenciador::Apt),
+        };
+        let contexto = Contexto {
+            gerenciador: maquina.gerenciador,
+            pasta_pessoal: pasta.0.clone(),
+            dono_pessoal: Dono {
+                uid: eu.uid(),
+                gid: eu.gid(),
+            },
+            registro: pasta.0.join("registro"),
+        };
+        let marca = pasta.0.join("marca");
+        std::fs::write(&marca, "").unwrap();
+        let texto = r#"
+formato = 1
+id = "teste"
+nome = "Teste"
+resumo = "Um comando que não muda nada"
+descricao = "Usado pelo teste do promover."
+distros = [{ id = "ubuntu" }]
+adaptado_para = [{ id = "linuxmint", versao = "23" }]
+requisitos = { arquiteturas = ["x86_64"] }
+
+[[passos]]
+tipo = "comando"
+descricao = "Um passo que confere"
+aplicar = ["true"]
+conferir = ["test", "-e", "MARCA"]
+desfazer = ["true"]
+"#
+        .replace("MARCA", marca.to_str().unwrap());
+        let role = role::interpretar(&texto).unwrap();
+        std::fs::write(&arquivo, role::em_toml(role.manifesto())).unwrap();
+        let promover = |role: &Role, contexto: &Contexto, entrada: &str| {
+            let (mut saida, mut erro) = (Vec::new(), Vec::new());
+            let mut terminal = Terminal {
+                entrada: &mut entrada.as_bytes(),
+                saida: &mut saida,
+                erro: &mut erro,
+            };
+            let codigo =
+                promover_em(&mut terminal, role, &arquivo, &maquina, contexto, "ana").unwrap();
+            let tela = String::from_utf8([saida, erro].concat()).unwrap();
+            (codigo, tela, role::ler(&arquivo).unwrap())
+        };
+
+        // Nunca rodou aqui.
+        let (codigo, tela, _) = promover(&role, &contexto, "\ns\n");
+        assert_eq!(codigo, FALHOU);
+        assert!(tela.contains("não achei uma aplicação completa"), "{tela}");
+
+        executor::aplicar(&role, &contexto, &mut sistema(&contexto), &mut |_| {}).unwrap();
+
+        // Editado depois de rodar: o que rodou foi outro.
+        let editado = role::em_toml(role.manifesto()).replace(
+            "aplicar = [\"true\"]",
+            "aplicar = [\"true\", \"nunca-rodou\"]",
+        );
+        let editado = role::interpretar(&editado).unwrap();
+        assert_eq!(promover(&editado, &contexto, "\ns\n").0, FALHOU);
+
+        // Um passo que deixou de conferir.
+        std::fs::remove_file(&marca).unwrap();
+        let (codigo, tela, lido) = promover(&role, &contexto, "\ns\n");
+        assert_eq!(codigo, FALHOU);
+        assert!(tela.contains("\n  - Um passo que confere"), "{tela}");
+        assert_eq!(lido, role);
+        std::fs::write(&marca, "").unwrap();
+
+        // Sem o sim, com um nome ruim ou no fim da entrada, nada muda.
+        for (entrada, codigo) in [("", 0), ("\n", 0), ("\nn\n", 0), ("a\u{1b}b\ns\n", FALHOU)] {
+            let (obtido, _, lido) = promover(&role, &contexto, entrada);
+            assert_eq!(obtido, codigo, "{entrada:?}");
+            assert_eq!(lido, role);
+        }
+
+        let (codigo, tela, promovido) = promover(&role, &contexto, "Ana M.\ns\n");
+        assert_eq!(codigo, 0, "{tela}");
+        let manifesto = promovido.manifesto();
+        assert_eq!(role::nomes_das_distros(&manifesto.distros), "linuxmint 23");
+        assert!(manifesto.adaptado_para.is_empty());
+        assert_eq!(manifesto.responsavel.as_deref(), Some("Ana M."));
+        assert!(role::conferir_maquina(&promovido, &maquina).is_empty());
+        let texto = menus::descrever(&promovido, &[]);
+        assert!(
+            texto.contains("Validado em: linuxmint 23.\nResponsável: Ana M.\n"),
+            "{texto}"
+        );
+
+        // Enter fica com o nome da conta.
+        let (_, _, promovido) = promover(&role, &contexto, "\ns\n");
+        assert_eq!(promovido.manifesto().responsavel.as_deref(), Some("ana"));
+
+        // Um link no lugar do arquivo não leva a escrita para outro.
+        let alvo = pasta.0.join("alvo.toml");
+        std::fs::rename(&arquivo, &alvo).unwrap();
+        std::os::unix::fs::symlink(&alvo, &arquivo).unwrap();
+        let antes = std::fs::read(&alvo).unwrap();
+        assert_eq!(promover(&role, &contexto, "Outra\ns\n").0, FALHOU);
+        assert_eq!(std::fs::read(&alvo).unwrap(), antes);
+
+        // Depois de desfeito, a aplicação não conta mais.
+        executor::desfazer(&contexto, None, &mut sistema(&contexto), &mut |_| {}).unwrap();
+        assert_eq!(promover(&role, &contexto, "\ns\n").0, FALHOU);
+    }
+
     #[test]
     fn f013_o_aviso_do_registro_so_para_quem_roda_sem_sudo() {
         assert!(avisar_do_registro(true, true, false));
@@ -1775,6 +2079,7 @@ quando = { desktop = ["gnome"] }
         assert_eq!(sem_conta.dono_pessoal, Dono { uid: 0, gid: 0 });
         assert_eq!(sem_conta.pasta_pessoal, PathBuf::from("/"));
         let com_conta = contexto_do_desfazer(Some(inventario::Pessoa {
+            nome: "ana".to_string(),
             uid: 1000,
             gid: 1000,
             pasta: PathBuf::from("/home/ana"),

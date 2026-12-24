@@ -29,6 +29,7 @@ Regras do rolê:
 - Um passo `arquivo` escreve o arquivo inteiro. O caminho é absoluto ou começa por `~/`, sem `.` nem `..`.
 - `quando` diz em que desktop e em que distro um passo vale. Os desktops são `gnome`, `plasma` e `outro`; `outro` serve para qualquer outro desktop ou gerenciador de janelas.
 - O `modo` de um arquivo é octal, sempre com `0o` na frente, como `0o644`.
+- Não escreva `adaptado_para` nem `responsavel`: quem escreve os dois é o bora.
 - `nome` tem até 60 caracteres. O `resumo` e a `descricao` de cada passo têm até 120, numa linha só.
 - Não baixe nem rode nada da internet fora do gerenciador de pacotes, não enfraqueça a segurança da máquina e não leia dados pessoais.
 - Faça só o necessário. Prefira um passo `pacotes` ou `arquivo` a um `comando`.
@@ -70,7 +71,8 @@ Ajuste um rolê do projeto Linux para todos os rolês à máquina descrita abaix
 O que ajustar:
 
 - Mantenha o objetivo do rolê, o `id` e o `formato`. Mude só o que esta máquina pede, e deixe o resto como está.
-- Se ainda não estiver lá, acrescente {distro} a `distros` e ao `quando.distros` de cada passo que deve valer aqui. Um passo sem `quando.distros` já vale em toda distro, e um que não cita esta é pulado.
+- Não mude `distros`: ela diz onde o rolê original foi validado, e o ajustado ainda não foi validado.
+- Se ainda não estiver lá, acrescente {distro} ao `quando.distros` de cada passo que deve valer aqui. Um passo sem `quando.distros` já vale em toda distro, e um que não cita esta é pulado.
 - Se um aplicativo não existe nesta distro, troque por um equivalente que exista.
 - Não diminua os `requisitos` só para o rolê passar. Diminua apenas se o rolê ajustado precisar mesmo de menos.
 - O bora só aceita o ajuste se tudo o que impede o rolê aqui deixar de impedir. Se não houver um jeito honesto, explique o motivo e não escreva o rolê.
@@ -264,6 +266,41 @@ fn blocos_de_codigo(texto: &str) -> Result<Vec<(String, String)>, ErroDoRole> {
     Ok(blocos)
 }
 
+/// O rolê ajustado com a marca de não validado para a distro da máquina
+/// (D-062). A marca e a lista das distros validadas saem do `bora`, e não da
+/// resposta: um modelo não diz onde um rolê foi testado.
+pub fn marcar_ajuste(original: &Role, ajustado: Role, maquina: &Maquina) -> Role {
+    let antes = original.manifesto();
+    ajustado.com_situacao(
+        antes.distros.clone(),
+        vec![role::distro_da_maquina(maquina)],
+        antes.responsavel.clone(),
+    )
+}
+
+/// Diz se a resposta muda o rolê, fora da situação dele (as distros
+/// validadas, a marca e o responsável), que não é ela quem diz.
+pub fn muda_o_role(original: &Role, ajustado: &Role) -> bool {
+    let antes = original.manifesto();
+    let igual = ajustado.clone().com_situacao(
+        antes.distros.clone(),
+        antes.adaptado_para.clone(),
+        antes.responsavel.clone(),
+    );
+    igual.manifesto() != antes
+}
+
+/// O rolê criado com a marca de não validado para as distros que a resposta
+/// pôs em `distros` (D-062, D-063). Validada, nenhuma foi.
+pub fn marcar_criacao(criado: Role) -> Role {
+    let manifesto = criado.manifesto();
+    let mut para = manifesto.distros.clone();
+    if para.is_empty() {
+        para = manifesto.adaptado_para.clone();
+    }
+    criado.com_situacao(Vec::new(), para, None)
+}
+
 /// O que impede um rolê ajustado de tomar o lugar do original nesta máquina
 /// (F-053), uma frase por problema; vazio quando ele serve.
 pub fn conferir_ajuste(original: &Role, ajustado: &Role, maquina: &Maquina) -> Vec<String> {
@@ -274,6 +311,9 @@ pub fn conferir_ajuste(original: &Role, ajustado: &Role, maquina: &Maquina) -> V
             "o id mudou de {antes} para {depois}, e um ajuste mantém o id"
         ));
     }
+    // A marca leva a distro lida da máquina, e o arquivo gravado precisa ser
+    // lido de volta.
+    problemas.extend(role::validar(ajustado.manifesto()));
     problemas.extend(role::conferir_maquina(ajustado, maquina));
     let vazio = |desktop| {
         ajustado
@@ -426,7 +466,19 @@ mod testes {
         }
     }
 
-    /// O exemplo com o Mint entre as distros, como um modelo responderia.
+    /// O que o `bora ajustar` faz com o texto de uma resposta no Mint.
+    fn ajustar_no_mint(resposta: &str) -> Vec<String> {
+        let original = exemplo();
+        let ajustado = role::interpretar(resposta).unwrap();
+        conferir_ajuste(
+            &original,
+            &marcar_ajuste(&original, ajustado, &mint()),
+            &mint(),
+        )
+    }
+
+    /// O exemplo com o Mint entre as distros, como um modelo que não seguiu
+    /// a regra responderia.
     fn exemplo_no_mint() -> String {
         EXEMPLO.replace(
             "[requisitos]",
@@ -569,21 +621,15 @@ mod testes {
     // F-053 (F-050 AC-7): o ajuste mantém o id e precisa servir na máquina.
     #[test]
     fn f053_o_ajuste_precisa_servir_nesta_maquina() {
-        let original = exemplo();
-        let bom = role::interpretar(&exemplo_no_mint()).unwrap();
-        assert_eq!(
-            conferir_ajuste(&original, &bom, &mint()),
-            Vec::<String>::new()
-        );
-
-        // O original não serve: falta a distro.
-        assert_eq!(conferir_ajuste(&original, &original, &mint()).len(), 1);
+        // O original não serve ali. Com a marca, o mesmo texto serve.
+        assert_eq!(role::conferir_maquina(&exemplo(), &mint()).len(), 1);
+        assert_eq!(ajustar_no_mint(EXEMPLO), Vec::<String>::new());
 
         let outro_id = exemplo_no_mint().replace("id = \"exemplo\"", "id = \"outro\"");
-        let problemas = conferir_ajuste(&original, &role::interpretar(&outro_id).unwrap(), &mint());
+        let problemas = ajustar_no_mint(&outro_id);
         assert!(problemas[0].contains("mudou de exemplo para outro"));
 
-        // A distro entrou em `distros`, mas todos os passos a pulam.
+        // A marca é do Mint, mas todos os passos o pulam.
         let pulados = exemplo_no_mint()
             .replace(
                 "pacman = [\"vim\"]",
@@ -594,9 +640,71 @@ mod testes {
                 "modo = 0o600\nquando = { distros = [{ id = \"arch\" }] }",
             )
             + "quando = { distros = [{ id = \"arch\" }] }\n";
-        let problemas = conferir_ajuste(&original, &role::interpretar(&pulados).unwrap(), &mint());
+        let problemas = ajustar_no_mint(&pulados);
         assert_eq!(problemas.len(), 1, "{problemas:?}");
         assert!(problemas[0].contains("nenhum passo vale"));
+    }
+
+    // F-050 AC-15 e AC-16 (D-062): quem diz onde o rolê foi validado e põe a
+    // marca é o bora, mesmo que a resposta diga outra coisa.
+    #[test]
+    fn f053_a_marca_e_do_bora_e_nao_da_resposta() {
+        let original = exemplo();
+        let mentira = exemplo_no_mint().replace(
+            "[requisitos]",
+            "[[adaptado_para]]\nid = \"debian\"\n\n[requisitos]",
+        );
+        let resposta = role::interpretar(&mentira).unwrap();
+        // Fora das distros, a resposta é o original.
+        assert!(!muda_o_role(&original, &resposta));
+        let ajustado = marcar_ajuste(&original, resposta, &mint());
+        let manifesto = ajustado.manifesto();
+        assert_eq!(manifesto.distros, original.manifesto().distros);
+        assert_eq!(
+            role::nomes_das_distros(&manifesto.adaptado_para),
+            "linuxmint 23"
+        );
+        // A marca aparece na diferença e volta igual do arquivo.
+        assert!(diferenca(&original, &ajustado).contains("+ adaptado_para = ["));
+        assert_eq!(
+            role::interpretar(&role::em_toml(manifesto)).unwrap(),
+            ajustado
+        );
+        // Só vale ali: nem na distro do original, porque o rolê mudou.
+        assert!(role::conferir_maquina(&ajustado, &mint()).is_empty());
+        let ubuntu = Maquina {
+            distro_id: "ubuntu".to_string(),
+            distro_versao: Some("24.04".to_string()),
+            ..mint()
+        };
+        assert!(role::conferir_maquina(&original, &ubuntu).is_empty());
+        assert_eq!(
+            role::conferir_maquina(&ajustado, &ubuntu),
+            ["o rolê foi adaptado só para linuxmint 23, e esta máquina é ubuntu 24.04"]
+        );
+    }
+
+    // F-050 AC-17 (D-063): o rolê criado não foi validado em distro nenhuma.
+    #[test]
+    fn f054_o_role_criado_ganha_a_marca() {
+        let criado = marcar_criacao(exemplo());
+        // F-050 AC-18: o menu e o aplicar mostram este aviso.
+        let aviso = crate::menus::descrever(&criado, &[]);
+        assert!(
+            aviso.contains("NÃO VALIDADO: criado com a ajuda de uma IA"),
+            "{aviso}"
+        );
+        assert!(!aviso.contains("Validado em"), "{aviso}");
+        let manifesto = criado.manifesto();
+        assert!(manifesto.distros.is_empty());
+        assert_eq!(manifesto.adaptado_para, exemplo().manifesto().distros);
+        assert_eq!(
+            role::interpretar(&role::em_toml(manifesto)).unwrap(),
+            criado
+        );
+        // Sem a marca, um rolê sem distro validada é recusado.
+        let sem_nada = criado.com_situacao(Vec::new(), Vec::new(), None);
+        assert!(role::interpretar(&role::em_toml(sem_nada.manifesto())).is_err());
     }
 
     // F-053 (F-050 AC-8): a diferença mostra cada linha que mudou, no passo dela.
