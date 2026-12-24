@@ -69,6 +69,7 @@ verdade, num Ubuntu 24.04, e encurtados onde o apt fala demais.
           <li><a href="#instalar">Instalar o bora</a></li>
           <li><a href="#distros">As distros e o que foi testado</a></li>
           <li><a href="#comandos">Os comandos</a></li>
+          <li><a href="#ajuste">Adaptar ou criar um rolê com uma IA</a></li>
           <li><a href="#role">O que tem dentro de um rolê</a></li>
           <li><a href="#usar">Aplicar, conferir e desfazer</a></li>
           <li><a href="#menu">O menu</a></li>
@@ -217,6 +218,10 @@ bora 0.1.0</code></pre>
             <tr><td><code>bora inventario</code></td><td>Mostra o que o <code>bora</code> sabe desta máquina</td><td>Não</td></tr>
             <tr><td><code>bora inventario --gravar ARQUIVO</code></td><td>Grava o inventário completo em JSON, com a lista dos pacotes e dos serviços</td><td>Não</td></tr>
             <tr><td><code>bora inventario --resumo</code></td><td>Mostra o resumo que vai para a IA, sem dados sensíveis</td><td>Não</td></tr>
+            <tr><td><code>bora ajustar ROLÊ</code></td><td>Mostra o prompt que pede a uma IA para adaptar o rolê a esta máquina</td><td>Não</td></tr>
+            <tr><td><code>bora ajustar ROLÊ --resposta ARQUIVO</code></td><td>Lê a resposta da IA, mostra o que mudou, pede confirmação e grava o rolê ajustado</td><td>Não</td></tr>
+            <tr><td><code>bora criar PEDIDO</code></td><td>Mostra o prompt que pede a uma IA um rolê novo</td><td>Não</td></tr>
+            <tr><td><code>bora criar --resposta ARQUIVO</code></td><td>Lê a resposta da IA, mostra o rolê inteiro, pede confirmação e grava</td><td>Não</td></tr>
             <tr><td><code>bora esquema</code></td><td>Mostra o esquema do rolê, em JSON Schema</td><td>Não</td></tr>
             <tr><td><code>bora ajuda</code></td><td>Mostra a lista de comandos</td><td>Não</td></tr>
             <tr><td><code>bora versao</code></td><td>Mostra a versão</td><td>Não</td></tr>
@@ -276,6 +281,36 @@ Rede
         que identifica você ou a sua máquina: o nome, os endereços MAC e
         IP, o roteador, o DNS, o fuso e a lista de pacotes. Confira com
         <code>bora inventario --resumo</code>.
+      </p>
+    </section>
+
+    <section id="ajuste" aria-labelledby="titulo-ajuste">
+      <h2 id="titulo-ajuste">Adaptar ou criar um rolê com uma IA</h2>
+      <p>
+        O rolê que você quer não foi testado na sua distro? O
+        <code>bora</code> escreve o pedido, uma IA adapta o rolê e você
+        decide se gostou. Serve qualquer chat de IA. Estes comandos chegam
+        na versão seguinte à 0.1.0.
+      </p>
+      <ol>
+        <li>Rode <code>bora ajustar pronto-para-estudar &gt; prompt.txt</code>. O arquivo leva o rolê, as regras e o resumo da sua máquina, sem dados sensíveis. Pode ler antes de mandar.</li>
+        <li>Cole o conteúdo de <code>prompt.txt</code> no chat e salve a resposta inteira em <code>resposta.txt</code>.</li>
+        <li>Rode <code>bora ajustar pronto-para-estudar --resposta resposta.txt</code>. O <code>bora</code> recusa o que foge do formato e mostra o que a IA mudou: <code>-</code> saiu, <code>+</code> entrou.</li>
+        <li>Leia as mudanças. Se fizerem sentido, responda <code>s</code>, e o rolê vai para a pasta <code>pronto-para-estudar</code>, aí do lado. Nada foi aplicado ainda.</li>
+        <li>Rode <code>sudo bora aplicar ./pronto-para-estudar</code>. Ele mostra o plano e pergunta de novo.</li>
+      </ol>
+      <p>
+        Se a resposta for recusada, copie a mensagem do <code>bora</code>
+        no chat e peça a correção. E desconfie um pouco: a IA pode errar o
+        nome de um pacote ou propor um comando ruim com toda a confiança do
+        mundo. O <code>bora</code> confere a forma do rolê, e só você confere
+        se ele faz o que você quer. Os passos rodam como root.
+      </p>
+      <p>
+        Para um rolê que ainda não existe, o caminho é o mesmo, com
+        <code>bora criar editar vídeo &gt; prompt.txt</code> e depois
+        <code>bora criar --resposta resposta.txt</code>. Como não há
+        original para comparar, o <code>bora</code> mostra o rolê inteiro.
       </p>
     </section>
 
@@ -532,7 +567,7 @@ Escolha um número, ou aperte Enter para sair:</code></pre>
       <ul>
         <li><strong><code>sudo: bora: command not found</code>.</strong> É o Fedora sendo cuidadoso com o <code>/usr/local/bin</code>. Use <code>sudo /usr/local/bin/bora</code>.</li>
         <li><strong>O <code>bora</code> diz que precisa de root.</strong> <code>aplicar</code> e <code>desfazer</code> mudam o sistema: coloque <code>sudo</code> na frente.</li>
-        <li><strong>O rolê foi recusado nesta máquina.</strong> A mensagem diz o motivo, um por linha: a distro não está entre as validadas, falta memória ou disco, ou o passo de pacotes não tem a lista do seu gerenciador. Rode <code>bora inventario</code> para ver o que o <code>bora</code> enxerga.</li>
+        <li><strong>O rolê foi recusado nesta máquina.</strong> A mensagem diz o motivo, um por linha: a distro não está entre as validadas, falta memória ou disco, ou o passo de pacotes não tem a lista do seu gerenciador. Dá para <a href="#ajuste">pedir a uma IA que adapte o rolê</a>. Rode <code>bora inventario</code> para ver o que o <code>bora</code> enxerga.</li>
         <li><strong>Um passo falhou no meio.</strong> Leia a mensagem do gerenciador de pacotes ou do comando logo acima. Depois, <code>sudo bora desfazer</code> volta o que chegou a ser feito.</li>
         <li><strong>Outro <code>bora</code> está rodando.</strong> Só um aplica ou desfaz por vez. Espere o outro terminar.</li>
       </ul>

@@ -11,7 +11,7 @@
       "minLength": 1
     },
     "distros": {
-      "description": "As distros em que o rolê foi validado (aplicado, conferido e\ndesfeito numa máquina limpa). Em outra distro o `bora` recusa o\nrolê até o ajuste com IA existir (D-041).",
+      "description": "As distros em que o rolê foi validado (aplicado, conferido e\ndesfeito numa máquina limpa). Em outra distro o `bora` recusa o\nrolê, e `bora ajustar` o adapta com a ajuda de uma IA.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/DistroValidada"

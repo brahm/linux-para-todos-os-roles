@@ -17,6 +17,7 @@ linhas mais abaixo foram escritas à mão, com o prefixo `Added:`,
 
 ## Mudanças desde a última versão
 
+* Testa e cobra os critérios do inventário (B-024) (#29)
 * Confirma as decisões D-057, D-058 e D-059 (#27)
 * Fecha a P4, o inventário completo, com as auditorias da fase (#26)
 * Constrói o inventário completo do bora, com o arquivo e o resumo para a IA (#25)

@@ -136,7 +136,8 @@ revisão antes de aplicar mostra isso por inteiro.
 
 ## Fora deste item
 
-- Criar e adaptar um rolê com o `bora` (P5, F-054, D-037).
+- Criar e adaptar um rolê com o `bora`: é a
+  [F-050](F-050-ajuste-com-ia.md).
 - O catálogo, a lista de rolês e a soma de verificação de cada um (P2).
 - Um passo que roda como outra pessoa, e não como root: nenhum rolê pediu
   ainda. Hoje o arquivo na pasta pessoal já nasce com o dono certo.

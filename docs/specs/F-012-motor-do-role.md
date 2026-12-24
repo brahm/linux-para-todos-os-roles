@@ -155,8 +155,8 @@ Desfeita, a aplicação continua no registro, marcada como desfeita.
 
 - Baixar o rolê do catálogo e escolher entre os rolês do catálogo (P2): o
   menu de hoje lê uma pasta.
-- Ajustar com IA um rolê não validado para a distro (P5). Até lá o `bora`
-  recusa (D-041).
+- Ajustar com IA um rolê não validado para a distro, que o `bora` recusa
+  (D-041): é a [F-050](F-050-ajuste-com-ia.md).
 - Apagar as pastas vazias que um passo de arquivo criou: o desfazer apaga
   o arquivo e deixa a pasta.
 - Limpar o registro antigo: ele cresce uma pasta por aplicação.

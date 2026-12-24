@@ -17,19 +17,29 @@ fn bora(args: &[&str]) -> Output {
 
 /// Roda o binário dando o texto como o que a pessoa digitaria.
 fn bora_com_entrada(args: &[&str], entrada: &str) -> Output {
+    bora_na_pasta(std::path::Path::new("."), args, entrada)
+}
+
+/// Roda o binário com a pasta dada como a pasta atual.
+fn bora_na_pasta(pasta: &std::path::Path, args: &[&str], entrada: &str) -> Output {
     let mut filho = Command::new(env!("CARGO_BIN_EXE_bora"))
         .args(args)
+        .current_dir(pasta)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .expect("o binário do bora deveria rodar");
-    filho
+    let escrita = filho
         .stdin
         .take()
         .expect("a entrada foi pedida")
-        .write_all(entrada.as_bytes())
-        .expect("escrever a entrada");
+        .write_all(entrada.as_bytes());
+    // Um comando que recusa o pedido sai sem ler a entrada, e às vezes antes
+    // de o teste a escrever: o pipe fechado não é uma falha do bora.
+    if let Err(erro) = escrita {
+        assert_eq!(erro.kind(), std::io::ErrorKind::BrokenPipe, "{erro}");
+    }
     filho.wait_with_output().expect("esperar o bora")
 }
 
@@ -64,6 +74,8 @@ fn f001_a_ajuda_lista_todos_os_comandos() {
         "aplicar",
         "conferir",
         "desfazer",
+        "ajustar",
+        "criar",
         "inventario",
         "esquema",
         "ajuda",
@@ -346,4 +358,180 @@ fn f021_ver_recusa_um_id_fora_da_regra_sem_ir_a_rede() {
     let resultado = bora(&["ver", "../x"]);
     assert_eq!(resultado.status.code(), Some(2));
     assert!(erro(&resultado).contains("letras minúsculas"));
+}
+
+/// Uma pasta temporária com a resposta de um modelo em `resposta.txt`.
+fn pasta_com_resposta(nome: &str, resposta: &str) -> Pasta {
+    let pasta = Pasta::nova(nome);
+    std::fs::write(pasta.0.join("resposta.txt"), resposta).unwrap();
+    pasta
+}
+
+/// O `so-comandos` como um modelo o devolveria para esta máquina, com a
+/// distro dela e um passo a mais, depois de uma explicação.
+fn resposta_ajustada() -> String {
+    let inventario: serde_json::Value =
+        serde_json::from_slice(&bora(&["inventario", "--resumo"]).stdout).unwrap();
+    let id = inventario["distro"]["id"].as_str().unwrap();
+    let original = std::fs::read_to_string(fixture("so-comandos/role.toml")).unwrap();
+    let role = original.replacen(
+        "distros = [",
+        &format!("distros = [{{ id = \"{id}\" }}, "),
+        1,
+    ) + "\n[[passos]]\ntipo = \"comando\"\ndescricao = \"Um passo da IA\"\n\
+           aplicar = [\"true\"]\nconferir = [\"true\"]\ndesfazer = [\"true\"]\n";
+    format!("Acrescentei um passo.\n\n```toml\n{role}```\n")
+}
+
+// F-052 (F-050 AC-3): o prompt vai sozinho para a saída, e as instruções para a
+// saída de erro.
+#[test]
+fn f052_ajustar_mostra_o_prompt_e_diz_o_passo_seguinte() {
+    let role = fixture("so-comandos");
+    let resultado = bora(&["ajustar", &role]);
+    assert_eq!(resultado.status.code(), Some(0), "{}", erro(&resultado));
+    let prompt = saida(&resultado);
+    assert!(prompt.starts_with("Ajuste um rolê"), "{prompt}");
+    assert!(prompt.contains("id = \"so-comandos\""), "{prompt}");
+    assert!(!prompt.contains("--resposta"), "{prompt}");
+    assert!(
+        erro(&resultado).contains(&format!("bora ajustar {role} --resposta resposta.txt")),
+        "{}",
+        erro(&resultado)
+    );
+}
+
+// F-053 (F-050 AC-9 e AC-10): mostra a diferença, grava só com a confirmação, e o
+// que grava é um rolê que o bora lê.
+#[test]
+fn f053_ajustar_mostra_a_diferenca_e_grava_com_a_confirmacao() {
+    let pasta = pasta_com_resposta("ajustar", &resposta_ajustada());
+    let role = fixture("so-comandos");
+    let args = ["ajustar", role.as_str(), "--resposta", "resposta.txt"];
+    let gravado = pasta.0.join("so-comandos/role.toml");
+
+    // Enter, ou a entrada que acaba, não gravam.
+    for entrada in ["\n", ""] {
+        let resultado = bora_na_pasta(&pasta.0, &args, entrada);
+        assert_eq!(resultado.status.code(), Some(0), "{}", erro(&resultado));
+        let texto = saida(&resultado);
+        assert!(
+            texto.contains("+ descricao = \"Um passo da IA\""),
+            "{texto}"
+        );
+        assert!(texto.contains("Nada foi gravado."), "{texto}");
+        assert!(!gravado.exists());
+    }
+
+    let resultado = bora_na_pasta(&pasta.0, &args, "s\n");
+    assert_eq!(resultado.status.code(), Some(0), "{}", erro(&resultado));
+    assert!(saida(&resultado).contains("sudo bora aplicar ./so-comandos"));
+    let texto = std::fs::read_to_string(&gravado).unwrap();
+    assert!(texto.starts_with("# Rolê ajustado com a ajuda de uma IA"));
+    let conferido = bora_na_pasta(&pasta.0, &["conferir", "./so-comandos"], "");
+    assert!(
+        saida(&conferido).contains("3. certo: Um passo da IA"),
+        "{}",
+        saida(&conferido)
+    );
+
+    // F-050 AC-11: a pasta que já existe fica como está.
+    let resultado = bora_na_pasta(&pasta.0, &args, "s\n");
+    assert_eq!(resultado.status.code(), Some(1));
+    assert!(
+        erro(&resultado).contains("já existe"),
+        "{}",
+        erro(&resultado)
+    );
+    assert_eq!(std::fs::read_to_string(&gravado).unwrap(), texto);
+}
+
+// F-051 (F-050 AC-5): uma resposta ruim não grava nada e diz o que fazer.
+#[test]
+fn f051_resposta_recusada_nao_grava_nada() {
+    let role = fixture("so-comandos");
+    let args = ["ajustar", role.as_str(), "--resposta", "resposta.txt"];
+    let ruim = resposta_ajustada().replace("[\"true\"]", "[]");
+    let pasta = pasta_com_resposta("resposta-ruim", &ruim);
+    let resultado = bora_na_pasta(&pasta.0, &args, "s\n");
+    assert_eq!(resultado.status.code(), Some(1));
+    let texto = erro(&resultado);
+    assert!(texto.contains("a resposta foi recusada"), "{texto}");
+    assert!(texto.contains("Copie esta mensagem no chat"), "{texto}");
+    assert!(!pasta.0.join("so-comandos").exists());
+
+    // O arquivo que não existe não manda corrigir a resposta.
+    let falta = ["ajustar", role.as_str(), "--resposta", "nao-existe.txt"];
+    let texto = erro(&bora_na_pasta(&pasta.0, &falta, ""));
+    assert!(texto.contains("não consegui ler nao-existe.txt"), "{texto}");
+    assert!(!texto.contains("no chat"), "{texto}");
+}
+
+// F-050 AC-12: a resposta que devolve o rolê como estava. O original é o
+// que já serve nesta máquina.
+#[test]
+fn f053_resposta_igual_ao_original_nao_grava() {
+    let resposta = resposta_ajustada();
+    let pasta = pasta_com_resposta("resposta-igual", &resposta);
+    let original = pasta.0.join("original.toml");
+    let role = resposta.split("```toml\n").nth(1).unwrap();
+    std::fs::write(&original, role.trim_end().trim_end_matches('`')).unwrap();
+    let args = ["ajustar", "./original.toml", "--resposta", "resposta.txt"];
+    let resultado = bora_na_pasta(&pasta.0, &args, "s\n");
+    assert_eq!(resultado.status.code(), Some(0), "{}", erro(&resultado));
+    assert!(saida(&resultado).contains("não muda nada"));
+    assert!(!pasta.0.join("so-comandos").exists());
+}
+
+// F-054 (F-050 AC-13 e AC-14): criar mostra o prompt com o pedido; com a resposta,
+// mostra o rolê inteiro e grava com a confirmação.
+#[test]
+fn f054_criar_um_role_novo() {
+    let resultado = bora(&["criar", "editar", "vídeo"]);
+    assert_eq!(resultado.status.code(), Some(0), "{}", erro(&resultado));
+    assert!(saida(&resultado).contains("editar vídeo"));
+    assert!(erro(&resultado).contains("bora criar --resposta resposta.txt"));
+
+    let pasta = pasta_com_resposta("criar", &resposta_ajustada());
+    let args = ["criar", "--resposta", "resposta.txt"];
+    let resultado = bora_na_pasta(&pasta.0, &args, "\n");
+    assert!(saida(&resultado).contains("descricao = \"Um passo da IA\""));
+    assert!(!pasta.0.join("so-comandos").exists());
+    let resultado = bora_na_pasta(&pasta.0, &args, "sim\n");
+    assert_eq!(resultado.status.code(), Some(0), "{}", erro(&resultado));
+    let texto = std::fs::read_to_string(pasta.0.join("so-comandos/role.toml")).unwrap();
+    assert!(texto.starts_with("# Rolê criado com a ajuda de uma IA"));
+}
+
+// F-053 (F-050 AC-11): uma pasta que outra conta cria enquanto a pessoa lê
+// a diferença não recebe o rolê. O dono dela trocaria o arquivo depois da
+// revisão.
+#[test]
+fn f053_a_pasta_criada_durante_a_pergunta_nao_recebe_o_role() {
+    use std::io::Read;
+    let pasta = pasta_com_resposta("corrida", &resposta_ajustada());
+    let mut filho = Command::new(env!("CARGO_BIN_EXE_bora"))
+        .args(["criar", "--resposta", "resposta.txt"])
+        .current_dir(&pasta.0)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // Espera a pergunta, que vem depois da primeira conferência da pasta.
+    let mut tela = Vec::new();
+    let mut byte = [0];
+    let mut stdout = filho.stdout.take().unwrap();
+    while !tela.ends_with(b"[s/N] ") {
+        assert_eq!(stdout.read(&mut byte).unwrap(), 1, "saiu sem perguntar");
+        tela.push(byte[0]);
+    }
+    std::fs::create_dir(pasta.0.join("so-comandos")).unwrap();
+    filho.stdin.take().unwrap().write_all(b"s\n").unwrap();
+    // A saída segue aberta até o fim, para o bora não achar o pipe fechado.
+    let resultado = filho.wait_with_output().unwrap();
+    drop(stdout);
+    assert_eq!(resultado.status.code(), Some(1));
+    assert!(erro(&resultado).contains("não consegui gravar"));
+    assert!(!pasta.0.join("so-comandos/role.toml").exists());
 }

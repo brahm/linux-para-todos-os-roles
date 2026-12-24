@@ -261,6 +261,28 @@ pub fn criar_pasta(caminho: &Path, modo: u32) -> Result<(), ErroDeArquivo> {
         .map_err(|e| sistema("trocar as permissões de", caminho, e))
 }
 
+/// Cria uma pasta que ainda não existe, com `0o755` e o `dono` dado, dentro
+/// de uma que já existe. Falha se o nome já está em uso, até por uma pasta:
+/// assim ela é sempre de quem a pediu, e nunca uma que outra conta pôs ali
+/// antes. Recusa link simbólico em qualquer trecho.
+pub fn criar_pasta_nova(caminho: &Path, dono: Option<Dono>) -> Result<(), ErroDeArquivo> {
+    let (pai, nome) = separar(caminho)?;
+    let pai = abrir_pasta(pai, None)?.ok_or_else(|| sistema("abrir", pai, Errno::NOENT))?;
+    rustix::fs::mkdirat(&pai, nome, Mode::from_raw_mode(0o755))
+        .map_err(|e| sistema("criar", caminho, e))?;
+    if let Some(dono) = dono {
+        let pasta = rustix::fs::openat(
+            &pai,
+            nome,
+            OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            Mode::empty(),
+        )
+        .map_err(|e| classificar(&pai, nome, caminho, "abrir", e))?;
+        trocar_dono(&pasta, dono).map_err(|e| sistema("trocar o dono de", caminho, e))?;
+    }
+    Ok(())
+}
+
 /// Uma trava exclusiva: enquanto ela existe, outro `bora` que pedir a
 /// mesma trava recebe [`ErroDeArquivo::Ocupado`]. Ela se solta quando sai
 /// de escopo ou quando o processo termina, mesmo se ele cair.
@@ -572,6 +594,23 @@ pub(crate) mod testes {
         let criada = std::fs::metadata(pasta.0.join("nova")).unwrap();
         assert_eq!((criada.uid(), criada.gid()), (dono.uid, dono.gid));
         assert_eq!(criada.permissions().mode() & 0o777, 0o755);
+    }
+
+    #[test]
+    fn f015_a_pasta_nova_nunca_aceita_uma_que_ja_existe() {
+        let pasta = Pasta::nova("pasta-nova");
+        let nova = pasta.0.join("nova");
+        criar_pasta_nova(&nova, None).unwrap();
+        assert!(nova.is_dir());
+        // De novo, o nome está em uso: por uma pasta, ou por um link.
+        assert!(criar_pasta_nova(&nova, None).is_err());
+        let link = pasta.0.join("link");
+        symlink(&nova, &link).unwrap();
+        assert!(criar_pasta_nova(&link, None).is_err());
+        // Um link no meio do caminho, ou um pai que não existe.
+        assert!(criar_pasta_nova(&link.join("dentro"), None).is_err());
+        assert!(!nova.join("dentro").exists());
+        assert!(criar_pasta_nova(&pasta.0.join("falta/dentro"), None).is_err());
     }
 
     #[test]

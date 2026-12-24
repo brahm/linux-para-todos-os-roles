@@ -7,13 +7,15 @@
 //! abrir um terminal.
 //!
 //! As partes e as fronteiras entre elas estão em `docs/architecture.md`.
-//! Hoje existem oito: [`cli`] e [`menus`], as únicas que leem argumentos e
+//! Hoje existem nove: [`cli`] e [`menus`], as únicas que leem argumentos e
 //! escrevem na tela; [`inventario`], que olha a máquina; [`role`], o formato
 //! e a validação do rolê; [`catalogo`], que baixa a lista e os rolês do
 //! repositório oficial; [`executor`], que aplica, confere e desfaz;
-//! [`arquivos`], a escrita em disco que recusa links simbólicos; e
+//! [`arquivos`], a escrita em disco que recusa links simbólicos;
+//! [`ajuste`], que monta o prompt para uma IA e valida a resposta; e
 //! [`atualizacao`], que troca o próprio `bora` pela versão nova.
 
+pub mod ajuste;
 pub mod arquivos;
 pub mod atualizacao;
 pub mod catalogo;

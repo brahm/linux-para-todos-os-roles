@@ -14,6 +14,7 @@ use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use crate::ajuste;
 use crate::arquivos::Dono;
 use crate::atualizacao::{self, Versao};
 use crate::catalogo::{self, ErroDoCatalogo};
@@ -65,6 +66,15 @@ pub enum Comando {
         versao: Option<Versao>,
         so_verificar: bool,
     },
+    /// Mostra o prompt que pede a uma IA o ajuste do rolê a esta máquina
+    /// (F-050, F-052) ou, com a `resposta` num arquivo, valida, mostra a
+    /// diferença e grava o rolê ajustado (F-051, F-053).
+    Ajustar {
+        caminho: PathBuf,
+        resposta: Option<PathBuf>,
+    },
+    /// Cria um rolê novo com a ajuda de uma IA (F-054).
+    Criar(ModoDeCriar),
     /// Desfaz a aplicação mais recente (F-014).
     Desfazer {
         sim: bool,
@@ -85,6 +95,15 @@ pub enum ModoDoInventario {
     Gravar(PathBuf),
     /// Mostrar em JSON o resumo sem dados sensíveis (F-046).
     Resumo,
+}
+
+/// Os dois lados da criação de um rolê.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ModoDeCriar {
+    /// Mostrar o prompt com o que a pessoa quer do rolê.
+    Prompt(String),
+    /// Ler a resposta do modelo deste arquivo.
+    Resposta(PathBuf),
 }
 
 /// Um pedido que o `bora` não entendeu.
@@ -177,6 +196,54 @@ pub fn interpretar(args: impl IntoIterator<Item = String>) -> Result<Comando, Er
         "conferir" => Comando::Conferir {
             caminho: caminho("o rolê")?,
         },
+        "ajustar" => Comando::Ajustar {
+            caminho: caminho("o rolê")?,
+            resposta: match caminho("").ok() {
+                None => None,
+                Some(arg) if arg == Path::new("--resposta") => {
+                    Some(caminho("o arquivo depois de --resposta")?)
+                }
+                Some(argumento) => {
+                    return Err(ErroDeUso::ArgumentoSobrando {
+                        comando: nome,
+                        argumento: argumento.to_string_lossy().into_owned(),
+                    });
+                }
+            },
+        },
+        "criar" => {
+            const FALTA: &str = "o que o rolê deve fazer, como \"editar vídeo\"";
+            let primeiro = caminho(FALTA)?.to_string_lossy().into_owned();
+            Comando::Criar(if primeiro == "--resposta" {
+                ModoDeCriar::Resposta(caminho("o arquivo depois de --resposta")?)
+            } else if primeiro.starts_with('-') {
+                return Err(ErroDeUso::ArgumentoSobrando {
+                    comando: nome,
+                    argumento: primeiro,
+                });
+            } else {
+                // As aspas em volta do pedido são opcionais.
+                let mut pedido = primeiro;
+                for palavra in resto.by_ref() {
+                    // Uma opção no meio é engano, e não parte do pedido.
+                    if palavra.starts_with("--") {
+                        return Err(ErroDeUso::ArgumentoSobrando {
+                            comando: nome,
+                            argumento: palavra,
+                        });
+                    }
+                    pedido.push(' ');
+                    pedido.push_str(&palavra);
+                }
+                if pedido.trim().is_empty() {
+                    return Err(ErroDeUso::FaltaArgumento {
+                        comando: nome,
+                        falta: FALTA,
+                    });
+                }
+                ModoDeCriar::Prompt(pedido)
+            })
+        }
         "desfazer" => Comando::Desfazer { sim },
         "lista" => Comando::Lista,
         "ver" => Comando::Ver {
@@ -260,6 +327,8 @@ pub fn executar_em(args: impl IntoIterator<Item = String>, terminal: &mut Termin
             | Comando::Inventario(ModoDoInventario::Texto | ModoDoInventario::Resumo)
             | Comando::Lista
             | Comando::Ver { .. }
+            | Comando::Ajustar { resposta: None, .. }
+            | Comando::Criar(ModoDeCriar::Prompt(_))
             | Comando::Atualizar {
                 so_verificar: true,
                 ..
@@ -274,6 +343,14 @@ pub fn executar_em(args: impl IntoIterator<Item = String>, terminal: &mut Termin
             lendo_o_role(terminal, &caminho, |t, role| aplicar(t, role, sim))
         }
         Comando::Conferir { caminho } => lendo_o_role(terminal, &caminho, conferir),
+        Comando::Ajustar { caminho, resposta } => {
+            lendo_o_role(terminal, &caminho, |t, role| match resposta {
+                None => prompt_de_ajuste(t, role, &caminho),
+                Some(arquivo) => ajustar(t, role, &arquivo),
+            })
+        }
+        Comando::Criar(ModoDeCriar::Prompt(pedido)) => prompt_de_criacao(terminal, &pedido),
+        Comando::Criar(ModoDeCriar::Resposta(arquivo)) => criar(terminal, &arquivo),
         Comando::Desfazer { sim } => desfazer(terminal, sim),
         Comando::Lista => lista(terminal),
         Comando::Ver { id } => ver(terminal, &id),
@@ -504,6 +581,12 @@ fn ver(terminal: &mut Terminal, id: &str) -> io::Result<u8> {
         Ok(role) => {
             let pendencias = pendencias_da_maquina(&role);
             writeln!(terminal.saida, "{}", menus::descrever(&role, &pendencias))?;
+            if !pendencias.is_empty() {
+                writeln!(
+                    terminal.saida,
+                    "Para adaptá-lo com a ajuda de uma IA: bora ajustar {id}"
+                )?;
+            }
             Ok(0)
         }
         Err(erro) => {
@@ -744,7 +827,7 @@ fn aplicar_com(
     if !pendencias.is_empty() {
         let lista: Vec<String> = pendencias.iter().map(|p| format!("\n  - {p}")).collect();
         terminal.avisar(&format!(
-            "o rolê \"{}\" não pode ser aplicado nesta máquina:{}",
+            "o rolê \"{}\" não pode ser aplicado nesta máquina:{}\nPara adaptá-lo com a ajuda de uma IA: bora ajustar <rolê>",
             manifesto.nome,
             lista.concat()
         ));
@@ -1050,6 +1133,220 @@ fn menu(
     Ok(ultimo)
 }
 
+/// Mostra o prompt do ajuste, para a pessoa levar a um chat de IA (F-050,
+/// F-052). `caminho` é o rolê como a pessoa o escreveu.
+fn prompt_de_ajuste(terminal: &mut Terminal, role: &Role, caminho: &Path) -> io::Result<u8> {
+    let passo_seguinte = format!("bora ajustar {} --resposta resposta.txt", caminho.display());
+    mostrar_prompt(terminal, &passo_seguinte, |maquina, resumo| {
+        let pendencias = role::conferir_maquina(role, maquina);
+        ajuste::prompt_de_ajuste(role, resumo, maquina.gerenciador, &pendencias)
+    })
+}
+
+/// Mostra o prompt da criação de um rolê novo (F-054).
+fn prompt_de_criacao(terminal: &mut Terminal, pedido: &str) -> io::Result<u8> {
+    mostrar_prompt(
+        terminal,
+        "bora criar --resposta resposta.txt",
+        |maquina, resumo| ajuste::prompt_de_criacao(pedido, resumo, maquina.gerenciador),
+    )
+}
+
+/// Olha a máquina, monta o prompt e o escreve. O prompt vai sozinho para a
+/// saída, para `> prompt.txt` funcionar; o que é para a pessoa vai para a
+/// saída de erro.
+fn mostrar_prompt(
+    terminal: &mut Terminal,
+    passo_seguinte: &str,
+    montar: impl FnOnce(&Maquina, &Resumo) -> String,
+) -> io::Result<u8> {
+    let (maquina, completo) =
+        match a_maquina().and_then(|(maquina, _)| Ok((maquina, inventario::completo()?))) {
+            Ok(lido) => lido,
+            Err(erro) => {
+                terminal.avisar(&format!("não consegui olhar a máquina: {erro}"));
+                return Ok(FALHOU);
+            }
+        };
+    avisar_do_inventario(terminal, &completo);
+    let prompt = montar(&maquina, &Resumo::de(&completo));
+    write!(terminal.saida, "{}", menus::limpar(&prompt))?;
+    terminal.saida.flush()?;
+    terminal.avisar(&format!(
+        "este é o prompt. Leia, copie para um chat de IA e salve a resposta num arquivo de texto.\n\
+         Para guardar o prompt num arquivo, ponha > prompt.txt no fim do comando.\n\
+         Ele leva um resumo desta máquina, sem o nome, os endereços e a lista de pacotes.\n\
+         Depois: {passo_seguinte}"
+    ));
+    Ok(0)
+}
+
+/// Lê e valida a resposta de um modelo (F-051). Uma recusa diz o que
+/// fazer: o motivo serve para a própria IA corrigir.
+fn ler_a_resposta(terminal: &mut Terminal, arquivo: &Path) -> Option<Role> {
+    match ajuste::ler_resposta(arquivo) {
+        Ok(role) => Some(role),
+        // Um arquivo que não abriu não é culpa da resposta.
+        Err(erro @ role::ErroDoRole::Leitura { .. }) => {
+            terminal.avisar(&erro.to_string());
+            None
+        }
+        Err(erro) => {
+            recusar_a_resposta(terminal, &erro.to_string());
+            None
+        }
+    }
+}
+
+fn recusar_a_resposta(terminal: &mut Terminal, motivo: &str) {
+    terminal.avisar(&format!(
+        "a resposta foi recusada: {motivo}\n\
+         Copie esta mensagem no chat, peça a correção e salve a resposta nova."
+    ));
+}
+
+/// Valida a resposta do modelo, mostra a diferença para o rolê original e,
+/// com a confirmação, grava o rolê ajustado (F-051, F-053, D-025). Não
+/// aplica nada.
+fn ajustar(terminal: &mut Terminal, original: &Role, arquivo: &Path) -> io::Result<u8> {
+    let Some(ajustado) = ler_a_resposta(terminal, arquivo) else {
+        return Ok(FALHOU);
+    };
+    let maquina = match a_maquina() {
+        Ok((maquina, _)) => maquina,
+        Err(erro) => {
+            terminal.avisar(&format!("não consegui olhar a máquina: {erro}"));
+            return Ok(FALHOU);
+        }
+    };
+    let problemas = ajuste::conferir_ajuste(original, &ajustado, &maquina);
+    if !problemas.is_empty() {
+        let lista: Vec<String> = problemas.iter().map(|p| format!("\n  - {p}")).collect();
+        recusar_a_resposta(
+            terminal,
+            &format!("o rolê ajustado não serve:{}", lista.concat()),
+        );
+        return Ok(FALHOU);
+    }
+    let diferenca = ajuste::diferenca(original, &ajustado);
+    if diferenca.is_empty() {
+        writeln!(
+            terminal.saida,
+            "A resposta não muda nada no rolê. Não há o que gravar."
+        )?;
+        return Ok(0);
+    }
+    writeln!(
+        terminal.saida,
+        "O que a IA mudou no rolê \"{}\" (- saiu, + entrou):\n\n{}\n",
+        original.manifesto().nome,
+        diferenca.trim_end()
+    )?;
+    gravar_role(
+        terminal,
+        &ajustado,
+        "Rolê ajustado com a ajuda de uma IA, e ainda não validado.",
+    )
+}
+
+/// Valida a resposta do modelo, mostra o rolê novo inteiro e, com a
+/// confirmação, grava (F-054). Não aplica nada.
+fn criar(terminal: &mut Terminal, arquivo: &Path) -> io::Result<u8> {
+    let Some(role) = ler_a_resposta(terminal, arquivo) else {
+        return Ok(FALHOU);
+    };
+    writeln!(
+        terminal.saida,
+        "O rolê que a IA escreveu:\n\n{}",
+        role::em_toml(role.manifesto())
+    )?;
+    // Um rolê novo pode ser para outra máquina: a pendência só avisa.
+    let pendencias = pendencias_da_maquina(&role);
+    if !pendencias.is_empty() {
+        writeln!(
+            terminal.saida,
+            "Nesta máquina o rolê não pode ser aplicado:"
+        )?;
+        for pendencia in pendencias {
+            writeln!(terminal.saida, "  - {pendencia}")?;
+        }
+        writeln!(terminal.saida)?;
+    }
+    gravar_role(
+        terminal,
+        &role,
+        "Rolê criado com a ajuda de uma IA, e ainda não validado.",
+    )
+}
+
+/// Pede a confirmação e grava o rolê em `<id>/role.toml` na pasta atual. O
+/// `id` já passou pela validação: é um nome de pasta simples. `origem` vai
+/// num comentário no começo do arquivo. Uma pasta que já existe fica como
+/// está.
+fn gravar_role(terminal: &mut Terminal, role: &Role, origem: &str) -> io::Result<u8> {
+    let id = &role.manifesto().id;
+    let pasta = match std::env::current_dir() {
+        Ok(atual) => atual.join(id),
+        Err(erro) => {
+            terminal.avisar(&format!("não sei a pasta atual: {erro}"));
+            return Ok(FALHOU);
+        }
+    };
+    // O `symlink_metadata` enxerga também um link quebrado.
+    if pasta.symlink_metadata().is_ok() {
+        terminal.avisar(&format!(
+            "{} já existe, e o bora não escreve por cima. Mude o nome dela ou rode o comando em outra pasta",
+            pasta.display()
+        ));
+        return Ok(FALHOU);
+    }
+    writeln!(
+        terminal.saida,
+        "Leia com calma: ao aplicar, estes passos rodam como root."
+    )?;
+    let pergunta = format!("Gravar o rolê em {}?", pasta.display());
+    if !menus::confirmar(terminal.entrada, terminal.saida, &menus::limpar(&pergunta))? {
+        writeln!(terminal.saida, "Nada foi gravado.")?;
+        return Ok(0);
+    }
+    let texto = format!("# {origem}\n{}", role::em_toml(role.manifesto()));
+    let gravado = dono_dos_arquivos().and_then(|dono| {
+        let arquivo = pasta.join(role::NOME_DO_MANIFESTO);
+        // A pasta nasce aqui, e falha se apareceu durante a pergunta: numa
+        // pasta de outra conta, o dono trocaria o rolê já revisado.
+        crate::arquivos::criar_pasta_nova(&pasta, dono)
+            .and_then(|()| crate::arquivos::escrever(&arquivo, texto.as_bytes(), 0o644, dono))
+            .map_err(|erro| erro.to_string())
+    });
+    match gravado {
+        Ok(()) => {
+            writeln!(
+                terminal.saida,
+                "\nRolê gravado. Nada foi aplicado ainda.\nPara aplicar: sudo bora aplicar ./{id}"
+            )?;
+            Ok(0)
+        }
+        Err(erro) => {
+            // A pasta pode ter nascido antes de a escrita falhar, e a próxima
+            // tentativa pararia nela.
+            let vazia = if pasta.is_dir() {
+                "\nSe a pasta ficou vazia, apague-a antes de tentar de novo."
+            } else {
+                ""
+            };
+            terminal.avisar(&format!("não consegui gravar o rolê: {erro}{vazia}"));
+            Ok(FALHOU)
+        }
+    }
+}
+
+/// Escreve na saída de erro o que o inventário não conseguiu ler.
+fn avisar_do_inventario(terminal: &mut Terminal, completo: &Completo) {
+    for aviso in &completo.avisos {
+        terminal.avisar(&format!("aviso: {aviso}"));
+    }
+}
+
 /// `bora inventario`, nos três modos (F-040 a F-046).
 fn inventario(terminal: &mut Terminal, modo: ModoDoInventario) -> io::Result<u8> {
     let completo = match inventario::completo() {
@@ -1064,6 +1361,9 @@ fn inventario(terminal: &mut Terminal, modo: ModoDoInventario) -> io::Result<u8>
             write!(terminal.saida, "{}", texto_do_inventario(&completo)).map(|()| 0)
         }
         ModoDoInventario::Resumo => {
+            // Sem o aviso, uma parte que falhou parece uma que não existe
+            // (achado 5 de docs/audits/2026-12-23-p4.md).
+            avisar_do_inventario(terminal, &completo);
             writeln!(terminal.saida, "{}", em_json(&Resumo::de(&completo))).map(|()| 0)
         }
         ModoDoInventario::Gravar(caminho) => match gravar_inventario(&completo, &caminho) {
@@ -1073,9 +1373,7 @@ fn inventario(terminal: &mut Terminal, modo: ModoDoInventario) -> io::Result<u8>
                     "Inventário gravado em {}.",
                     caminho.display()
                 )?;
-                for aviso in &completo.avisos {
-                    terminal.avisar(&format!("aviso: {aviso}"));
-                }
+                avisar_do_inventario(terminal, &completo);
                 Ok(0)
             }
             Err(erro) => {
@@ -1095,6 +1393,19 @@ fn em_json(valor: &impl serde::Serialize) -> String {
     serde_json::to_string_pretty(valor).expect("o inventário sempre vira JSON")
 }
 
+/// O dono de um arquivo que o `bora` grava para a pessoa: com sudo, quem
+/// chamou o sudo, e não o root; sem root, quem roda (`None`).
+fn dono_dos_arquivos() -> Result<Option<Dono>, String> {
+    if !inventario::e_root() {
+        return Ok(None);
+    }
+    let pessoa = inventario::quem_chamou().map_err(|erro| erro.to_string())?;
+    Ok(Some(Dono {
+        uid: pessoa.uid,
+        gid: pessoa.gid,
+    }))
+}
+
 /// Grava o inventário em JSON, com o modo `0600` (F-045). O caminho
 /// relativo parte da pasta atual. Com sudo, o dono do arquivo é quem
 /// chamou o sudo, e não o root; a `arquivos` recusa link simbólico em
@@ -1104,15 +1415,7 @@ fn gravar_inventario(completo: &Completo, caminho: &Path) -> Result<PathBuf, Str
     let caminho = std::env::current_dir()
         .map_err(|erro| format!("não sei a pasta atual: {erro}"))?
         .join(caminho);
-    let dono = if inventario::e_root() {
-        let pessoa = inventario::quem_chamou().map_err(|erro| erro.to_string())?;
-        Some(Dono {
-            uid: pessoa.uid,
-            gid: pessoa.gid,
-        })
-    } else {
-        None
-    };
+    let dono = dono_dos_arquivos()?;
     // Um inventário antigo é trocado pelo novo; qualquer outro arquivo
     // fica como está. Um `~/.bashrc` digitado por engano não pode virar
     // JSON. A leitura também recusa link simbólico.
@@ -1146,6 +1449,12 @@ Comandos:
   aplicar <rolê>        aplica o rolê, depois de mostrar o que muda
   conferir <rolê>       confere, passo a passo, se o rolê está aplicado
   desfazer              desfaz a aplicação de rolê mais recente
+  ajustar <rolê> [--resposta <arquivo>]
+                        mostra o prompt que pede a uma IA para adaptar o
+                        rolê a esta máquina; --resposta lê o que ela
+                        respondeu, mostra a diferença e grava o rolê ajustado
+  criar <pedido> | --resposta <arquivo>
+                        o mesmo para um rolê novo, como: criar editar vídeo
   inventario [--gravar <arquivo> | --resumo]
                         mostra o que o bora sabe desta máquina; --gravar
                         grava tudo em JSON, com os pacotes e os serviços;
@@ -1332,8 +1641,13 @@ Para ver o resumo que vai para a IA, sem dados sensíveis:
 }
 
 /// Kibibytes em gibibytes, com uma casa e vírgula decimal: `15,6 GiB`.
+/// Abaixo de 1 GiB sai em mebibytes, para um disco pequeno não virar
+/// `0,0 GiB` (achado 6 de docs/audits/2026-12-23-p4.md).
 fn em_gib(kib: u64) -> String {
     const KIB_POR_GIB: u128 = 1024 * 1024;
+    if (1024..1024 * 1024).contains(&kib) {
+        return format!("{} MiB", kib / 1024);
+    }
     // A conta é feita em décimos e com inteiros, para arredondar igual em
     // toda máquina. O u128 existe para o maior u64 não estourar na conta.
     let decimos = (u128::from(kib) * 10 + KIB_POR_GIB / 2) / KIB_POR_GIB;
@@ -1630,6 +1944,61 @@ quando = { desktop = ["gnome"] }
     }
 
     #[test]
+    fn f050_f054_ajustar_e_criar_leem_o_modo() {
+        assert_eq!(
+            pedir(&["ajustar", "x"]),
+            Ok(Comando::Ajustar {
+                caminho: PathBuf::from("x"),
+                resposta: None,
+            })
+        );
+        assert_eq!(
+            pedir(&["ajustar", "x", "--resposta", "r.txt"]),
+            Ok(Comando::Ajustar {
+                caminho: PathBuf::from("x"),
+                resposta: Some(PathBuf::from("r.txt")),
+            })
+        );
+        assert_eq!(
+            pedir(&["criar", "editar", "vídeo"]),
+            Ok(Comando::Criar(ModoDeCriar::Prompt(
+                "editar vídeo".to_string()
+            )))
+        );
+        assert_eq!(
+            pedir(&["criar", "--resposta", "r.txt"]),
+            Ok(Comando::Criar(ModoDeCriar::Resposta(PathBuf::from(
+                "r.txt"
+            ))))
+        );
+        for falta in [
+            &["ajustar"][..],
+            &["ajustar", "x", "--resposta"],
+            &["criar"],
+            &["criar", " "],
+            &["criar", "--resposta"],
+        ] {
+            assert!(
+                matches!(pedir(falta), Err(ErroDeUso::FaltaArgumento { .. })),
+                "{falta:?}"
+            );
+        }
+        // A confirmação do ajuste não tem atalho (D-025).
+        for sobra in [
+            &["ajustar", "x", "--sim"][..],
+            &["ajustar", "x", "--resposta", "r", "--sim"],
+            &["criar", "--sim"],
+            &["criar", "vídeo", "--resposta", "r"],
+            &["criar", "--resposta", "r", "--sim"],
+        ] {
+            assert!(
+                matches!(pedir(sobra), Err(ErroDeUso::ArgumentoSobrando { .. })),
+                "{sobra:?}"
+            );
+        }
+    }
+
+    #[test]
     fn f021_lista_ver_e_o_menu_do_catalogo() {
         assert_eq!(pedir(&["lista"]), Ok(Comando::Lista));
         assert_eq!(
@@ -1696,6 +2065,9 @@ quando = { desktop = ["gnome"] }
         assert_eq!(em_gib(1_572_864), "1,5 GiB");
         assert_eq!(em_gib(1_048_576), "1,0 GiB");
         assert_eq!(em_gib(0), "0,0 GiB");
+        // Menos de 1 GiB sai em MiB: um disco de 40 MiB não é "0,0 GiB".
+        assert_eq!(em_gib(40 * 1024), "40 MiB");
+        assert_eq!(em_gib(1_048_575), "1023 MiB");
         // O maior valor possível não pode estourar a conta.
         assert!(em_gib(u64::MAX).ends_with(" GiB"));
     }
