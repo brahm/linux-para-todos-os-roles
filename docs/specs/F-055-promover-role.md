@@ -19,6 +19,7 @@ lê o registro do que rodou. Ele não aplica nada.
 - AC-2. Só passa um rolê com uma aplicação completa e não desfeita nesta
   máquina, igual ao arquivo de agora. O registro guarda a soma do rolê
   aplicado, e um rolê editado depois precisa ser aplicado de novo.
+  O disco livre não conta: o rolê já usou o dele.
 - AC-3. Todos os passos precisam conferir na hora. Senão, a lista dos que
   faltam aparece, e nada muda.
 - AC-4. O nome sugerido é o da conta de quem chamou o `sudo`, e a pessoa

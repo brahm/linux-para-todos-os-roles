@@ -347,6 +347,19 @@ pub struct Maquina {
     pub gerenciador: Option<Gerenciador>,
 }
 
+/// Diz se o rolê aceita a distro da máquina: as da marca, num rolê marcado
+/// como não validado, ou as validadas (D-062).
+pub fn aceita_a_distro(manifesto: &Manifesto, maquina: &Maquina) -> bool {
+    let distros = if manifesto.adaptado_para.is_empty() {
+        &manifesto.distros
+    } else {
+        &manifesto.adaptado_para
+    };
+    distros
+        .iter()
+        .any(|distro| distro.serve(&maquina.distro_id, maquina.distro_versao.as_ref()))
+}
+
 /// Diz o que impede o rolê nesta máquina, uma frase por pendência; vazio
 /// quando a máquina serve (F-017).
 ///
@@ -356,15 +369,12 @@ pub struct Maquina {
 pub fn conferir_maquina(role: &Role, maquina: &Maquina) -> Vec<String> {
     let manifesto = role.manifesto();
     let mut pendencias = Vec::new();
-    let (distros, feito) = if manifesto.adaptado_para.is_empty() {
-        (&manifesto.distros, "validado em")
-    } else {
-        (&manifesto.adaptado_para, "adaptado só para")
-    };
-    let distro_aceita = distros
-        .iter()
-        .any(|distro| distro.serve(&maquina.distro_id, maquina.distro_versao.as_ref()));
-    if !distro_aceita {
+    if !aceita_a_distro(manifesto, maquina) {
+        let (distros, feito) = if manifesto.adaptado_para.is_empty() {
+            (&manifesto.distros, "validado em")
+        } else {
+            (&manifesto.adaptado_para, "adaptado só para")
+        };
         let aqui = match &maquina.distro_versao {
             Some(versao) => format!("{} {versao}", maquina.distro_id),
             None => maquina.distro_id.clone(),

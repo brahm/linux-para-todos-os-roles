@@ -1445,7 +1445,7 @@ fn promover_em(
             && registro.soma.as_ref() == Some(&daqui(registro).soma())
     });
     let registro = match achada {
-        Ok(Some((_, registro))) if role::conferir_maquina(role, maquina).is_empty() => registro,
+        Ok(Some((_, registro))) if role::aceita_a_distro(role.manifesto(), maquina) => registro,
         Ok(_) => {
             terminal.avisar(
                 "não achei uma aplicação completa deste rolê nesta máquina, igual ao arquivo de agora e sem ter sido desfeita.\n\
@@ -1953,7 +1953,7 @@ resumo = "Um comando que não muda nada"
 descricao = "Usado pelo teste do promover."
 distros = [{ id = "ubuntu" }]
 adaptado_para = [{ id = "linuxmint", versao = "23" }]
-requisitos = { arquiteturas = ["x86_64"] }
+requisitos = { arquiteturas = ["x86_64"], disco_mib = 60000 }
 
 [[passos]]
 tipo = "comando"
@@ -1963,6 +1963,7 @@ conferir = ["test", "-e", "MARCA"]
 desfazer = ["true"]
 "#
         .replace("MARCA", marca.to_str().unwrap());
+        // O rolê pede mais disco do que há livre agora: ele já usou o dele.
         let role = role::interpretar(&texto).unwrap();
         std::fs::write(&arquivo, role::em_toml(role.manifesto())).unwrap();
         let promover = |role: &Role, contexto: &Contexto, entrada: &str| {
@@ -2014,7 +2015,7 @@ desfazer = ["true"]
         assert_eq!(role::nomes_das_distros(&manifesto.distros), "linuxmint 23");
         assert!(manifesto.adaptado_para.is_empty());
         assert_eq!(manifesto.responsavel.as_deref(), Some("Ana M."));
-        assert!(role::conferir_maquina(&promovido, &maquina).is_empty());
+        assert!(role::aceita_a_distro(manifesto, &maquina));
         let texto = menus::descrever(&promovido, &[]);
         assert!(
             texto.contains("Validado em: linuxmint 23.\nResponsável: Ana M.\n"),
