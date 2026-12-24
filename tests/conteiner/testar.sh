@@ -105,7 +105,7 @@ fi
 (cd "$pasta" && echo s | "$bora" ajustar ./original.toml --resposta original.toml)
 "$bora" aplicar --sim "$pasta/conteiner" | tee "$pasta/aplicar.txt"
 grep -q "NÃO VALIDADO" "$pasta/aplicar.txt" || falhar "o aplicar não mostrou a marca"
-printf 'Fulana\ns\n' | SUDO_UID=$pessoa "$bora" promover "$pasta/conteiner"
+printf 'Fulana\ns\n' | SUDO_UID=$pessoa "$bora" promover "$pasta/../$(basename "$pasta")/conteiner"
 grep -q '^responsavel = "Fulana"$' "$pasta/conteiner/role.toml" || falhar "o rolê ficou sem o responsável"
 if grep -q "adaptado_para\|outra-distro" "$pasta/conteiner/role.toml"; then
     falhar "a promoção deixou a marca ou uma distro em que o rolê não rodou"

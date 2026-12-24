@@ -1380,6 +1380,7 @@ fn promover(terminal: &mut Terminal, caminho: &Path) -> io::Result<u8> {
     }
     // O `absolute` não segue link, e a escrita recusa os que achar.
     let arquivo = std::path::absolute(caminho).map(|caminho| {
+        let caminho = sem_voltas(&caminho);
         if caminho.is_dir() {
             caminho.join(role::NOME_DO_MANIFESTO)
         } else {
@@ -1423,6 +1424,22 @@ fn promover(terminal: &mut Terminal, caminho: &Path) -> io::Result<u8> {
             Ok(FALHOU)
         }
     }
+}
+
+/// Resolve cada `..` pelo texto do caminho: a escrita recusa um caminho com
+/// `..`, e `../meu-role` é um jeito comum de citar a pasta. A leitura usa o
+/// mesmo caminho, e então as duas olham o mesmo arquivo.
+fn sem_voltas(caminho: &Path) -> PathBuf {
+    let mut direto = PathBuf::new();
+    for parte in caminho.components() {
+        match parte {
+            std::path::Component::ParentDir => {
+                direto.pop();
+            }
+            parte => direto.push(parte),
+        }
+    }
+    direto
 }
 
 /// O [`promover`] com a máquina e a conta dadas, para os testes.
@@ -1915,6 +1932,18 @@ quando = { desktop = ["gnome"] }
         let saida = String::from_utf8(saida).unwrap();
         assert!(!saida.contains("Prefere"), "{saida}");
         assert!(String::from_utf8(erro).unwrap().contains("precisa de root"));
+    }
+
+    // F-055 AC-7: a pasta citada com `..` chega à escrita sem ele.
+    #[test]
+    fn f055_o_caminho_com_volta_vira_direto() {
+        for (caminho, direto) in [
+            ("/casa/ana/../bia/role", "/casa/bia/role"),
+            ("/../role", "/role"),
+            ("/casa/role", "/casa/role"),
+        ] {
+            assert_eq!(sem_voltas(Path::new(caminho)), Path::new(direto));
+        }
     }
 
     // F-055 AC-2 (o rolê que rodou aqui, igual ao arquivo), F-055 AC-3 (os
