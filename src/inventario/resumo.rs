@@ -189,6 +189,7 @@ mod testes {
     use super::*;
     use crate::inventario::testes::inventario_sensivel;
 
+    // F-046 AC-2: nenhum dado sensível aparece no resumo.
     #[test]
     fn f046_o_resumo_nao_leva_dado_sensivel() {
         let json = serde_json::to_string(&Resumo::de(&inventario_sensivel())).unwrap();
@@ -214,6 +215,7 @@ mod testes {
         }
     }
 
+    // F-046 AC-1: o que ajuda a ajustar um rolê está no resumo.
     #[test]
     fn f046_o_resumo_leva_o_que_ajuda_a_ajustar() {
         let resumo = Resumo::de(&inventario_sensivel());

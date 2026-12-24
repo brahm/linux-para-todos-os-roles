@@ -152,7 +152,7 @@ impl Drop for Pasta {
     }
 }
 
-// F-045 AC-1 e AC-2: o arquivo do inventário é JSON com o formato, só
+// F-045 AC-1 e F-045 AC-2: o arquivo do inventário é JSON com o formato, só
 // para o dono, e não segue link simbólico.
 #[test]
 fn f045_o_inventario_e_gravado_em_json_so_para_o_dono() {
@@ -171,6 +171,23 @@ fn f045_o_inventario_e_gravado_em_json_so_para_o_dono() {
     ] {
         assert!(json.get(parte).is_some(), "o arquivo não traz {parte}");
     }
+    // F-041 AC-2: cada dado da configuração do sistema tem o seu campo.
+    for campo in [
+        "distro",
+        "arquitetura",
+        "kernel",
+        "inicio",
+        "uefi",
+        "sessoes",
+        "idioma",
+        "fuso_horario",
+        "nome_da_maquina",
+    ] {
+        assert!(
+            json["sistema"].get(campo).is_some(),
+            "o sistema não traz {campo}"
+        );
+    }
     let modo = std::fs::metadata(&arquivo).unwrap().permissions().mode();
     assert_eq!(modo & 0o777, 0o600);
 }
@@ -188,7 +205,7 @@ fn f045_gravar_por_um_link_simbolico_e_recusado() {
     assert_eq!(std::fs::read_to_string(&alvo).unwrap(), "antes");
 }
 
-// F-045: gravar de novo troca um inventário antigo, mas nunca apaga um
+// F-045 AC-3: gravar de novo troca um inventário antigo, mas nunca apaga um
 // arquivo que não é inventário, como um ~/.bashrc digitado por engano.
 #[test]
 fn f045_gravar_nao_apaga_um_arquivo_que_nao_e_inventario() {

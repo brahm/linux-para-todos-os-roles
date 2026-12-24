@@ -29,6 +29,24 @@ tem_tree() {
 . /etc/os-release
 echo "== $PRETTY_NAME"
 
+# Uma imagem de cada distro é onde a leitura do dpkg, do rpm e do pacman
+# roda contra o banco de verdade. O SUDO_UID é o que o sudo deixa.
+echo "== O inventário lê os pacotes desta distro (F-042 AC-1) e fica com quem chamou o sudo (F-045 AC-2)"
+case "$ID" in
+    ubuntu | debian) banco=dpkg ;;
+    fedora) banco=rpm ;;
+    arch) banco=pacman ;;
+    *) falhar "distro sem banco de pacotes conhecido: $ID" ;;
+esac
+pessoa=$(id -u nobody)
+SUDO_UID=$pessoa "$bora" inventario --gravar /var/tmp/maquina.json
+[ "$(stat -c %u:%g:%a /var/tmp/maquina.json)" = "$pessoa:$(id -g nobody):600" ] ||
+    falhar "o dono ou o modo do inventário está errado: $(stat -c %u:%g:%a /var/tmp/maquina.json)"
+grep -q "\"banco\": \"$banco\"" /var/tmp/maquina.json || falhar "o inventário não traz o banco $banco"
+grep -A1 '"nome": "bash"' /var/tmp/maquina.json | grep -Eq '"versao": "[0-9]' ||
+    falhar "o inventário não traz a versão do bash"
+rm /var/tmp/maquina.json
+
 # A imagem do Arch vem sem a base de pacotes sincronizada, e no Arch só se
 # sincroniza junto com a atualização inteira. Uma máquina de verdade já
 # tem a base.
