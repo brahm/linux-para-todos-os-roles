@@ -53,22 +53,9 @@ const ENLACE_LOOPBACK: &str = "772";
 
 /// Lê a rede. Sem o comando `ip`, as interfaces saem sem endereço.
 pub(super) fn ler(avisos: &mut Vec<String>) -> Rede {
-    let enderecos = match rodar("ip", &["-j", "address", "show"]) {
-        Rodado::Saida(texto) => interpretar_ip(&texto).unwrap_or_else(|| {
-            avisos.push("o ip respondeu algo que não é a lista de endereços".to_string());
-            BTreeMap::new()
-        }),
-        Rodado::NaoExiste => {
-            avisos.push("o comando ip não existe: as interfaces saíram sem endereço".to_string());
-            BTreeMap::new()
-        }
-        Rodado::Falhou(motivo) => {
-            avisos.push(format!("não consegui ler os endereços com o ip: {motivo}"));
-            BTreeMap::new()
-        }
-    };
+    let enderecos = enderecos("ip", avisos);
     Rede {
-        interfaces: interfaces(enderecos, avisos),
+        interfaces: interfaces(Path::new("/sys/class/net"), enderecos, avisos),
         rota_padrao: ler_se_der("/proc/net/route").and_then(|texto| interpretar_rota(&texto)),
         dns: ler_se_der("/etc/resolv.conf")
             .map(|texto| interpretar_resolv(&texto))
@@ -76,21 +63,41 @@ pub(super) fn ler(avisos: &mut Vec<String>) -> Rede {
     }
 }
 
+/// Os endereços de cada interface, pelo programa `ip`. Sem ele, ou sem uma
+/// resposta que dê para ler, sai vazio e com um aviso.
+fn enderecos(ip: &str, avisos: &mut Vec<String>) -> BTreeMap<String, Vec<String>> {
+    let motivo = match rodar(ip, &["-j", "address", "show"]) {
+        Rodado::Saida(texto) => match interpretar_ip(&texto) {
+            Some(enderecos) => return enderecos,
+            None => "o ip respondeu algo que não é a lista de endereços".to_string(),
+        },
+        Rodado::NaoExiste => {
+            "o comando ip não existe: as interfaces saíram sem endereço".to_string()
+        }
+        Rodado::Falhou(motivo) => format!("não consegui ler os endereços com o ip: {motivo}"),
+    };
+    avisos.push(motivo);
+    BTreeMap::new()
+}
+
+/// As interfaces de `rede` (o `/sys/class/net`), em ordem de nome, com os
+/// `enderecos` de cada uma.
 fn interfaces(
+    rede: &Path,
     mut enderecos: BTreeMap<String, Vec<String>>,
     avisos: &mut Vec<String>,
 ) -> Vec<Interface> {
-    let entradas = match fs::read_dir("/sys/class/net") {
+    let entradas = match fs::read_dir(rede) {
         Ok(entradas) => entradas,
         Err(erro) => {
-            avisos.push(format!("não consegui ler /sys/class/net: {erro}"));
+            avisos.push(format!("não consegui ler {}: {erro}", rede.display()));
             return Vec::new();
         }
     };
     let mut interfaces: Vec<Interface> = entradas
         .filter_map(|entrada| entrada.ok()?.file_name().into_string().ok())
         .map(|nome| {
-            let pasta = Path::new("/sys/class/net").join(&nome);
+            let pasta = rede.join(&nome);
             Interface {
                 tipo: tipo(
                     ler_se_der(pasta.join("type")).as_deref(),
@@ -192,6 +199,80 @@ mod testes {
     //! Os testes do F-044, pelos critérios de `docs/specs/F-040-inventario-completo.md`.
 
     use super::*;
+    use crate::arquivos::testes::Pasta;
+
+    /// Um `/sys/class/net` falso, com o loopback, uma de cabo e uma sem fio.
+    fn rede_falsa(nome: &str) -> Pasta {
+        let pasta = Pasta::nova(nome);
+        for (interface, enlace, estado, mac, subpasta) in [
+            ("lo", "772", "unknown", "00:00:00:00:00:00", None),
+            ("enp3s0", "1", "up", "aa:bb:cc:dd:ee:01", Some("device")),
+            ("wlp2s0", "1", "down", "aa:bb:cc:dd:ee:02", Some("wireless")),
+        ] {
+            let base = pasta.0.join(interface);
+            fs::create_dir_all(base.join(subpasta.unwrap_or(""))).unwrap();
+            for (arquivo, texto) in [("type", enlace), ("operstate", estado), ("address", mac)] {
+                fs::write(base.join(arquivo), format!("{texto}\n")).unwrap();
+            }
+        }
+        pasta
+    }
+
+    // F-044 AC-1: cada interface com o tipo, o estado, o MAC e os endereços.
+    #[test]
+    fn f044_le_as_interfaces() {
+        let pasta = rede_falsa("sys-net");
+        let mut avisos = Vec::new();
+        let enderecos =
+            BTreeMap::from([("enp3s0".to_string(), vec!["192.168.0.10/24".to_string()])]);
+        let interface = |nome: &str, tipo: &str, estado: &str, mac: Option<&str>| Interface {
+            nome: nome.to_string(),
+            tipo: tipo.to_string(),
+            estado: estado.to_string(),
+            mac: mac.map(str::to_string),
+            enderecos: Vec::new(),
+        };
+        let mut cabo = interface("enp3s0", "cabo", "up", Some("aa:bb:cc:dd:ee:01"));
+        cabo.enderecos.push("192.168.0.10/24".to_string());
+        assert_eq!(
+            interfaces(&pasta.0, enderecos, &mut avisos),
+            [
+                cabo,
+                interface("lo", "loopback", "unknown", None),
+                interface("wlp2s0", "sem fio", "down", Some("aa:bb:cc:dd:ee:02")),
+            ]
+        );
+        assert!(avisos.is_empty());
+    }
+
+    // F-044 AC-2: sem o ip, as interfaces saem sem endereço, com um aviso.
+    #[test]
+    fn f044_sem_o_ip_as_interfaces_saem_sem_endereco() {
+        let pasta = rede_falsa("sem-ip");
+        let mut avisos = Vec::new();
+        let enderecos = enderecos("bora-nao-existe", &mut avisos);
+        let interfaces = interfaces(&pasta.0, enderecos, &mut avisos);
+        assert_eq!(interfaces.len(), 3);
+        assert!(interfaces.iter().all(|i| i.enderecos.is_empty()));
+        assert_eq!(avisos.len(), 1, "{avisos:?}");
+        assert!(avisos[0].contains("o comando ip não existe"));
+    }
+
+    // F-045 AC-4: a rede que não pode ser lida vira aviso.
+    #[test]
+    fn f045_rede_ilegivel_vira_aviso() {
+        // O `false` falha; o `true` dá certo e não escreve o JSON esperado.
+        for programa in ["false", "true"] {
+            let mut avisos = Vec::new();
+            assert!(enderecos(programa, &mut avisos).is_empty());
+            assert_eq!(avisos.len(), 1, "{programa}: {avisos:?}");
+        }
+        let pasta = Pasta::nova("sem-rede");
+        let mut avisos = Vec::new();
+        let falta = pasta.0.join("falta");
+        assert_eq!(interfaces(&falta, BTreeMap::new(), &mut avisos), []);
+        assert_eq!(avisos.len(), 1, "{avisos:?}");
+    }
 
     #[test]
     fn f044_le_os_enderecos_do_ip() {

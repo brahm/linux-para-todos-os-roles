@@ -57,26 +57,31 @@ const BANCOS: [Banco; 3] = [
     },
 ];
 
-/// Lê os pacotes de cada banco presente. Um comando que não existe é um
-/// banco que a máquina não tem; um que falha vira aviso.
+/// Lê os pacotes de cada banco presente.
 pub(super) fn ler(avisos: &mut Vec<String>) -> Vec<BancoDePacotes> {
     BANCOS
         .iter()
-        .filter_map(|banco| match rodar(banco.programa, banco.argumentos) {
-            Rodado::Saida(texto) => Some(BancoDePacotes {
-                banco: banco.nome.to_string(),
-                pacotes: ordenados((banco.interpretar)(&texto)),
-            }),
-            Rodado::NaoExiste => None,
-            Rodado::Falhou(motivo) => {
-                avisos.push(format!(
-                    "não consegui listar os pacotes do {}: {motivo}",
-                    banco.nome
-                ));
-                None
-            }
-        })
+        .filter_map(|banco| ler_banco(banco, avisos))
         .collect()
+}
+
+/// Lê um banco. Um comando que não existe é um banco que a máquina não
+/// tem; um que falha vira aviso.
+fn ler_banco(banco: &Banco, avisos: &mut Vec<String>) -> Option<BancoDePacotes> {
+    match rodar(banco.programa, banco.argumentos) {
+        Rodado::Saida(texto) => Some(BancoDePacotes {
+            banco: banco.nome.to_string(),
+            pacotes: ordenados((banco.interpretar)(&texto)),
+        }),
+        Rodado::NaoExiste => None,
+        Rodado::Falhou(motivo) => {
+            avisos.push(format!(
+                "não consegui listar os pacotes do {}: {motivo}",
+                banco.nome
+            ));
+            None
+        }
+    }
 }
 
 fn ordenados(mut pacotes: Vec<Pacote>) -> Vec<Pacote> {
@@ -130,6 +135,35 @@ mod testes {
             nome: nome.to_string(),
             versao: versao.to_string(),
         }
+    }
+
+    /// Um banco falso que roda `programa`.
+    fn banco(programa: &'static str, argumentos: &'static [&'static str]) -> Banco {
+        Banco {
+            nome: "falso",
+            programa,
+            argumentos,
+            interpretar: interpretar_pacman,
+        }
+    }
+
+    // F-042 AC-1: um banco presente é lido, e o que falta sai sem aviso.
+    #[test]
+    fn f042_banco_que_nao_existe_fica_de_fora_sem_aviso() {
+        let mut avisos = Vec::new();
+        assert_eq!(ler_banco(&banco("bora-nao-existe", &[]), &mut avisos), None);
+        let lido = ler_banco(&banco("echo", &["bash 5.2"]), &mut avisos).unwrap();
+        assert_eq!(lido.pacotes, [p("bash", "5.2")]);
+        assert!(avisos.is_empty(), "{avisos:?}");
+    }
+
+    // F-045 AC-4: um banco que existe e falha vira aviso.
+    #[test]
+    fn f045_banco_que_falha_vira_aviso() {
+        let mut avisos = Vec::new();
+        assert_eq!(ler_banco(&banco("false", &[]), &mut avisos), None);
+        assert_eq!(avisos.len(), 1, "{avisos:?}");
+        assert!(avisos[0].contains("pacotes do falso"));
     }
 
     #[test]

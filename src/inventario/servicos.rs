@@ -42,13 +42,18 @@ const LISTAR_ARQUIVOS: [&str; 5] = [
 
 /// Lê os serviços. `None` sem systemd, ou quando o `systemctl` falha.
 pub(super) fn ler(avisos: &mut Vec<String>) -> Option<Vec<Servico>> {
+    ler_com(Path::new("/run/systemd/system"), "systemctl", avisos)
+}
+
+/// [`ler`], com a pasta que marca o systemd e o programa a chamar.
+fn ler_com(marca: &Path, systemctl: &str, avisos: &mut Vec<String>) -> Option<Vec<Servico>> {
     // É assim que o próprio systemd sabe se iniciou a máquina
     // (`sd_booted`). Num contêiner, o systemctl existe e não responde.
-    if !Path::new("/run/systemd/system").is_dir() {
+    if !marca.is_dir() {
         avisos.push("a máquina não iniciou pelo systemd: os serviços ficaram de fora".to_string());
         return None;
     }
-    let mut saida = |argumentos: &[&str]| match rodar("systemctl", argumentos) {
+    let mut saida = |argumentos: &[&str]| match rodar(systemctl, argumentos) {
         Rodado::Saida(texto) => Some(texto),
         Rodado::NaoExiste => {
             avisos.push("o systemctl não existe: os serviços ficaram de fora".to_string());
@@ -138,6 +143,7 @@ mod testes {
     //! Os testes do F-043, pelos critérios de `docs/specs/F-040-inventario-completo.md`.
 
     use super::*;
+    use crate::arquivos::testes::Pasta;
 
     // Saídas do systemctl 255 do Ubuntu 24.04, com --plain e --no-legend.
     const UNIDADES: &str = "\
@@ -164,6 +170,33 @@ user@.service               static          -
         }
     }
 
+    // F-043 AC-2: sem systemd, a lista fica ausente, com um aviso.
+    #[test]
+    fn f043_sem_systemd_a_lista_fica_ausente_com_aviso() {
+        let pasta = Pasta::nova("sem-systemd");
+        let mut avisos = Vec::new();
+        // O programa daria certo: quem decide é a marca do systemd.
+        assert_eq!(ler_com(&pasta.0.join("falta"), "true", &mut avisos), None);
+        assert_eq!(avisos.len(), 1, "{avisos:?}");
+        assert!(avisos[0].contains("não iniciou pelo systemd"));
+    }
+
+    // F-045 AC-4: com systemd, o systemctl que falta ou falha vira aviso.
+    #[test]
+    fn f045_systemctl_que_falta_ou_falha_vira_aviso() {
+        let pasta = Pasta::nova("systemctl-ruim");
+        for (programa, trecho) in [
+            ("bora-nao-existe", "não existe"),
+            ("false", "não consegui listar os serviços"),
+        ] {
+            let mut avisos = Vec::new();
+            assert_eq!(ler_com(&pasta.0, programa, &mut avisos), None);
+            assert_eq!(avisos.len(), 1, "{avisos:?}");
+            assert!(avisos[0].contains(trecho), "{avisos:?}");
+        }
+    }
+
+    // F-043 AC-1: as duas listas do systemctl viram uma.
     #[test]
     fn f043_junta_as_unidades_e_os_arquivos() {
         assert_eq!(
