@@ -101,7 +101,7 @@ note was last made true.
 <!-- brain:index begin -->
 | Note | Summary | Tags | Updated |
 | --- | --- | --- | --- |
-| [Ajuste com IA](ajuste.md) | O `bora ajustar` e o `bora criar` mostram um prompt para a pessoa levar a um chat; com `--resposta`, validam o que a IA escreveu, mostram a mudança e gravam o rolê numa pasta, sem aplicar. | ajuste, IA, prompt, resposta, criar, diferença | 2026-12-23 |
+| [Ajuste com IA](ajuste.md) | O `bora ajustar` e o `bora criar` mostram um prompt para a pessoa levar a um chat; com `--resposta`, validam o que a IA escreveu, mostram a mudança e gravam o rolê numa pasta, sem aplicar. | ajuste, IA, prompt, resposta, criar, diferença | 2026-12-24 |
 | [Ajustes do projeto nos arquivos do Project Kit](kit.md) | Desde o kit 2.0.3, o `scripts/update-kit.py` junta em três vias (o modelo da versão do projeto, o projeto e o modelo novo) e marca os conflitos. Ao resolver um conflito, guarde os ajustes listados aqui. | kit, project-kit, atualização, update-kit, update-from-template, merge | 2026-12-13 |
 | [Catálogo de rolês](catalogo.md) | O `bora` baixa `roles/lista.toml` e `roles/<id>/role.toml` da `main` pelo `curl`, e só usa um rolê cuja soma SHA-256 bate com a da lista; um argumento sem barra é um id do catálogo. | catálogo, rede, curl, lista, sha256, roles | 2026-12-10 |
 | [GitHub](github.md) | O repositório `brahm/linux-para-todos-os-roles` foi criado em 2026-12-02 e usa SHA-256; por isso a `actions/checkout` precisa ser a 6.0.3 ou mais nova, e um clone antigo, em SHA-1, não conversa com ele. | github, ci, pages, serviço-de-fora | 2026-12-03 |
