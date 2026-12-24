@@ -17,6 +17,7 @@ linhas mais abaixo foram escritas à mão, com o prefixo `Added:`,
 
 ## Mudanças desde a última versão
 
+* Fecha a P4, o inventário completo, com as auditorias da fase (#26)
 * Constrói o inventário completo do bora, com o arquivo e o resumo para a IA (#25)
 * Atualiza o Project Kit para a 2.0.10 (#24)
 * Atualiza o Project Kit para a 2.0.9 (#23)
