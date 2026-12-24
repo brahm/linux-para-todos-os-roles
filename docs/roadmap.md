@@ -38,18 +38,19 @@ negrito no começo da primeira célula, o número de linhas do inventário (ou
 | **P1** Motor de rolês | O formato do rolê, com o esquema que o próprio `bora` usa para criar e adaptar rolês; as três operações, aplicar, conferir e desfazer, num rolê lido do disco; os menus de terminal; a proteção contra links simbólicos | 9 | 1 |
 | **P2** MVP: Pronto para estudar | O primeiro rolê, validado no Ubuntu LTS mais novo, no Debian estável, no Fedora mais novo e no Arch Linux; o catálogo baixado do repositório oficial; o script de instalação pelo curl e o parâmetro que verifica se há versão nova e atualiza o `bora`; a página do rolê e o manual de uso no site | 18 | 4 |
 | **P3** Security audit: primeira versão pública | A auditoria de segurança padrão do repositório inteiro, com os achados críticos e altos corrigidos, e a versão 0.1.0 publicada com atestação de origem; o script de instalação e a atualização conferidos com a versão publicada | 3 | 2 |
-| **P4** Inventário completo | Especificações técnicas, distro e configuração, pacotes, serviços e rede, gravados num arquivo; o resumo sem dados sensíveis | 7 | 3 |
+| **P4** Inventário completo | Especificações técnicas, distro e configuração, pacotes, serviços e rede, gravados num arquivo; o resumo sem dados sensíveis | 7 | 2 |
 | **P5** Ajuste com IA | O prompt de ajuste, a validação da resposta como dado não confiável, o caminho manual de copiar e colar e a criação de um rolê novo a partir do esquema | 5 | 6 |
 | **P6** MCP e agentes | O servidor MCP do `bora`, a conversa com o agente local e a caixa de areia | 4 | 4 |
 | **P7** Security audit: ajuste com IA e MCP | A auditoria de segurança padrão antes de uma versão liberar o ajuste com IA e o MCP | 1 | 2 |
 | **P8** Site completo | A página que ajuda a escolher e instalar a distro, o resto do manual, as instruções para colaborar e a documentação do projeto no site; as animações e o tema claro e escuro automático, com um ícone no menu que troca o tema e a escolha lembrada | 6 | 6 |
 | **P9** Mais rolês e mais distros | Os rolês para trabalhar, programar, jogar, rodar um serviço e montar um homelab, e a validação em outras famílias de distro, além das quatro do MVP | 6 | 10 |
 
-**Estimativa: cerca de 39 dias de trabalho**, entre 26 e 62. É uma
+**Estimativa: cerca de 38 dias de trabalho**, entre 25 e 61. É uma
 estimativa, e não um compromisso: cada fase a corrige quando termina. A
 P1 levou 1 dia dos 5 estimados, e a estimativa caiu de 49 para 45 dias em
 2026-12-09. A P2 levou 4 dias dos 10 estimados (de 2026-12-09 a
-2026-12-12), e a estimativa caiu para 39 dias. As outras fases ficam como
+2026-12-12), e a estimativa caiu para 39 dias. A P4 levou 2 dias dos 3
+estimados (de 2026-12-22 a 2026-12-23), e a estimativa caiu para 38 dias. As outras fases ficam como
 estavam até fecharem: duas fases mais rápidas ainda não mostram se o
 resto do plano também está folgado, e a P9 depende de distros e rolês que
 ainda não foram testados. Ela

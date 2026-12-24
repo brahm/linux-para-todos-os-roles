@@ -17,6 +17,8 @@ linhas mais abaixo foram escritas à mão, com o prefixo `Added:`,
 
 ## Mudanças desde a última versão
 
+* Constrói o inventário completo do bora, com o arquivo e o resumo para a IA (#25)
+* Atualiza o Project Kit para a 2.0.10 (#24)
 * Atualiza o Project Kit para a 2.0.9 (#23)
 * Corrige três conferências do kit para o projeto e guarda os ajustes do kit fora do docs/kit.md (#22)
 * Atualiza o Project Kit para a 2.0.1 (#21)
