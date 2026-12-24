@@ -15,4 +15,4 @@ S-011	confirmed	low	Business logic (review versus execution)	src	2026-12-09	audi
 S-012	needs_validation	-	Access control	.github/workflows	2026-12-12	audit 2026-12-12	-	fixed	2026-12-12 #19	4b2db1d0593a
 S-013	needs_validation	-	Access control	src	2026-12-12	audit 2026-12-12	-	fixed	2026-12-12 #19	deb68d27b98b
 S-014	needs_validation	-	Access control	.github/workflows	2026-12-12	audit 2026-12-12	B-018	fixed	2026-12-12 #19	9840ad503081
-S-015	confirmed	medium	Access control	src	2026-12-23	PR #28	-	fixed	2026-12-23 28	-
+S-015	confirmed	medium	Access control	src	2026-12-23	PR #28	-	fixed	2026-12-23 #28	-
