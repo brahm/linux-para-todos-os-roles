@@ -38,6 +38,8 @@ lê o registro do que rodou. Ele não aplica nada.
 - Mandar o rolê promovido para o catálogo. O caminho é um pull request, com
   a validação do projeto.
 - Guardar os comentários do arquivo: o `bora` escreve o rolê de novo.
+- Dizer em que desktop o rolê rodou. Os passos de outro desktop não foram
+  testados, e a distro vale para o rolê inteiro.
 - Juntar as distros de promoções diferentes num rolê só.
 
 ## Como é conferido
