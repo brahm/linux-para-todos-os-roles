@@ -29,8 +29,8 @@ mostra o plano e pede outra confirmação.
   forma da resposta.
 - AC-2. O prompt não traz nada que o resumo deixa de fora (D-059). O que o
   inventário não conseguiu ler vira aviso para a pessoa, fora do prompt.
-- AC-3. O prompt vai sozinho para a saída, e as instruções para a pessoa
-  vão para a saída de erro. Ele diz com que gerenciador o `bora` instala
+- AC-3. O prompt vai sozinho para a saída. As instruções para a pessoa e o
+  andamento da instalação do `curl` vão para a saída de erro. Ele diz com que gerenciador o `bora` instala
   pacotes na máquina ou, sem um conhecido, manda usar passos `comando`.
 - AC-4. A resposta pode ser só o TOML ou um texto com um bloco de código.
   Com vários blocos, vale o único marcado como `toml`. A quebra de linha do

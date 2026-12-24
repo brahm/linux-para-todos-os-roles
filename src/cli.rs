@@ -1136,7 +1136,8 @@ fn menu(
 /// F-052). `caminho` é o rolê como a pessoa o escreveu.
 fn prompt_de_ajuste(terminal: &mut Terminal, role: &Role, caminho: &Path) -> io::Result<u8> {
     let passo_seguinte = format!("bora ajustar {} --resposta resposta.txt", caminho.display());
-    mostrar_prompt(terminal, &passo_seguinte, |maquina, resumo| {
+    let do_role = "\nLeva também o rolê inteiro, com o texto dos arquivos dele.";
+    mostrar_prompt(terminal, &passo_seguinte, do_role, |maquina, resumo| {
         let pendencias = role::conferir_maquina(role, maquina);
         ajuste::prompt_de_ajuste(role, resumo, maquina.gerenciador, &pendencias)
     })
@@ -1147,6 +1148,7 @@ fn prompt_de_criacao(terminal: &mut Terminal, pedido: &str) -> io::Result<u8> {
     mostrar_prompt(
         terminal,
         "bora criar --resposta resposta.txt",
+        "",
         |maquina, resumo| ajuste::prompt_de_criacao(pedido, resumo, maquina.gerenciador),
     )
 }
@@ -1157,6 +1159,7 @@ fn prompt_de_criacao(terminal: &mut Terminal, pedido: &str) -> io::Result<u8> {
 fn mostrar_prompt(
     terminal: &mut Terminal,
     passo_seguinte: &str,
+    do_role: &str,
     montar: impl FnOnce(&Maquina, &Resumo) -> String,
 ) -> io::Result<u8> {
     let (maquina, completo) =
@@ -1174,7 +1177,7 @@ fn mostrar_prompt(
     terminal.avisar(&format!(
         "este é o prompt. Leia, copie para um chat de IA e salve a resposta num arquivo de texto.\n\
          Para guardar o prompt num arquivo, ponha > prompt.txt no fim do comando.\n\
-         Ele leva um resumo desta máquina, sem o nome, os endereços e a lista de pacotes.\n\
+         Ele leva um resumo desta máquina, sem o nome, os endereços e a lista de pacotes.{do_role}\n\
          Depois: {passo_seguinte}"
     ));
     Ok(0)
