@@ -597,6 +597,23 @@ pub(crate) mod testes {
     }
 
     #[test]
+    fn f015_a_pasta_nova_nunca_aceita_uma_que_ja_existe() {
+        let pasta = Pasta::nova("pasta-nova");
+        let nova = pasta.0.join("nova");
+        criar_pasta_nova(&nova, None).unwrap();
+        assert!(nova.is_dir());
+        // De novo, o nome está em uso: por uma pasta, ou por um link.
+        assert!(criar_pasta_nova(&nova, None).is_err());
+        let link = pasta.0.join("link");
+        symlink(&nova, &link).unwrap();
+        assert!(criar_pasta_nova(&link, None).is_err());
+        // Um link no meio do caminho, ou um pai que não existe.
+        assert!(criar_pasta_nova(&link.join("dentro"), None).is_err());
+        assert!(!nova.join("dentro").exists());
+        assert!(criar_pasta_nova(&pasta.0.join("falta/dentro"), None).is_err());
+    }
+
+    #[test]
     fn f015_a_trava_impede_um_segundo_bora() {
         let _vez = sem_processos_em_paralelo();
         let pasta = Pasta::nova("arquivos-trava");
