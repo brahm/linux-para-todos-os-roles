@@ -223,10 +223,18 @@ pub fn interpretar(args: impl IntoIterator<Item = String>) -> Result<Comando, Er
                 });
             } else {
                 // As aspas em volta do pedido são opcionais.
-                let pedido = std::iter::once(primeiro)
-                    .chain(resto.by_ref())
-                    .collect::<Vec<_>>()
-                    .join(" ");
+                let mut pedido = primeiro;
+                for palavra in resto.by_ref() {
+                    // Uma opção no meio é engano, e não parte do pedido.
+                    if palavra.starts_with("--") {
+                        return Err(ErroDeUso::ArgumentoSobrando {
+                            comando: nome,
+                            argumento: palavra,
+                        });
+                    }
+                    pedido.push(' ');
+                    pedido.push_str(&palavra);
+                }
                 if pedido.trim().is_empty() {
                     return Err(ErroDeUso::FaltaArgumento {
                         comando: nome,
@@ -1304,7 +1312,10 @@ fn gravar_role(terminal: &mut Terminal, role: &Role, origem: &str) -> io::Result
     let texto = format!("# {origem}\n{}", role::em_toml(role.manifesto()));
     let gravado = dono_dos_arquivos().and_then(|dono| {
         let arquivo = pasta.join(role::NOME_DO_MANIFESTO);
-        crate::arquivos::escrever(&arquivo, texto.as_bytes(), 0o644, dono)
+        // A pasta nasce aqui, e falha se apareceu durante a pergunta: numa
+        // pasta de outra conta, o dono trocaria o rolê já revisado.
+        crate::arquivos::criar_pasta_nova(&pasta, dono)
+            .and_then(|()| crate::arquivos::escrever(&arquivo, texto.as_bytes(), 0o644, dono))
             .map_err(|erro| erro.to_string())
     });
     match gravado {
@@ -1970,6 +1981,7 @@ quando = { desktop = ["gnome"] }
             &["ajustar", "x", "--sim"][..],
             &["ajustar", "x", "--resposta", "r", "--sim"],
             &["criar", "--sim"],
+            &["criar", "vídeo", "--resposta", "r"],
             &["criar", "--resposta", "r", "--sim"],
         ] {
             assert!(

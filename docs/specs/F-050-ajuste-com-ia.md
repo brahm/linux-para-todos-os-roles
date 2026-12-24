@@ -54,7 +54,8 @@ mostra o plano e pede outra confirmação.
   comentário que diz que veio de uma IA e não foi validado. Com `sudo`, o
   dono é quem chamou o `sudo`.
 - AC-11. Uma pasta que já existe com o nome do rolê fica como está, e o
-  comando falha antes de perguntar.
+  comando falha antes de perguntar. Se ela aparece durante a pergunta,
+  gravar falha: a pasta do rolê é sempre criada pelo `bora`.
 - AC-12. Uma resposta igual ao original diz que nada muda e não grava.
 - AC-13. O prompt da criação traz o pedido da pessoa, o resumo da máquina,
   o esquema, as regras e a forma da resposta.

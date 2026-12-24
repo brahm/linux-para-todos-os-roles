@@ -711,11 +711,32 @@ fn lista_em_toml(textos: &[String]) -> String {
     format!("[{}]", textos.join(", "))
 }
 
+/// Os caracteres sem desenho nenhum na tela que um rolê pode ter, como o
+/// hífen opcional, os preenchimentos do coreano e as etiquetas do Unicode.
+fn e_invisivel(letra: char) -> bool {
+    matches!(
+        letra,
+        '\u{AD}'
+            | '\u{34F}'
+            | '\u{115F}'..='\u{1160}'
+            | '\u{17B4}'..='\u{17B5}'
+            | '\u{180B}'..='\u{180F}'
+            | '\u{2060}'..='\u{206F}'
+            | '\u{2800}'
+            | '\u{3164}'
+            | '\u{FE00}'..='\u{FE0F}'
+            | '\u{FFA0}'
+            | '\u{FFF9}'..='\u{FFFB}'
+            | '\u{E0000}'..='\u{E0FFF}'
+    )
+}
+
 /// Um texto como string do TOML. Com quebra de linha, sai entre três aspas,
 /// uma linha por linha, para dar para ler.
 ///
 /// O que a tela esconderia sai como código: a tabulação, os caracteres de
-/// controle e os de [`e_caractere_proibido`]. Assim a pessoa que revisa vê
+/// controle, os de [`e_caractere_proibido`], os outros invisíveis e os
+/// espaços que não são o comum. Assim a pessoa que revisa vê
 /// que eles estão lá. Uma linha do texto que imita o começo de um passo
 /// também sai com o colchete em código, para não parecer um passo.
 fn aspas(texto: &str) -> String {
@@ -733,7 +754,11 @@ fn aspas(texto: &str) -> String {
             '"' => saida.push_str("\\\""),
             '\n' => saida.push('\n'),
             '\t' => saida.push_str("\\t"),
-            letra if e_caractere_proibido(letra) => {
+            letra
+                if e_caractere_proibido(letra)
+                    || (letra.is_whitespace() && letra != ' ')
+                    || e_invisivel(letra) =>
+            {
                 saida.push_str(&format!("\\U{:08X}", u32::from(letra)));
             }
             letra => saida.push(letra),
@@ -1176,6 +1201,7 @@ desfazer = ["systemctl", "disable", "--now", "systemd-timesyncd"]
             "C:\\pasta\\\n\\",
             "tab\t, cr\r\n, esc\u{1b}, del\u{7f}, nul\0, inversão\u{202e}, bom\u{feff}\n",
             "  recuo\n\tcom tab  \n",
+            "nbsp\u{a0}, hífen opcional\u{ad}, etiqueta\u{e0041}\n",
         ] {
             let Passo::Arquivo(arquivo) = &mut role.0.passos[1] else {
                 panic!("o passo 2 do exemplo é um arquivo");
@@ -1184,7 +1210,10 @@ desfazer = ["systemctl", "disable", "--now", "systemd-timesyncd"]
             let texto = em_toml(role.manifesto());
             assert_eq!(interpretar(&texto).unwrap(), role, "{conteudo:?}\n{texto}");
             // Só o que a tela mostra, e três passos à vista.
-            assert!(!texto.chars().any(|c| c != '\n' && e_caractere_proibido(c)));
+            assert!(!texto.chars().any(|c| {
+                c != '\n'
+                    && (e_caractere_proibido(c) || matches!(c, '\u{a0}' | '\u{ad}' | '\u{e0041}'))
+            }));
             assert_eq!(texto.lines().filter(|l| *l == "[[passos]]").count(), 3);
         }
         // O rolê do catálogo usa todos os campos, com `quando`.

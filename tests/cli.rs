@@ -485,3 +485,36 @@ fn f054_criar_um_role_novo() {
     let texto = std::fs::read_to_string(pasta.0.join("so-comandos/role.toml")).unwrap();
     assert!(texto.starts_with("# Rolê criado com a ajuda de uma IA"));
 }
+
+// F-053 (F-050 AC-11): uma pasta que outra conta cria enquanto a pessoa lê
+// a diferença não recebe o rolê. O dono dela trocaria o arquivo depois da
+// revisão.
+#[test]
+fn f053_a_pasta_criada_durante_a_pergunta_nao_recebe_o_role() {
+    use std::io::Read;
+    let pasta = pasta_com_resposta("corrida", &resposta_ajustada());
+    let mut filho = Command::new(env!("CARGO_BIN_EXE_bora"))
+        .args(["criar", "--resposta", "resposta.txt"])
+        .current_dir(&pasta.0)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // Espera a pergunta, que vem depois da primeira conferência da pasta.
+    let mut tela = Vec::new();
+    let mut byte = [0];
+    let mut stdout = filho.stdout.take().unwrap();
+    while !tela.ends_with(b"[s/N] ") {
+        assert_eq!(stdout.read(&mut byte).unwrap(), 1, "saiu sem perguntar");
+        tela.push(byte[0]);
+    }
+    std::fs::create_dir(pasta.0.join("so-comandos")).unwrap();
+    filho.stdin.take().unwrap().write_all(b"s\n").unwrap();
+    // A saída segue aberta até o fim, para o bora não achar o pipe fechado.
+    let resultado = filho.wait_with_output().unwrap();
+    drop(stdout);
+    assert_eq!(resultado.status.code(), Some(1));
+    assert!(erro(&resultado).contains("não consegui gravar"));
+    assert!(!pasta.0.join("so-comandos/role.toml").exists());
+}

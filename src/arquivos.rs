@@ -261,6 +261,28 @@ pub fn criar_pasta(caminho: &Path, modo: u32) -> Result<(), ErroDeArquivo> {
         .map_err(|e| sistema("trocar as permissões de", caminho, e))
 }
 
+/// Cria uma pasta que ainda não existe, com `0o755` e o `dono` dado, dentro
+/// de uma que já existe. Falha se o nome já está em uso, até por uma pasta:
+/// assim ela é sempre de quem a pediu, e nunca uma que outra conta pôs ali
+/// antes. Recusa link simbólico em qualquer trecho.
+pub fn criar_pasta_nova(caminho: &Path, dono: Option<Dono>) -> Result<(), ErroDeArquivo> {
+    let (pai, nome) = separar(caminho)?;
+    let pai = abrir_pasta(pai, None)?.ok_or_else(|| sistema("abrir", pai, Errno::NOENT))?;
+    rustix::fs::mkdirat(&pai, nome, Mode::from_raw_mode(0o755))
+        .map_err(|e| sistema("criar", caminho, e))?;
+    if let Some(dono) = dono {
+        let pasta = rustix::fs::openat(
+            &pai,
+            nome,
+            OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            Mode::empty(),
+        )
+        .map_err(|e| classificar(&pai, nome, caminho, "abrir", e))?;
+        trocar_dono(&pasta, dono).map_err(|e| sistema("trocar o dono de", caminho, e))?;
+    }
+    Ok(())
+}
+
 /// Uma trava exclusiva: enquanto ela existe, outro `bora` que pedir a
 /// mesma trava recebe [`ErroDeArquivo::Ocupado`]. Ela se solta quando sai
 /// de escopo ou quando o processo termina, mesmo se ele cair.

@@ -38,7 +38,7 @@ const RESPOSTA: &str = "\
 Como responder:
 
 1. Explique em poucas frases o que você fez e do que não tem certeza.
-2. Depois, escreva o rolê inteiro em TOML, num único bloco de código marcado como toml. Não escreva nenhum outro bloco de código, e não corte o rolê com reticências.
+2. Depois, escreva o rolê inteiro em TOML, num único bloco de código marcado como toml. Não escreva nenhum outro bloco de código, e não corte o rolê com reticências. Se o rolê tiver três crases dentro dele, cerque o bloco com quatro.
 
 Um programa vai ler o bloco e recusar qualquer campo fora do esquema.
 ";
@@ -310,8 +310,7 @@ pub fn diferenca(original: &Role, ajustado: &Role) -> String {
         }
         contar_iguais(&mut texto, &mut iguais);
         for (sinal, linha) in parte {
-            texto.push_str(format!("{sinal} {linha}").trim_end());
-            texto.push('\n');
+            texto.push_str(&format!("{sinal} {linha}\n"));
         }
     }
     contar_iguais(&mut texto, &mut iguais);
@@ -571,7 +570,7 @@ mod testes {
             "  (2 partes sem mudança)\n\n  [[passos]]\n  tipo = \"arquivo\"\n  \
              descricao = \"Configura o editor\"\n  caminho = \"~/.vimrc\"\n  \
              conteudo = \"\"\"\n  set number\n+ set evil\n  \"\"\"\n- modo = 0o600\n\
-             + modo = 0o666\n\n  (1 parte sem mudança)\n\n"
+             + modo = 0o666\n  \n  (1 parte sem mudança)\n\n"
         );
     }
 
