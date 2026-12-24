@@ -3,7 +3,7 @@
 > O `bora ajustar` e o `bora criar` mostram um prompt para a pessoa levar a um chat; com `--resposta`, validam o que a IA escreveu, mostram a mudança e gravam o rolê numa pasta, sem aplicar.
 
 Tags: ajuste, IA, prompt, resposta, criar, diferença
-Updated: 2026-12-23
+Updated: 2026-12-24
 
 ## What we know
 
@@ -16,6 +16,12 @@ Updated: 2026-12-23
   ler o texto dá o mesmo rolê.
 - Uma regra nova do formato que o esquema não diz entra também em
   `REGRAS`, no `src/ajuste.rs`, ou a IA não fica sabendo dela.
+- O recuo de um bloco de código dentro de uma lista sai na leitura. Sem
+  isso, ele entrava nos arquivos que o rolê escreve.
+- A saída do `bora` pode ser o prompt. O que um programa chamado por ele
+  escreve vai para a saída de erro (`SistemaReal::mudar`).
+- A máquina de 4 GB mostra menos de 4096 MiB, porque o kernel e o vídeo
+  reservam uma parte. Um rolê para ela pede 3584.
 - A P6 (o MCP) pode usar as mesmas funções: elas recebem e devolvem dados.
 
 ## Why it is so
