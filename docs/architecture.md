@@ -4,10 +4,9 @@ Como o Linux para todos os rolês é construído, para quem vai mexer nele.
 Esta página é o documento próprio do diagrama de arquitetura (D-016): ela
 é atualizada na mesma mudança que cria, divide ou junta uma parte.
 
-Estado em 2026-12-22: o `bora` tem oito partes construídas, `cli`,
-`menus`, `inventario`, `role`, `catalogo`, `executor`, `arquivos` e
-`atualizacao`. As outras estão
-planejadas, cada uma com a fase do [roteiro](roadmap.md) em que nasce.
+Estado em 2026-12-23: o `bora` tem nove partes construídas, `cli`,
+`menus`, `inventario`, `role`, `catalogo`, `executor`, `arquivos`,
+`atualizacao` e `ajuste`. Falta o `mcp`, da P6 do [roteiro](roadmap.md).
 
 ## O diagrama
 
@@ -56,14 +55,16 @@ flowchart TB
     ajuste --> mcp
     mcp <--> agente
     ajuste <-->|"prompt e arquivo de resposta"| chat
-    ajuste -->|"diferença mostrada e confirmada"| executor
+    cli --> ajuste
+    ajuste -->|"rolê ajustado"| cli
+    cli -->|"diferença confirmada, rolê gravado"| arquivos
     executor --> arquivos
     executor --> maquina
     arquivos --> maquina
     inventario -.->|"só leitura"| maquina
 
     classDef planejada stroke-dasharray: 5 5
-    class ajuste,mcp planejada
+    class mcp planejada
 ```
 
 ## As partes
@@ -81,7 +82,7 @@ vale para o código da parte; os testes podem usar o que precisarem.
 | `arquivos` | Toda escrita em disco feita em nome de um rolê ou da atualização do `bora`, com a checagem de links simbólicos | nenhuma | P1, construída |
 | `catalogo` | Baixa a lista de rolês e o rolê pedido do repositório oficial pelo `curl` (D-045, D-046), e a versão nova do `bora` para a `atualizacao`, e confere a integridade | `role` | P2, construída a parte dos rolês |
 | `atualizacao` | Verifica se existe versão nova do `bora` e, a pedido, troca o binário por ela, depois de conferir a soma de verificação e a atestação de origem (D-033, D-036, D-038) | `catalogo`, `arquivos` | P2, construída ([F-025 e F-026](specs/F-025-atualizacao.md)) |
-| `ajuste` | Monta o prompt, lê a resposta do modelo, valida e mostra a diferença | `role`, `inventario` | P5 |
+| `ajuste` | Monta o prompt do ajuste e o da criação de um rolê, lê a resposta do modelo, valida e calcula a diferença, que o `cli` mostra | `role`, `inventario` | P5, construída ([F-050 a F-054](specs/F-050-ajuste-com-ia.md)) |
 | `mcp` | Servidor MCP local, que leva o prompt ao agente e traz a resposta | `ajuste` | P6 |
 
 Fora do binário:
@@ -139,8 +140,9 @@ precise quebrar uma delas é uma decisão do Brahm.
    `executor` aplica. Depois ela pode conferir e desfazer.
 6. Se não foi, o `ajuste` monta o prompt. A resposta chega pelo `mcp` ou
    por um arquivo salvo à mão, é validada e vira um rolê ajustado. A
-   pessoa vê a diferença para o original e confirma antes de o `executor`
-   rodar qualquer coisa.
+   pessoa vê a diferença para o original e confirma, e o `cli` grava o
+   rolê numa pasta (D-061). Aplicar essa pasta segue o passo 5, com o
+   plano e outra confirmação antes de o `executor` rodar qualquer coisa.
 
 A atualização corre por fora desse caminho. A pessoa pede, a
 `atualizacao` pergunta ao `catalogo` qual é a versão publicada e só
@@ -148,11 +150,11 @@ troca o binário depois de a soma de verificação e a atestação de origem
 conferirem. O script de instalação faz a mesma conferência na primeira
 vez, quando ainda não existe um `bora` na máquina.
 
-Hoje existem os passos 1 a 5. O rolê vem do catálogo, ou de uma pasta
+Hoje existem os passos 1 a 6, menos o `mcp`. O rolê vem do catálogo, ou de uma pasta
 quando o argumento tem barra. O passo 2 lê o inventário básico: a distro, a
 arquitetura, o kernel, a memória e o disco livre. O `bora inventario` lê
-o inventário completo e pode gravá-lo num arquivo; o resumo sem dados
-sensíveis já existe, à espera do `ajuste` da P5.
+o inventário completo e pode gravá-lo num arquivo; o `ajuste` põe no
+prompt só o resumo sem dados sensíveis.
 
 ## Extensões de padrões
 

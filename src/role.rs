@@ -62,7 +62,7 @@ pub struct Manifesto {
     pub descricao: String,
     /// As distros em que o rolê foi validado (aplicado, conferido e
     /// desfeito numa máquina limpa). Em outra distro o `bora` recusa o
-    /// rolê até o ajuste com IA existir (D-041).
+    /// rolê, e `bora ajustar` o adapta com a ajuda de uma IA.
     #[schemars(length(min = 1, max = 50))]
     pub distros: Vec<DistroValidada>,
     /// O que a máquina precisa ter para receber o rolê.
@@ -335,8 +335,8 @@ pub struct Maquina {
 /// Diz o que impede o rolê nesta máquina, uma frase por pendência; vazio
 /// quando a máquina serve (F-017).
 ///
-/// Um rolê não validado para a distro é recusado até o ajuste com IA da
-/// P5 existir (D-041).
+/// Um rolê não validado para a distro é recusado (D-041): quem o adapta é
+/// o `bora ajustar`, com uma IA (F-050).
 pub fn conferir_maquina(role: &Role, maquina: &Maquina) -> Vec<String> {
     let manifesto = role.manifesto();
     let mut pendencias = Vec::new();
@@ -512,16 +512,21 @@ impl std::error::Error for ErroDoRole {}
 /// Falha quando o arquivo não abre, passa de [`LIMITE_DO_MANIFESTO`] ou foge
 /// do formato; o erro diz o que corrigir.
 pub fn ler(caminho: &Path) -> Result<Role, ErroDoRole> {
-    let caminho = if caminho.is_dir() {
-        caminho.join(NOME_DO_MANIFESTO)
+    if caminho.is_dir() {
+        interpretar(&ler_texto(&caminho.join(NOME_DO_MANIFESTO))?)
     } else {
-        caminho.to_path_buf()
-    };
+        interpretar(&ler_texto(caminho)?)
+    }
+}
+
+/// Lê um arquivo de texto em UTF-8 de até [`LIMITE_DO_MANIFESTO`]. O
+/// `ajuste` lê a resposta de um modelo por aqui, com o mesmo limite.
+pub fn ler_texto(caminho: &Path) -> Result<String, ErroDoRole> {
     let leitura = |causa| ErroDoRole::Leitura {
-        caminho: caminho.clone(),
+        caminho: caminho.to_path_buf(),
         causa,
     };
-    let arquivo = fs::File::open(&caminho).map_err(leitura)?;
+    let arquivo = fs::File::open(caminho).map_err(leitura)?;
     // Lê um byte além do limite para saber se passou, sem ler o resto.
     let mut bytes = Vec::new();
     arquivo
@@ -529,11 +534,12 @@ pub fn ler(caminho: &Path) -> Result<Role, ErroDoRole> {
         .read_to_end(&mut bytes)
         .map_err(leitura)?;
     if bytes.len() as u64 > LIMITE_DO_MANIFESTO {
-        return Err(ErroDoRole::Grande { caminho });
+        return Err(ErroDoRole::Grande {
+            caminho: caminho.to_path_buf(),
+        });
     }
-    let texto = String::from_utf8(bytes)
-        .map_err(|_| ErroDoRole::Forma(format!("{} não está em UTF-8", caminho.display())))?;
-    interpretar(&texto)
+    String::from_utf8(bytes)
+        .map_err(|_| ErroDoRole::Forma(format!("{} não está em UTF-8", caminho.display())))
 }
 
 /// Interpreta e valida o texto de um manifesto.
@@ -566,7 +572,7 @@ pub fn interpretar(texto: &str) -> Result<Role, ErroDoRole> {
 }
 
 /// O esquema do manifesto em JSON Schema, gerado dos tipos deste módulo.
-/// É o que um autor de rolê, ou o ajuste com IA da P5, usa para saber a
+/// É o que um autor de rolê, ou o prompt do `ajuste` (F-050), usa para saber a
 /// forma de cada campo. As regras de valor ficam em [`validar`] e na
 /// especificação.
 pub fn esquema() -> String {
@@ -575,6 +581,171 @@ pub fn esquema() -> String {
     let mut texto = serde_json::to_string_pretty(&esquema).unwrap_or_default();
     texto.push('\n');
     texto
+}
+
+/// Escreve o manifesto em TOML, sempre da mesma forma: é o texto do prompt,
+/// da diferença mostrada à pessoa e do arquivo gravado (F-050, F-053).
+///
+/// Ler o resultado dá o mesmo manifesto. Cada tipo é aberto com todos os
+/// campos pelo nome, para um campo novo do formato não compilar sem passar
+/// por aqui: um campo esquecido sumiria da revisão da pessoa.
+pub fn em_toml(manifesto: &Manifesto) -> String {
+    let Manifesto {
+        formato,
+        id,
+        nome,
+        resumo,
+        descricao,
+        distros,
+        requisitos:
+            Requisitos {
+                arquiteturas,
+                memoria_mib,
+                disco_mib,
+            },
+        passos,
+    } = manifesto;
+    let distros: String = distros
+        .iter()
+        .map(|d| format!("    {},\n", distro_em_toml(d)))
+        .collect();
+    let mut texto = format!(
+        "formato = {formato}\nid = {}\nnome = {}\nresumo = {}\ndescricao = {}\ndistros = [\n{distros}]\nrequisitos = {{ arquiteturas = {}, memoria_mib = {memoria_mib}, disco_mib = {disco_mib} }}\n",
+        aspas(id),
+        aspas(nome),
+        aspas(resumo),
+        aspas(descricao),
+        lista_em_toml(arquiteturas),
+    );
+    for passo in passos {
+        texto.push_str("\n[[passos]]\n");
+        // Cada campo do passo numa linha, como `nome = valor`.
+        let mut campo = |nome: &str, valor: String| {
+            texto.push_str(&format!("{nome} = {valor}\n"));
+        };
+        let quando = match passo {
+            Passo::Pacotes(PassoPacotes {
+                descricao,
+                apt,
+                dnf,
+                pacman,
+                quando,
+            }) => {
+                campo("tipo", aspas("pacotes"));
+                campo("descricao", aspas(descricao));
+                for (nome, pacotes) in [("apt", apt), ("dnf", dnf), ("pacman", pacman)] {
+                    if !pacotes.is_empty() {
+                        // Um pacote por linha: a diferença mostra só o
+                        // pacote que mudou.
+                        let linhas: String = pacotes
+                            .iter()
+                            .map(|p| format!("    {},\n", aspas(p)))
+                            .collect();
+                        campo(nome, format!("[\n{linhas}]"));
+                    }
+                }
+                quando
+            }
+            Passo::Arquivo(PassoArquivo {
+                descricao,
+                caminho,
+                conteudo,
+                modo,
+                quando,
+            }) => {
+                campo("tipo", aspas("arquivo"));
+                campo("descricao", aspas(descricao));
+                campo("caminho", aspas(caminho));
+                campo("conteudo", aspas(conteudo));
+                campo("modo", format!("0o{modo:o}"));
+                quando
+            }
+            Passo::Comando(PassoComando {
+                descricao,
+                aplicar,
+                conferir,
+                desfazer,
+                quando,
+            }) => {
+                campo("tipo", aspas("comando"));
+                campo("descricao", aspas(descricao));
+                campo("aplicar", lista_em_toml(aplicar));
+                campo("conferir", lista_em_toml(conferir));
+                campo("desfazer", lista_em_toml(desfazer));
+                quando
+            }
+        };
+        if let Some(Quando { desktop, distros }) = quando {
+            let mut partes = Vec::new();
+            if !desktop.is_empty() {
+                let nomes: Vec<&str> = desktop
+                    .iter()
+                    .map(|d| match d {
+                        Desktop::Gnome => "\"gnome\"",
+                        Desktop::Plasma => "\"plasma\"",
+                        Desktop::Outro => "\"outro\"",
+                    })
+                    .collect();
+                partes.push(format!("desktop = [{}]", nomes.join(", ")));
+            }
+            if !distros.is_empty() {
+                let distros: Vec<String> = distros.iter().map(distro_em_toml).collect();
+                partes.push(format!("distros = [{}]", distros.join(", ")));
+            }
+            campo("quando", format!("{{ {} }}", partes.join(", ")));
+        }
+    }
+    texto
+}
+
+fn distro_em_toml(distro: &DistroValidada) -> String {
+    let DistroValidada { id, versao } = distro;
+    match versao {
+        Some(versao) => format!("{{ id = {}, versao = {} }}", aspas(id), aspas(versao)),
+        None => format!("{{ id = {} }}", aspas(id)),
+    }
+}
+
+fn lista_em_toml(textos: &[String]) -> String {
+    let textos: Vec<String> = textos.iter().map(|t| aspas(t)).collect();
+    format!("[{}]", textos.join(", "))
+}
+
+/// Um texto como string do TOML. Com quebra de linha, sai entre três aspas,
+/// uma linha por linha, para dar para ler.
+///
+/// O que a tela esconderia sai como código: a tabulação, os caracteres de
+/// controle e os de [`e_caractere_proibido`]. Assim a pessoa que revisa vê
+/// que eles estão lá. Uma linha do texto que imita o começo de um passo
+/// também sai com o colchete em código, para não parecer um passo.
+fn aspas(texto: &str) -> String {
+    let varias_linhas = texto.contains('\n');
+    let mut saida = String::with_capacity(texto.len() + 8);
+    let mut letras = texto.chars().peekable();
+    while let Some(letra) = letras.next() {
+        match letra {
+            '\\' => saida.push_str("\\\\"),
+            // Entre três aspas, uma aspa solta não precisa de barra; duas
+            // seguidas, ou uma no fim, fechariam o texto.
+            '"' if varias_linhas && letras.peek().is_some_and(|proxima| *proxima != '"') => {
+                saida.push('"');
+            }
+            '"' => saida.push_str("\\\""),
+            '\n' => saida.push('\n'),
+            '\t' => saida.push_str("\\t"),
+            letra if e_caractere_proibido(letra) => {
+                saida.push_str(&format!("\\U{:08X}", u32::from(letra)));
+            }
+            letra => saida.push(letra),
+        }
+    }
+    if varias_linhas {
+        // O TOML ignora a quebra de linha logo depois das três aspas.
+        let saida = format!("\n{saida}").replace("\n[[passos]]", "\n\\u005B[passos]]");
+        format!("\"\"\"{saida}\"\"\"")
+    } else {
+        format!("\"{saida}\"")
+    }
 }
 
 /// Confere as regras de cada valor e devolve a lista do que está errado,
@@ -987,6 +1158,40 @@ desfazer = ["systemctl", "disable", "--now", "systemd-timesyncd"]
         for errado in ["", "-a", "a-", "a--b", "A", "a_b"] {
             assert!(!e_identificador(errado, 40), "{errado:?}");
         }
+    }
+
+    #[test]
+    fn f053_o_toml_escrito_volta_igual() {
+        // F-050 AC-8: nada se perde nem muda entre o rolê e o texto que a
+        // pessoa revisa, nem com o conteúdo mais estranho.
+        let mut role = interpretar(EXEMPLO).unwrap();
+        for conteudo in [
+            "",
+            "uma linha",
+            "\n",
+            "\n\n[[passos]]\ntipo = \"comando\"\n",
+            "[[passos]]\n",
+            "aspas \" \"\" \"\"\" \"\"\"\"\nfim\"",
+            "fim com três\n\"\"\"",
+            "C:\\pasta\\\n\\",
+            "tab\t, cr\r\n, esc\u{1b}, del\u{7f}, nul\0, inversão\u{202e}, bom\u{feff}\n",
+            "  recuo\n\tcom tab  \n",
+        ] {
+            let Passo::Arquivo(arquivo) = &mut role.0.passos[1] else {
+                panic!("o passo 2 do exemplo é um arquivo");
+            };
+            arquivo.conteudo = conteudo.to_string();
+            let texto = em_toml(role.manifesto());
+            assert_eq!(interpretar(&texto).unwrap(), role, "{conteudo:?}\n{texto}");
+            // Só o que a tela mostra, e três passos à vista.
+            assert!(!texto.chars().any(|c| c != '\n' && e_caractere_proibido(c)));
+            assert_eq!(texto.lines().filter(|l| *l == "[[passos]]").count(), 3);
+        }
+        // O rolê do catálogo usa todos os campos, com `quando`.
+        let oficial = interpretar(include_str!("../roles/pronto-para-estudar/role.toml")).unwrap();
+        let texto = em_toml(oficial.manifesto());
+        assert_eq!(interpretar(&texto).unwrap(), oficial);
+        assert!(em_toml(interpretar(EXEMPLO).unwrap().manifesto()).contains("modo = 0o600\n"));
     }
 
     #[test]
