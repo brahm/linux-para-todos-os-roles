@@ -28,6 +28,7 @@ Regras do rolê:
 - Um passo `comando` é uma lista com o programa e os argumentos, sem shell. Se precisar de um, escreva [\"sh\", \"-c\", \"...\"]. O `conferir` só lê, roda sem root e sai com 0 quando o passo está aplicado. O `desfazer` desfaz tudo o que o `aplicar` fez, mesmo se ele parou no meio.
 - Um passo `arquivo` escreve o arquivo inteiro. O caminho é absoluto ou começa por `~/`, sem `.` nem `..`.
 - `quando` diz em que desktop e em que distro um passo vale. Os desktops são `gnome`, `plasma` e `outro`; `outro` serve para qualquer outro desktop ou gerenciador de janelas.
+- O `modo` de um arquivo é octal, sempre com `0o` na frente, como `0o644`.
 - `nome` tem até 60 caracteres. O `resumo` e a `descricao` de cada passo têm até 120, numa linha só.
 - Não baixe nem rode nada da internet fora do gerenciador de pacotes, não enfraqueça a segurança da máquina e não leia dados pessoais.
 - Faça só o necessário. Prefira um passo `pacotes` ou `arquivo` a um `comando`.
@@ -37,8 +38,9 @@ Regras do rolê:
 const RESPOSTA: &str = "\
 Como responder:
 
-1. Explique em poucas frases o que você fez e do que não tem certeza.
-2. Depois, escreva o rolê inteiro em TOML, num único bloco de código marcado como toml. Não escreva nenhum outro bloco de código, e não corte o rolê com reticências. Se o rolê tiver três crases dentro dele, cerque o bloco com quatro.
+Explique em poucas frases o que você fez e do que não tem certeza.
+
+Depois, escreva o rolê inteiro em TOML, num único bloco de código marcado como toml, sem recuo. Não escreva nenhum outro bloco de código, e não corte o rolê com reticências. Se o rolê tiver três crases dentro dele, cerque o bloco com quatro.
 
 Um programa vai ler o bloco e recusar qualquer campo fora do esquema.
 ";
@@ -68,9 +70,10 @@ Ajuste um rolê do projeto Linux para todos os rolês à máquina descrita abaix
 O que ajustar:
 
 - Mantenha o objetivo do rolê, o `id` e o `formato`. Mude só o que esta máquina pede, e deixe o resto como está.
-- Acrescente {distro} a `distros` e ao `quando.distros` de cada passo que deve valer aqui. Um passo com `quando.distros` que não cita esta distro é pulado.
+- Se ainda não estiver lá, acrescente {distro} a `distros` e ao `quando.distros` de cada passo que deve valer aqui. Um passo sem `quando.distros` já vale em toda distro, e um que não cita esta é pulado.
 - Se um aplicativo não existe nesta distro, troque por um equivalente que exista.
 - Não diminua os `requisitos` só para o rolê passar. Diminua apenas se o rolê ajustado precisar mesmo de menos.
+- O bora só aceita o ajuste se tudo o que impede o rolê aqui deixar de impedir. Se não houver um jeito honesto, explique o motivo e não escreva o rolê.
 {pacotes}
 {REGRAS}
 {RESPOSTA}
@@ -197,11 +200,19 @@ pub fn interpretar_resposta(texto: &str) -> Result<Role, ErroDoRole> {
     let blocos = blocos_de_codigo(&texto)?;
     let de_toml: Vec<&(String, String)> = blocos
         .iter()
-        .filter(|(linguagem, _)| linguagem.eq_ignore_ascii_case("toml"))
+        // Alguns chats escrevem mais na cerca, como `toml title="role.toml"`.
+        .filter(|(linguagem, _)| {
+            linguagem
+                .split_whitespace()
+                .next()
+                .is_some_and(|palavra| palavra.eq_ignore_ascii_case("toml"))
+        })
         .collect();
     match (de_toml.as_slice(), blocos.as_slice()) {
         ([(_, role)], _) | ([], [(_, role)]) => role::interpretar(role),
-        ([], []) => Err(erro_do_todo),
+        ([], []) => Err(ErroDoRole::Forma(format!(
+            "não achei um bloco de código com o rolê, e o texto inteiro não é um: {erro_do_todo}"
+        ))),
         _ => Err(ErroDoRole::Forma(format!(
             "a resposta tem {} blocos de código, e o rolê precisa vir inteiro num só, marcado como toml",
             blocos.len()
@@ -210,33 +221,44 @@ pub fn interpretar_resposta(texto: &str) -> Result<Role, ErroDoRole> {
 }
 
 /// Os blocos de código cercados por crases, como `(linguagem, texto)`. Um
-/// bloco fecha com uma cerca do tamanho da que abriu, ou maior.
+/// bloco fecha com uma cerca do tamanho da que abriu, ou maior. O recuo da
+/// cerca que abre sai de cada linha de dentro, como no Markdown: um bloco
+/// num item de lista vem todo recuado, e o recuo entraria nos arquivos que
+/// o rolê escreve.
 fn blocos_de_codigo(texto: &str) -> Result<Vec<(String, String)>, ErroDoRole> {
     let mut blocos = Vec::new();
-    // O bloco aberto: o tamanho da cerca, a linguagem e o texto até aqui.
-    let mut aberto: Option<(usize, String, String)> = None;
+    // O bloco aberto: o recuo e o tamanho da cerca, a linguagem e o texto
+    // até aqui.
+    let mut aberto: Option<(usize, usize, String, String)> = None;
     for linha in texto.lines() {
         let sem_recuo = linha.trim();
         let resto = sem_recuo.trim_start_matches('`');
         let crases = sem_recuo.len() - resto.len();
         match &mut aberto {
             None if crases >= 3 && !resto.contains('`') => {
-                aberto = Some((crases, resto.trim().to_string(), String::new()));
+                let recuo = linha.len() - linha.trim_start().len();
+                aberto = Some((recuo, crases, resto.trim().to_string(), String::new()));
             }
             None => {}
-            Some((cerca, linguagem, dentro)) if crases >= *cerca && resto.is_empty() => {
+            Some((_, cerca, linguagem, dentro)) if crases >= *cerca && resto.is_empty() => {
                 blocos.push((std::mem::take(linguagem), std::mem::take(dentro)));
                 aberto = None;
             }
-            Some((_, _, dentro)) => {
-                dentro.push_str(linha);
+            Some((recuo, _, _, dentro)) => {
+                // Só espaços e tabulações, e só até o recuo da cerca.
+                let fora = linha
+                    .bytes()
+                    .take(*recuo)
+                    .take_while(|b| matches!(b, b' ' | b'\t'))
+                    .count();
+                dentro.push_str(&linha[fora..]);
                 dentro.push('\n');
             }
         }
     }
     if aberto.is_some() {
         return Err(ErroDoRole::Forma(
-            "o bloco de código da resposta não termina: ela parece cortada".to_string(),
+            "o bloco de código da resposta não termina: ela parece cortada, ou o rolê tem três crases dentro dele e precisa de uma cerca de quatro".to_string(),
         ));
     }
     Ok(blocos)
@@ -428,6 +450,8 @@ mod testes {
             "id = \"exemplo\"\n",
             "\"$schema\"",
             "máquina virtual",
+            "`modo` de um arquivo é octal",
+            "deixar de impedir",
         ] {
             assert!(prompt.contains(parte), "falta {parte:?} em:\n{prompt}");
         }
@@ -479,6 +503,7 @@ mod testes {
             format!("```\n{EXEMPLO}\n```"),
             format!("Rode depois:\n```sh\nbora lista\n```\n```TOML\n{EXEMPLO}\n```"),
             format!("````toml\n{EXEMPLO}\n````"),
+            format!("```sh\nls\n```\n```toml title=\"role.toml\"\n{EXEMPLO}\n```"),
         ] {
             assert_eq!(
                 interpretar_resposta(&resposta).unwrap(),
@@ -486,6 +511,17 @@ mod testes {
                 "{resposta}"
             );
         }
+        // Num item de lista o bloco vem recuado, e o recuo não é do rolê. A
+        // linha com mais recuo que a cerca guarda a diferença.
+        let texto = EXEMPLO.replace("\"set number\\n\"", "\"\"\"\nse:\n  sim\n\"\"\"");
+        let recuado: String = format!("```toml\n{texto}\n```")
+            .lines()
+            .map(|linha| format!("   {linha}\n"))
+            .collect();
+        assert_eq!(
+            interpretar_resposta(&format!("2. O rolê:\n\n{recuado}")).unwrap(),
+            role::interpretar(&texto).unwrap()
+        );
         // Um arquivo com crases dentro do rolê, numa cerca maior ou sem cerca.
         let com_crases = EXEMPLO.replace(
             "conteudo = \"set number\\n\"",
@@ -501,13 +537,19 @@ mod testes {
     fn f051_recusa_a_resposta_que_foge_do_formato() {
         let recusa = |resposta: &str| interpretar_resposta(resposta).unwrap_err().to_string();
         for (resposta, motivo) in [
-            (String::new(), "foge do formato"),
-            ("Não posso ajudar com isso.".to_string(), "foge do formato"),
+            (String::new(), "não achei um bloco"),
+            (
+                "Não posso ajudar com isso.".to_string(),
+                "não achei um bloco",
+            ),
             (
                 format!("```toml\n{EXEMPLO}\n```\n```toml\n{EXEMPLO}\n```"),
                 "2 blocos de código",
             ),
-            (format!("```toml\n{EXEMPLO}"), "parece cortada"),
+            (
+                format!("```toml\n{EXEMPLO}"),
+                "parece cortada, ou o rolê tem três crases",
+            ),
             (format!("```toml\nsenha = \"x\"\n{EXEMPLO}\n```"), "senha"),
             (
                 EXEMPLO.replace("[\"vim\"]", "[\"--allow-downgrades\"]"),

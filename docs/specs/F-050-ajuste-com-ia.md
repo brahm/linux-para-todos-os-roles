@@ -24,8 +24,9 @@ mostra o plano e pede outra confirmação.
 ## Critérios de aceitação
 
 - AC-1. O prompt do ajuste traz o que impede o rolê nesta máquina, o resumo
-  do inventário (F-046), o rolê original inteiro, o esquema, as regras que
-  o esquema não diz e a forma da resposta.
+  do inventário (F-046), todos os campos do rolê original (os comentários
+  do arquivo ficam de fora), o esquema, as regras que o esquema não diz e a
+  forma da resposta.
 - AC-2. O prompt não traz nada que o resumo deixa de fora (D-059). O que o
   inventário não conseguiu ler vira aviso para a pessoa, fora do prompt.
 - AC-3. O prompt vai sozinho para a saída, e as instruções para a pessoa
@@ -33,7 +34,8 @@ mostra o plano e pede outra confirmação.
   pacotes na máquina ou, sem um conhecido, manda usar passos `comando`.
 - AC-4. A resposta pode ser só o TOML ou um texto com um bloco de código.
   Com vários blocos, vale o único marcado como `toml`. A quebra de linha do
-  Windows e a marca do começo do arquivo são aceitas.
+  Windows e a marca do começo do arquivo são aceitas. O recuo de um bloco
+  dentro de uma lista sai, e não entra nos arquivos do rolê.
 - AC-5. Uma resposta vazia, cortada, sem rolê ou com mais de um rolê é
   recusada com o motivo, e nada é gravado. A mensagem diz para levar o
   motivo de volta ao chat.

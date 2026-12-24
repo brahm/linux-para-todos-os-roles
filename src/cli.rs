@@ -441,12 +441,11 @@ fn com_o_catalogo<T>(
         .ok()
         .and_then(|i| Gerenciador::da_distro(&i.distro.id, &i.distro.parecida_com))
         .ok_or_else(|| format!("{sem_curl}, e o bora não sabe instalar pacotes nesta distro"))?;
-    // O andamento é um extra; a falha de verdade aparece no resultado.
-    let _ = writeln!(
-        terminal.saida,
-        "O curl não está instalado. Instalando com o {}...",
+    // Na saída de erro, porque a saída pode ser o prompt do `ajustar`.
+    terminal.avisar(&format!(
+        "o curl não está instalado. Instalando com o {}...",
         gerenciador.nome()
-    );
+    ));
     // Como root e sem conta de consulta: só o gerenciador de pacotes roda.
     let mut sistema = SistemaReal {
         consultar_como: None,

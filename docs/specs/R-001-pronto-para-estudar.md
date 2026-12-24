@@ -24,7 +24,9 @@ manifesto é [roles/pronto-para-estudar/role.toml](../../roles/pronto-para-estud
   Plasma, Qt6. Sem preferência, ou com outro desktop ou um gerenciador de
   janelas (niri, Hyprland), ficam os mais populares de cada função.
 - Além de instalar, só uma configuração: o PDF abre no leitor instalado.
-- Requisitos: 4 GB de memória e 10 GB de disco livres.
+- Requisitos: 4 GB de memória e 10 GB de disco livres. O `role.toml` pede
+  3584 MiB, porque o kernel e o vídeo reservam uma parte da memória
+  instalada, e a máquina de 4 GB mostra menos de 4096.
 - Validado no Ubuntu 26.04 e 24.04, no Debian 13, no Fedora 45 e no Arch.
 
 ## Os aplicativos

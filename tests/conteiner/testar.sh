@@ -47,6 +47,16 @@ grep -A1 '"nome": "bash"' /var/tmp/maquina.json | grep -Eq '"versao": "[0-9]' ||
     falhar "o inventário não traz a versão do bash"
 rm /var/tmp/maquina.json
 
+echo "== O rolê gravado por uma resposta também fica com quem chamou o sudo (F-050 AC-10)"
+pasta=$(mktemp -d)
+{ echo '````toml'; cat "$roles/conteiner/role.toml"; echo '````'; } >"$pasta/resposta.txt"
+(cd "$pasta" && echo s | SUDO_UID=$pessoa "$bora" criar --resposta resposta.txt)
+for gravado in "$pasta/conteiner" "$pasta/conteiner/role.toml"; do
+    [ "$(stat -c %u:%g "$gravado")" = "$pessoa:$(id -g nobody)" ] ||
+        falhar "o dono de $gravado está errado: $(stat -c %u:%g "$gravado")"
+done
+rm -r "$pasta"
+
 # A imagem do Arch vem sem a base de pacotes sincronizada, e no Arch só se
 # sincroniza junto com a atualização inteira. Uma máquina de verdade já
 # tem a base.
