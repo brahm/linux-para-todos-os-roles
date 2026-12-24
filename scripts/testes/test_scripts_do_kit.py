@@ -91,6 +91,25 @@ class Evidencias(unittest.TestCase):
                                    capture_output=True, text=True)
             self.assertNotIn(f'{OUTRO}\tsrc/lib.rs', feito.stdout)
 
+    def test_criterio_com_o_id_do_item_e_cobrado_desse_item(self):
+        """Numa página de vários itens, o critério é do item escrito antes dele (B-024)."""
+        with tempfile.TemporaryDirectory() as pasta:
+            raiz = copia(pasta)
+            inventario = raiz / 'docs' / 'inventory' / 'bora.tsv'
+            inventario.write_text(inventario.read_text(encoding='utf-8') + ''.join(
+                f'{item}\tBase\tItem de teste\tIn\tDone\t-\tP4\t-\n' for item in (ITEM, OUTRO)), encoding='utf-8')
+            (raiz / 'docs' / 'specs' / f'{ITEM}-dois-itens.md').write_text(
+                f'# Dois itens\n\n- AC-1. Do item do nome.\n- {OUTRO} AC-1. Testado.\n- {OUTRO} AC-2. Sem teste.\n',
+                encoding='utf-8')
+            (raiz / 'tests').mkdir()
+            (raiz / 'tests' / 'exemplo.rs').write_text(f'// {ITEM} AC-1\n// {OUTRO} AC-1\n', encoding='utf-8')
+            feito = subprocess.run([sys.executable, 'scripts/check-evidence.py'], cwd=raiz,
+                                   capture_output=True, text=True)
+            self.assertEqual(feito.returncode, 1)
+            self.assertIn(f'cite "{OUTRO} AC-2"', feito.stderr)
+            for citado in (f'cite "{ITEM} AC-', f'cite "{OUTRO} AC-1"'):
+                self.assertNotIn(citado, feito.stderr)
+
 
 class Decisoes(unittest.TestCase):
     def decide(self, raiz, *args):

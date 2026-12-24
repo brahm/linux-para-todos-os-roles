@@ -626,6 +626,7 @@ HOME_URL="https://www.debian.org/"
         }
     }
 
+    // F-041 AC-1: o os-release que não é UTF-8.
     #[test]
     fn f041_os_release_que_nao_e_utf8_nao_derruba_o_inventario() {
         // Achado 3 da auditoria de 2026-12-02: um byte inválido fazia a

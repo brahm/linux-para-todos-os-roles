@@ -19,7 +19,9 @@ review `-` (docs/inventory/README.md). Its evidence is one of:
 
 When an item done has a specification (`docs/specs/F-012-*.md`), each of
 its acceptance criteria (`AC-n`) is cited by a test on one line with the
-id of the item (`F-012 AC-2`).
+id of the item (`F-012 AC-2`). A page that specifies several items writes
+the id before the criterion (`- F-013 AC-1.`), which then belongs to that
+item, whatever page it is on.
 
 The items that were done before this check existed are not asked for
 evidence: the first run in a project started writes them to
@@ -50,7 +52,7 @@ TEST_DIRS = {'test', 'tests', '__tests__', 'e2e'}
 TEST_NAME = re.compile(r'^test_|_test\.|\.test\.|\.spec\.|_spec\.|[a-z0-9]Tests?\.|^tests?\.rs$')
 # A module of unit tests written in a Rust file: its attribute, maybe others, then `mod name {`.
 RUST_TESTS = re.compile(r'#\[cfg\(test\)\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+\s*\{')
-CRITERION = re.compile(r'^\s*[-*]?\s*(AC-\d+)\b', re.M)
+CRITERION = re.compile(r'^\s*[-*]?\s*(?:([A-Z]+-\d+)\s+)?(AC-\d+)\b', re.M)
 LEGACY_HEAD = ('# Items done before scripts/check-evidence.py existed, written by its first run.\n'
                '# They are not asked for evidence. An id leaves when its item gets its evidence;\n'
                '# none is added by hand.\n')
@@ -169,6 +171,19 @@ def survey():
     return items, {item: evidence(item) for item in items}, tests
 
 
+def criteria():
+    """The (page, criterion) pairs of each item: the item written before the criterion, or else the one
+    that the name of the page starts with."""
+    out = {}
+    for page in sorted(SPECS.glob('*.md')):
+        named = re.match(r'[A-Z]+-\d+(?=-)', page.name)
+        for item, ac in dict.fromkeys(CRITERION.findall(page.read_text(encoding='utf-8'))):
+            item = item or (named and named.group())
+            if item:
+                out.setdefault(item, []).append((page, ac))
+    return out
+
+
 def coverage():
     """For the state report and the dashboard: the items done, how many have evidence, how many are
     legacy and how many lack it; None before the project is started or before the first run."""
@@ -187,7 +202,7 @@ def main():
         print('The project has not been started: its inventory is the example of the template.')
         return
     items, found, tests = survey()
-    specs = SPECS
+    specified = criteria()
     if not runs_tests():
         print(f'warning: {NO_TESTS}', file=sys.stderr)
     legacy = read_legacy()
@@ -207,12 +222,11 @@ def main():
                             f'or add a parity document or a capture named after it (docs/verification.md)')
         if found[item] is None or item in legacy:
             continue
-        for page in sorted(specs.glob(f'{item}-*.md')):
-            for ac in dict.fromkeys(CRITERION.findall(page.read_text(encoding='utf-8'))):
-                line = re.compile(rf'(?<![\w-]){re.escape(item)}(?![\w-]).*(?<![\w-]){ac}(?!\d)')
-                if not any(line.search(text) for text in tests.values()):
-                    problems.append(f'{rel(page)}: {ac} is cited by no test; cite "{item} {ac}" '
-                                    'in the test that checks it')
+        for page, ac in specified.get(item, []):
+            line = re.compile(rf'(?<![\w-]){re.escape(item)}(?![\w-]).*(?<![\w-]){ac}(?!\d)')
+            if not any(line.search(text) for text in tests.values()):
+                problems.append(f'{rel(page)}: {ac} is cited by no test; cite "{item} {ac}" '
+                                'in the test that checks it')
     stale = [i for i in legacy if found.get(i) is not None]
     if stale:
         print(f'docs/inventory/legacy.txt: {", ".join(stale)} now have evidence; take them out of the list.')

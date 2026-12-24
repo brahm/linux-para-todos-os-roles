@@ -67,23 +67,27 @@ pub struct PlacaDeVideo {
 
 /// Lê o hardware. A memória e o disco livre vêm do inventário básico.
 pub(super) fn ler(basico: &Inventario, avisos: &mut Vec<String>) -> Hardware {
-    let processador = match ler_texto(Path::new("/proc/cpuinfo")) {
-        Ok(texto) => interpretar_cpuinfo(&texto),
-        Err(erro) => {
-            avisos.push(format!("não consegui ler /proc/cpuinfo: {erro}"));
-            Processador::default()
-        }
-    };
     let swap_total_kib = ler_se_der(CAMINHO_DA_MEMORIA)
         .and_then(|texto| campo_do_meminfo(&texto, "SwapTotal:"))
         .unwrap_or(0);
     Hardware {
-        processador,
+        processador: processador(Path::new("/proc/cpuinfo"), avisos),
         memoria_total_kib: basico.memoria_total_kib,
         swap_total_kib,
         disco_livre_kib: basico.disco_livre_kib,
-        discos: discos(avisos),
-        placas_de_video: placas_de_video(),
+        discos: discos(Path::new("/sys/block"), avisos),
+        placas_de_video: placas_de_video(Path::new("/sys/class/drm")),
+    }
+}
+
+/// O processador, do arquivo `cpuinfo`. Sem ele, sai vazio e com um aviso.
+fn processador(cpuinfo: &Path, avisos: &mut Vec<String>) -> Processador {
+    match ler_texto(cpuinfo) {
+        Ok(texto) => interpretar_cpuinfo(&texto),
+        Err(erro) => {
+            avisos.push(format!("não consegui ler {}: {erro}", cpuinfo.display()));
+            Processador::default()
+        }
     }
 }
 
@@ -118,12 +122,12 @@ pub(super) fn interpretar_cpuinfo(texto: &str) -> Processador {
     }
 }
 
-/// Os discos de `/sys/block`, em ordem de nome.
-fn discos(avisos: &mut Vec<String>) -> Vec<Disco> {
-    let entradas = match fs::read_dir("/sys/block") {
+/// Os discos de `blocos` (o `/sys/block`), em ordem de nome.
+fn discos(blocos: &Path, avisos: &mut Vec<String>) -> Vec<Disco> {
+    let entradas = match fs::read_dir(blocos) {
         Ok(entradas) => entradas,
         Err(erro) => {
-            avisos.push(format!("não consegui ler /sys/block: {erro}"));
+            avisos.push(format!("não consegui ler {}: {erro}", blocos.display()));
             return Vec::new();
         }
     };
@@ -133,7 +137,7 @@ fn discos(avisos: &mut Vec<String>) -> Vec<Disco> {
             if !e_disco(&nome) {
                 return None;
             }
-            let pasta = Path::new("/sys/block").join(&nome);
+            let pasta = blocos.join(&nome);
             let numero =
                 |arquivo: &str| -> Option<u64> { ler_se_der(pasta.join(arquivo))?.parse().ok() };
             // O `size` conta setores de 512 bytes, qualquer que seja o
@@ -161,10 +165,10 @@ pub(super) fn e_disco(nome: &str) -> bool {
         .any(|prefixo| nome.starts_with(prefixo))
 }
 
-/// As placas de `/sys/class/drm/cardN`, em ordem de nome. As entradas
+/// As placas `cardN` de `drm` (o `/sys/class/drm`), em ordem de nome. As entradas
 /// `card0-HDMI-A-1` são as saídas de vídeo, e não placas.
-fn placas_de_video() -> Vec<PlacaDeVideo> {
-    let Ok(entradas) = fs::read_dir("/sys/class/drm") else {
+fn placas_de_video(drm: &Path) -> Vec<PlacaDeVideo> {
+    let Ok(entradas) = fs::read_dir(drm) else {
         // Sem a pasta, a máquina não tem placa com driver: um servidor sem
         // vídeo ou um contêiner. Não é erro.
         return Vec::new();
@@ -181,7 +185,7 @@ fn placas_de_video() -> Vec<PlacaDeVideo> {
     nomes
         .iter()
         .filter_map(|nome| {
-            let pasta = Path::new("/sys/class/drm").join(nome).join("device");
+            let pasta = drm.join(nome).join("device");
             let id_do_fabricante = ler_se_der(pasta.join("vendor"))?;
             Some(PlacaDeVideo {
                 fabricante: nome_do_fabricante(&id_do_fabricante)
@@ -224,6 +228,7 @@ mod testes {
     //! Os testes do F-040, pelos critérios de `docs/specs/F-040-inventario-completo.md`.
 
     use super::*;
+    use crate::arquivos::testes::Pasta;
 
     // Um pedaço do /proc/cpuinfo de um processador de 2 núcleos e 4
     // threads: cada núcleo aparece duas vezes, com o mesmo core id.
@@ -261,6 +266,7 @@ core id\t\t: 1
         );
     }
 
+    // F-040 AC-1: a falta do modelo não derruba o resto.
     #[test]
     fn f040_processador_sem_modelo_nem_nucleos() {
         // O /proc/cpuinfo de uma máquina ARM não tem model name nem core id.
@@ -276,11 +282,108 @@ core id\t\t: 1
         assert_eq!(interpretar_cpuinfo(""), Processador::default());
     }
 
+    // F-040 AC-2: o swap; o total está em f002_acha_a_memoria_total.
     #[test]
     fn f040_le_o_swap() {
         let meminfo = "MemTotal: 100 kB\nSwapTotal:       2097148 kB\nSwapFree: 1 kB\n";
         assert_eq!(campo_do_meminfo(meminfo, "SwapTotal:"), Some(2_097_148));
         assert_eq!(campo_do_meminfo("MemTotal: 1 kB\n", "SwapTotal:"), None);
+    }
+
+    /// Escreve os arquivos de um dispositivo falso, como o `/sys` os mostra.
+    fn dispositivo(pasta: &Path, arquivos: &[(&str, &str)]) {
+        for (nome, texto) in arquivos {
+            let caminho = pasta.join(nome);
+            fs::create_dir_all(caminho.parent().unwrap()).unwrap();
+            fs::write(caminho, format!("{texto}\n")).unwrap();
+        }
+    }
+
+    // F-040 AC-3: os dados de cada disco, sem os virtuais nem os vazios.
+    #[test]
+    fn f040_le_os_discos_e_pula_os_virtuais_e_os_vazios() {
+        let pasta = Pasta::nova("sys-block");
+        let disco = |nome: &str, setores: &str, rotacional: &str, removivel: &str| {
+            dispositivo(
+                &pasta.0.join(nome),
+                &[
+                    ("size", setores),
+                    ("queue/rotational", rotacional),
+                    ("removable", removivel),
+                    ("device/model", nome),
+                ],
+            );
+        };
+        disco("sdb", "4096", "1", "1");
+        disco("nvme0n1", "1000215216", "0", "0");
+        // O leitor de CD sem disco tem tamanho zero.
+        disco("sr0", "0", "1", "1");
+        disco("loop0", "4096", "0", "0");
+        disco("dm-0", "4096", "0", "0");
+        let mut avisos = Vec::new();
+        let esperado = |nome: &str, tamanho_kib, rotacional, removivel| Disco {
+            nome: nome.to_string(),
+            tamanho_kib,
+            modelo: Some(nome.to_string()),
+            rotacional,
+            removivel,
+        };
+        assert_eq!(
+            discos(&pasta.0, &mut avisos),
+            [
+                esperado("nvme0n1", 500_107_608, false, false),
+                esperado("sdb", 2048, true, true),
+            ]
+        );
+        assert!(avisos.is_empty());
+    }
+
+    // F-040 AC-4: a placa vem de cardN, e não das saídas de vídeo dela.
+    #[test]
+    fn f040_le_as_placas_de_video() {
+        let pasta = Pasta::nova("sys-drm");
+        let intel = [
+            ("device/vendor", "0x8086"),
+            ("device/device", "0x5917"),
+            ("device/uevent", "DRIVER=i915"),
+        ];
+        dispositivo(&pasta.0.join("card0"), &intel);
+        dispositivo(&pasta.0.join("card0-HDMI-A-1"), &intel);
+        dispositivo(&pasta.0.join("renderD128"), &intel);
+        let outra = [("device/vendor", "0xabcd"), ("device/device", "0x0001")];
+        dispositivo(&pasta.0.join("card1"), &outra);
+        assert_eq!(
+            placas_de_video(&pasta.0),
+            [
+                PlacaDeVideo {
+                    fabricante: "Intel".to_string(),
+                    id_do_fabricante: "0x8086".to_string(),
+                    id_do_dispositivo: "0x5917".to_string(),
+                    driver: Some("i915".to_string()),
+                },
+                // Um fabricante desconhecido aparece pelo id.
+                PlacaDeVideo {
+                    fabricante: "0xabcd".to_string(),
+                    id_do_fabricante: "0xabcd".to_string(),
+                    id_do_dispositivo: "0x0001".to_string(),
+                    driver: None,
+                },
+            ]
+        );
+    }
+
+    // F-045 AC-4: o hardware que não pode ser lido vira aviso.
+    #[test]
+    fn f045_hardware_ilegivel_vira_aviso() {
+        let pasta = Pasta::nova("sem-hardware");
+        let falta = pasta.0.join("falta");
+        let mut avisos = Vec::new();
+        assert_eq!(processador(&falta, &mut avisos), Processador::default());
+        assert_eq!(discos(&falta, &mut avisos), []);
+        assert_eq!(avisos.len(), 2, "{avisos:?}");
+        assert!(avisos.iter().all(|aviso| aviso.contains("falta")));
+        // Uma máquina sem placa de vídeo é normal, e não um aviso.
+        assert_eq!(placas_de_video(&falta), []);
     }
 
     #[test]

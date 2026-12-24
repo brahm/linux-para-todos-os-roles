@@ -61,6 +61,9 @@ O inventário só lê. Ele não muda nada na máquina e não precisa de root.
 - F-045 AC-3. Gravar por cima de um inventário antigo troca o arquivo.
   Um arquivo que já existe e não é um inventário do `bora` fica como está,
   e o comando falha dizendo para escolher outro nome.
+- F-045 AC-4. Uma parte que não pode ser lida vira um aviso no inventário,
+  e o resto sai. Só a falta do básico de um rolê (o `os-release`, o kernel, a
+  memória e o disco livre) faz o comando falhar, como antes.
 - F-046 AC-1. O resumo traz só o que ajuda a ajustar um rolê: a distro, a
   arquitetura, o kernel, o processador, a memória, o disco livre, o tipo e
   o tamanho de cada disco, o fabricante e o driver de cada placa de vídeo,
@@ -72,9 +75,6 @@ O inventário só lê. Ele não muda nada na máquina e não precisa de root.
   nome de uma interface sem fio pode conter o MAC), o modelo dos discos, a
   lista de pacotes e o que vem depois do `@` no nome de um serviço (como o
   uid em `user@1000.service`).
-- Todos. Uma parte que não pode ser lida vira um aviso no inventário, e o
-  resto sai. Só a falta do básico de um rolê (o `os-release`, o kernel, a
-  memória e o disco livre) faz o comando falhar, como antes.
 
 ## Fora deste item
 
@@ -88,6 +88,9 @@ O inventário só lê. Ele não muda nada na máquina e não precisa de root.
 - Os testes `f040_*` a `f046_*` de `src/inventario.rs` e dos módulos de
   `src/inventario/`, com cópias dos arquivos do sistema e das saídas dos
   comandos, e `f045_*` de `tests/cli.rs`, que roda o binário.
+- O dono do arquivo com `sudo` (F-045 AC-2) e a leitura do banco de
+  pacotes de cada distro (F-042 AC-1): `tests/conteiner/testar.sh`, como
+  root, numa imagem de cada distro do MVP.
 - O teste `f046_o_resumo_nao_leva_dado_sensivel` monta um inventário cheio
   de dados sensíveis e confere que nenhum aparece no resumo.
 
