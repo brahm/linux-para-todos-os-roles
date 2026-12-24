@@ -2,6 +2,6 @@
 # SPDX-License-Identifier: 0BSD
 key	value	source
 baseline_date	2026-12-02	docs/roadmap.md, o dia em que o plano foi escrito
-days_low	25	docs/roadmap.md, corrigido no fim da P4
-days_likely	38	docs/roadmap.md, corrigido no fim da P4
-days_high	61	docs/roadmap.md, corrigido no fim da P4
+days_low	21	docs/roadmap.md, corrigido no fim da P5
+days_likely	34	docs/roadmap.md, corrigido no fim da P5
+days_high	57	docs/roadmap.md, corrigido no fim da P5

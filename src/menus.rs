@@ -65,6 +65,22 @@ pub fn confirmar(
         .is_some_and(|resposta| matches!(resposta.to_lowercase().as_str(), "s" | "sim")))
 }
 
+/// Pede um texto de uma linha. Enter fica com o `padrao`, e o fim da
+/// entrada dá `None`.
+pub fn perguntar(
+    entrada: &mut dyn BufRead,
+    saida: &mut dyn Write,
+    pergunta: &str,
+    padrao: &str,
+) -> io::Result<Option<String>> {
+    write!(saida, "{pergunta} [{padrao}] ")?;
+    saida.flush()?;
+    Ok(ler_linha(entrada)?.map(|texto| match texto.as_str() {
+        "" => padrao.to_string(),
+        _ => texto,
+    }))
+}
+
 /// Uma linha da entrada sem o fim de linha e os espaços das pontas;
 /// `None` no fim da entrada.
 fn ler_linha(entrada: &mut dyn BufRead) -> io::Result<Option<String>> {
@@ -98,20 +114,20 @@ pub fn roles_da_pasta(pasta: &Path) -> io::Result<Vec<(PathBuf, Result<Role, Err
 /// o rolê nesta máquina.
 pub fn descrever(role: &Role, pendencias: &[String]) -> String {
     let manifesto = role.manifesto();
-    let distros: Vec<String> = manifesto
-        .distros
-        .iter()
-        .map(|d| match &d.versao {
-            Some(versao) => format!("{} {versao}", d.id),
-            None => d.id.clone(),
-        })
-        .collect();
+    // As distros de um rolê marcado são as do original, e não as dele.
+    let validado = role::aviso_de_nao_validado(manifesto).unwrap_or_else(|| {
+        let distros = role::nomes_das_distros(&manifesto.distros);
+        let quem = match &manifesto.responsavel {
+            Some(nome) => format!("\nResponsável: {nome}"),
+            None => String::new(),
+        };
+        format!("Validado em: {distros}.{quem}")
+    });
     let mut texto = format!(
-        "{}\n{}\n\n{}\n\nValidado em: {}.\n",
+        "{}\n{}\n\n{}\n\n{validado}\n",
         manifesto.nome,
         manifesto.resumo,
         manifesto.descricao.trim_end(),
-        distros.join(", "),
     );
     if pendencias.is_empty() {
         texto.push_str("Esta máquina atende ao que o rolê pede.\n");

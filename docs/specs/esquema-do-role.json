@@ -4,6 +4,14 @@
   "description": "Um rolê: um roteiro reversível que deixa a máquina pronta para um uso\n(D-002). Cada passo sabe aplicar, conferir e desfazer o que muda.",
   "type": "object",
   "properties": {
+    "adaptado_para": {
+      "description": "A marca de um rolê adaptado ou criado com a ajuda de uma IA e não\nvalidado: as distros para as quais ele foi feito. Quem a escreve é o\n`bora`, ao gravar. Um rolê com a marca só é aplicado nessas distros,\nporque mudou desde que as de `distros` foram validadas.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/DistroValidada"
+      },
+      "maxItems": 50
+    },
     "descricao": {
       "description": "A descrição completa: o que o rolê faz, como e por quê. Pode ter\nvárias linhas, até 10 000 caracteres.",
       "type": "string",
@@ -11,13 +19,12 @@
       "minLength": 1
     },
     "distros": {
-      "description": "As distros em que o rolê foi validado (aplicado, conferido e\ndesfeito numa máquina limpa). Em outra distro o `bora` recusa o\nrolê, e `bora ajustar` o adapta com a ajuda de uma IA.",
+      "description": "As distros em que o rolê foi validado (aplicado, conferido e\ndesfeito numa máquina limpa). Em outra distro o `bora` recusa o\nrolê, e `bora ajustar` o adapta com a ajuda de uma IA. Só fica\nvazia num rolê criado com uma IA, que ninguém validou ainda.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/DistroValidada"
       },
-      "maxItems": 50,
-      "minItems": 1
+      "maxItems": 50
     },
     "formato": {
       "description": "A versão do formato deste manifesto. Hoje só existe a 1.",
@@ -51,6 +58,15 @@
     "requisitos": {
       "description": "O que a máquina precisa ter para receber o rolê.",
       "$ref": "#/$defs/Requisitos"
+    },
+    "responsavel": {
+      "description": "Quem testou o rolê nas distros de `distros` e responde por ele, numa\nlinha de até 60 caracteres. Quem o escreve é o `bora promover`; os\nrolês do catálogo ficam sem ele.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 60,
+      "minLength": 1
     },
     "resumo": {
       "description": "A descrição resumida, numa linha de até 120 caracteres.",
@@ -92,7 +108,7 @@
       ]
     },
     "DistroValidada": {
-      "description": "Uma distro em que o rolê foi validado, como o `os-release` a descreve.",
+      "description": "Uma distro, como o `os-release` a descreve.",
       "type": "object",
       "properties": {
         "id": {

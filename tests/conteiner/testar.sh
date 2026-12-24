@@ -47,6 +47,16 @@ grep -A1 '"nome": "bash"' /var/tmp/maquina.json | grep -Eq '"versao": "[0-9]' ||
     falhar "o inventário não traz a versão do bash"
 rm /var/tmp/maquina.json
 
+echo "== O rolê gravado por uma resposta também fica com quem chamou o sudo (F-050 AC-10)"
+pasta=$(mktemp -d)
+{ echo '````toml'; cat "$roles/conteiner/role.toml"; echo '````'; } >"$pasta/resposta.txt"
+(cd "$pasta" && echo s | SUDO_UID=$pessoa "$bora" criar --resposta resposta.txt)
+for gravado in "$pasta/conteiner" "$pasta/conteiner/role.toml"; do
+    [ "$(stat -c %u:%g "$gravado")" = "$pessoa:$(id -g nobody)" ] ||
+        falhar "o dono de $gravado está errado: $(stat -c %u:%g "$gravado")"
+done
+rm -r "$pasta"
+
 # A imagem do Arch vem sem a base de pacotes sincronizada, e no Arch só se
 # sincroniza junto com a atualização inteira. Uma máquina de verdade já
 # tem a base.
@@ -85,6 +95,24 @@ fi
 
 echo "== Nada mais a desfazer"
 "$bora" desfazer --sim
+
+echo "== Numa distro não validada, só o rolê adaptado passa, com a marca (F-050 AC-15), e a promoção a tira (F-055)"
+pasta=$(mktemp -d)
+sed '/^distros = \[/,/^\]/c\distros = [{ id = "outra-distro" }]' "$roles/conteiner/role.toml" >"$pasta/original.toml"
+if "$bora" aplicar --sim "$pasta/original.toml"; then
+    falhar "o bora aplicou um rolê não validado nem adaptado para esta distro"
+fi
+(cd "$pasta" && echo s | "$bora" ajustar ./original.toml --resposta original.toml)
+"$bora" aplicar --sim "$pasta/conteiner" | tee "$pasta/aplicar.txt"
+grep -q "NÃO VALIDADO" "$pasta/aplicar.txt" || falhar "o aplicar não mostrou a marca"
+printf 'Fulana\ns\n' | SUDO_UID=$pessoa "$bora" promover "$pasta/../$(basename "$pasta")/conteiner"
+grep -q '^responsavel = "Fulana"$' "$pasta/conteiner/role.toml" || falhar "o rolê ficou sem o responsável"
+if grep -q "adaptado_para\|outra-distro" "$pasta/conteiner/role.toml"; then
+    falhar "a promoção deixou a marca ou uma distro em que o rolê não rodou"
+fi
+[ "$(stat -c %u "$pasta/conteiner/role.toml")" = "$pessoa" ] || falhar "o rolê promovido trocou de dono"
+"$bora" desfazer --sim
+rm -r "$pasta"
 
 echo "== Um rolê do catálogo pelo id (F-020 AC-2), com o curl instalado pelo bora se faltar (F-020 AC-8)"
 # As imagens do Ubuntu e do Debian vêm sem curl e sem os certificados.

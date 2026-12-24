@@ -40,7 +40,9 @@ distros = [
     { id = "fedora", versao = "45" },
     { id = "arch" },
 ]
-requisitos = { arquiteturas = ["x86_64"], memoria_mib = 4096, disco_mib = 10240 }
+# A máquina de 4 GB (D-050) mostra menos de 4096 MiB: o kernel e o vídeo
+# reservam uma parte da memória instalada. Por isso o mínimo é 3584.
+requisitos = { arquiteturas = ["x86_64"], memoria_mib = 3584, disco_mib = 10240 }
 
 # --- O que vale para todo mundo.
 # Uma função só entra se as quatro distros têm um aplicativo para ela nos

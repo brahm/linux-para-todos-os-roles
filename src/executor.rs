@@ -121,7 +121,12 @@ impl Sistema for SistemaReal {
     }
 
     fn mudar(&mut self, argv: &[String], ambiente: &[(&str, &str)]) -> io::Result<Saida> {
-        let status = comando(argv)?.envs(ambiente.iter().copied()).status()?;
+        // O andamento dos programas vai para a saída de erro: a saída do bora
+        // pode ser o prompt do `ajustar`, quando ele precisa instalar o curl.
+        let status = comando(argv)?
+            .envs(ambiente.iter().copied())
+            .stdout(io::stderr())
+            .status()?;
         Ok(Saida {
             sucesso: status.success(),
             codigo: status.code(),
@@ -236,6 +241,10 @@ pub struct Registro {
     /// para o `conferir` usar a mesma escolha sem perguntar (B-014).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub desktop: Option<Desktop>,
+    /// A [`Role::soma`] do rolê aplicado, para o `bora promover` (F-055).
+    /// Falta num registro de antes dele.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub soma: Option<String>,
 }
 
 impl Registro {
@@ -450,6 +459,7 @@ pub fn aplicar(
         pendencias: Vec::new(),
         numeros: Vec::new(),
         desktop: role.desktop(),
+        soma: Some(role.soma()),
     };
     salvar(&pasta, &registro)?;
 
@@ -667,6 +677,14 @@ fn conferir_passo(
 /// A aplicação que [`desfazer`] desfaria agora: a mais recente que não foi
 /// desfeita. `None` quando não há nenhuma.
 pub fn pendente(contexto: &Contexto) -> Result<Option<(u32, Registro)>, ErroDoExecutor> {
+    achar_aplicacao(contexto, |registro| registro.estado != Estado::Desfeito)
+}
+
+/// A aplicação mais recente que `serve` aceita.
+pub fn achar_aplicacao(
+    contexto: &Contexto,
+    serve: impl Fn(&Registro) -> bool,
+) -> Result<Option<(u32, Registro)>, ErroDoExecutor> {
     for numero in numeros(contexto)?.into_iter().rev() {
         let pasta = pasta_da(contexto, numero);
         // Uma pasta sem registro é de um aplicar que caiu antes de gravar
@@ -676,7 +694,7 @@ pub fn pendente(contexto: &Contexto) -> Result<Option<(u32, Registro)>, ErroDoEx
             continue;
         }
         let registro = carregar(&pasta)?;
-        if registro.estado != Estado::Desfeito {
+        if serve(&registro) {
             return Ok(Some((numero, registro)));
         }
     }
@@ -2257,5 +2275,27 @@ desfazer = ["desliga", "servico"]
         };
         assert!(nao_existe(Gerenciador::Pacman).contains("sudo pacman -Syu"));
         assert!(!nao_existe(Gerenciador::Apt).contains("pacman"));
+    }
+
+    // F-050 AC-3: a saída do bora pode ser o prompt, e o andamento de um
+    // gerenciador de pacotes não entra nela. Com as duas saídas no mesmo
+    // lugar (um terminal), o teste passa sem dizer nada; no CI elas são duas.
+    #[test]
+    fn f050_o_andamento_dos_programas_vai_para_a_saida_de_erro() {
+        let _vez = sem_processos_em_paralelo();
+        let arquivo = std::env::temp_dir().join(format!("bora-saida-{}", std::process::id()));
+        let pedido = format!(
+            "destino=$(readlink /proc/$$/fd/1); echo \"$destino\" > '{}'",
+            arquivo.display()
+        );
+        let mut sistema = SistemaReal {
+            consultar_como: None,
+        };
+        let saida = sistema.mudar(&["sh".into(), "-c".into(), pedido], &[]);
+        let destino = std::fs::read_to_string(&arquivo).unwrap();
+        std::fs::remove_file(&arquivo).unwrap();
+        assert!(saida.unwrap().sucesso);
+        let erro = std::fs::read_link("/proc/self/fd/2").unwrap();
+        assert_eq!(destino.trim_end(), erro.to_str().unwrap());
     }
 }

@@ -78,7 +78,7 @@ vale para o código da parte; os testes podem usar o que precisarem.
 | `inventario` | Olha a máquina, só lendo, e devolve o inventário como dados: o básico de um rolê, o inventário completo e o resumo sem dados sensíveis | nenhuma | P0, primeira fatia; P1, o básico de um rolê; P4, completa ([F-040 a F-046](specs/F-040-inventario-completo.md)) |
 | `menus` | Menus de terminal para escolher o rolê, ler a descrição, revisar o que vai mudar e confirmar | `role`, `inventario` | P1, construída |
 | `role` | O formato do rolê: lê o manifesto, valida pelo esquema e recusa o que foge dele, e diz se a máquina atende ao rolê (D-031) | nenhuma | P1, construída |
-| `executor` | Roda as três operações de um rolê e mantém o registro que permite desfazer | `role`, `arquivos` | P1, construída |
+| `executor` | Roda as três operações de um rolê e mantém o registro que permite desfazer e que mostra ao `promover` o que rodou ([F-055](specs/F-055-promover-role.md)) | `role`, `arquivos` | P1, construída |
 | `arquivos` | Toda escrita em disco feita em nome de um rolê ou da atualização do `bora`, com a checagem de links simbólicos | nenhuma | P1, construída |
 | `catalogo` | Baixa a lista de rolês e o rolê pedido do repositório oficial pelo `curl` (D-045, D-046), e a versão nova do `bora` para a `atualizacao`, e confere a integridade | `role` | P2, construída a parte dos rolês |
 | `atualizacao` | Verifica se existe versão nova do `bora` e, a pedido, troca o binário por ela, depois de conferir a soma de verificação e a atestação de origem (D-033, D-036, D-038) | `catalogo`, `arquivos` | P2, construída ([F-025 e F-026](specs/F-025-atualizacao.md)) |
