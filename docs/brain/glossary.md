@@ -18,7 +18,7 @@ Updated: 2026-12-02
 | Rolê validado | Um rolê que passou por aplicar, conferir e desfazer numa máquina limpa daquela distro (D-032) | Um rolê que alguém rodou e deu certo |
 | Ajuste | A adaptação de um rolê não validado para a máquina da pessoa, feita com a resposta de uma IA e confirmada pela pessoa (D-005, D-025) | Uma mudança no rolê do repositório oficial |
 | Repositório oficial | De onde o `bora` baixa a lista e os rolês. É este repositório (D-026) | Um repositório de pacotes da distro |
-| Caminho automático e caminho manual | As duas formas de o prompt de ajuste chegar à IA: pelo MCP do `bora` ou por copiar e colar (D-006) | - |
+| Caminho automático e caminho manual | As duas formas de o prompt de ajuste chegar à IA: pelo agente local (o MCP do `bora` ou a opção `--agente`) ou por copiar e colar (D-006, D-066) | - |
 | Painel | A página de progresso do projeto, gerada pelo Project Kit e publicada em `/painel/` (D-007) | O site, que apresenta o projeto para quem vai usar |
 | Project Kit | O modelo de regras, skills e scripts que guarda as decisões, o roteiro, o inventário e o diário (D-017) | O código do `bora` |
 | Dono | O Brahm: decide, supervisiona e aprova | Um contribuidor, que propõe |

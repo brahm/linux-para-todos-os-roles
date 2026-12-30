@@ -10,16 +10,18 @@
 //! [`Terminal`], para os testes trocarem o terminal por texto.
 
 use std::fmt;
-use std::io::{self, BufRead, Write};
+use std::io::{self, BufRead, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use crate::agente::{self, Agente};
 use crate::ajuste;
 use crate::arquivos::Dono;
 use crate::atualizacao::{self, Versao};
 use crate::catalogo::{self, ErroDoCatalogo};
 use crate::executor::{self, Contexto, Evento, SistemaReal};
 use crate::inventario::{self, Completo, Resumo};
+use crate::mcp::{self, Pedido};
 use crate::menus;
 use crate::role::{self, Desktop, Gerenciador, Maquina, Role};
 
@@ -67,14 +69,19 @@ pub enum Comando {
         so_verificar: bool,
     },
     /// Mostra o prompt que pede a uma IA o ajuste do rolê a esta máquina
-    /// (F-050, F-052) ou, com a `resposta` num arquivo, valida, mostra a
-    /// diferença e grava o rolê ajustado (F-051, F-053).
+    /// (F-050, F-052) ou, com a resposta num arquivo ou de um agente,
+    /// valida, mostra a diferença e grava o rolê ajustado (F-051, F-053).
     Ajustar {
         caminho: PathBuf,
-        resposta: Option<PathBuf>,
+        modo: ModoDeAjustar,
     },
     /// Cria um rolê novo com a ajuda de uma IA (F-054).
     Criar(ModoDeCriar),
+    /// Abre o servidor MCP para um agente de IA (F-060) ou, com o nome de
+    /// um agente, mostra como ligá-lo ao servidor (F-062).
+    Mcp {
+        configurar: Option<String>,
+    },
     /// Declara validado nesta distro um rolê feito com uma IA que rodou
     /// aqui, com quem o promove como responsável (F-055).
     Promover {
@@ -102,13 +109,26 @@ pub enum ModoDoInventario {
     Resumo,
 }
 
-/// Os dois lados da criação de um rolê.
+/// De onde vem o rolê ajustado.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ModoDeAjustar {
+    /// Só mostrar o prompt.
+    Prompt,
+    /// Ler a resposta do modelo deste arquivo.
+    Resposta(PathBuf),
+    /// Mandar o prompt ao agente com este nome (F-061).
+    Agente(String),
+}
+
+/// Os lados da criação de um rolê.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ModoDeCriar {
     /// Mostrar o prompt com o que a pessoa quer do rolê.
     Prompt(String),
     /// Ler a resposta do modelo deste arquivo.
     Resposta(PathBuf),
+    /// Mandar o pedido ao agente com este nome (F-061).
+    Agente { pedido: String, agente: String },
 }
 
 /// Um pedido que o `bora` não entendeu.
@@ -154,7 +174,7 @@ impl std::error::Error for ErroDeUso {}
 /// Sem argumento nenhum, o comando é a ajuda. Os comandos aceitam o nome com
 /// e sem acento, e a ajuda e a versão aceitam também as opções de costume
 /// (`--help`, `-h`, `--version`, `-V`). `aplicar` e `desfazer` aceitam
-/// `--sim` em qualquer posição.
+/// `--sim` em qualquer posição, e `ajustar` e `criar`, `--agente NOME`.
 pub fn interpretar(args: impl IntoIterator<Item = String>) -> Result<Comando, ErroDeUso> {
     let mut args = args.into_iter();
     let Some(nome) = args.next() else {
@@ -165,6 +185,19 @@ pub fn interpretar(args: impl IntoIterator<Item = String>) -> Result<Comando, Er
     let sim = aceita_sim && resto.iter().any(|arg| arg == "--sim");
     if aceita_sim {
         resto.retain(|arg| arg != "--sim");
+    }
+    let mut agente = None;
+    if matches!(nome.as_str(), "ajustar" | "criar")
+        && let Some(i) = resto.iter().position(|arg| arg == "--agente")
+    {
+        resto.remove(i);
+        if i == resto.len() {
+            return Err(ErroDeUso::FaltaArgumento {
+                comando: nome,
+                falta: "o nome do agente depois de --agente",
+            });
+        }
+        agente = Some(resto.remove(i));
     }
     let mut resto = resto.into_iter();
     let mut caminho = |falta| {
@@ -206,11 +239,29 @@ pub fn interpretar(args: impl IntoIterator<Item = String>) -> Result<Comando, Er
         },
         "ajustar" => Comando::Ajustar {
             caminho: caminho("o rolê")?,
-            resposta: match caminho("").ok() {
-                None => None,
-                Some(arg) if arg == Path::new("--resposta") => {
-                    Some(caminho("o arquivo depois de --resposta")?)
+            modo: match (caminho("").ok(), agente) {
+                (None, None) => ModoDeAjustar::Prompt,
+                (None, Some(agente)) => ModoDeAjustar::Agente(agente),
+                // As duas opções juntas caem no erro de baixo.
+                (Some(arg), None) if arg == Path::new("--resposta") => {
+                    ModoDeAjustar::Resposta(caminho("o arquivo depois de --resposta")?)
                 }
+                (Some(argumento), _) => {
+                    return Err(ErroDeUso::ArgumentoSobrando {
+                        comando: nome,
+                        argumento: argumento.to_string_lossy().into_owned(),
+                    });
+                }
+            },
+        },
+        "mcp" => Comando::Mcp {
+            configurar: match caminho("").ok() {
+                None => None,
+                Some(arg) if arg == Path::new("--configurar") => Some(
+                    caminho("o nome do agente depois de --configurar")?
+                        .to_string_lossy()
+                        .into_owned(),
+                ),
                 Some(argumento) => {
                     return Err(ErroDeUso::ArgumentoSobrando {
                         comando: nome,
@@ -222,7 +273,7 @@ pub fn interpretar(args: impl IntoIterator<Item = String>) -> Result<Comando, Er
         "criar" => {
             const FALTA: &str = "o que o rolê deve fazer, como \"editar vídeo\"";
             let primeiro = caminho(FALTA)?.to_string_lossy().into_owned();
-            Comando::Criar(if primeiro == "--resposta" {
+            Comando::Criar(if primeiro == "--resposta" && agente.is_none() {
                 ModoDeCriar::Resposta(caminho("o arquivo depois de --resposta")?)
             } else if primeiro.starts_with('-') {
                 return Err(ErroDeUso::ArgumentoSobrando {
@@ -249,7 +300,10 @@ pub fn interpretar(args: impl IntoIterator<Item = String>) -> Result<Comando, Er
                         falta: FALTA,
                     });
                 }
-                ModoDeCriar::Prompt(pedido)
+                match agente {
+                    None => ModoDeCriar::Prompt(pedido),
+                    Some(agente) => ModoDeCriar::Agente { pedido, agente },
+                }
             })
         }
         "desfazer" => Comando::Desfazer { sim },
@@ -335,7 +389,11 @@ pub fn executar_em(args: impl IntoIterator<Item = String>, terminal: &mut Termin
             | Comando::Inventario(ModoDoInventario::Texto | ModoDoInventario::Resumo)
             | Comando::Lista
             | Comando::Ver { .. }
-            | Comando::Ajustar { resposta: None, .. }
+            | Comando::Ajustar {
+                modo: ModoDeAjustar::Prompt,
+                ..
+            }
+            | Comando::Mcp { .. }
             | Comando::Criar(ModoDeCriar::Prompt(_))
             | Comando::Atualizar {
                 so_verificar: true,
@@ -351,15 +409,37 @@ pub fn executar_em(args: impl IntoIterator<Item = String>, terminal: &mut Termin
             lendo_o_role(terminal, &caminho, |t, role| aplicar(t, role, sim))
         }
         Comando::Conferir { caminho } => lendo_o_role(terminal, &caminho, conferir),
-        Comando::Ajustar { caminho, resposta } => {
-            lendo_o_role(terminal, &caminho, |t, role| match resposta {
-                None => prompt_de_ajuste(t, role, &caminho),
-                Some(arquivo) => ajustar(t, role, &arquivo),
+        Comando::Ajustar { caminho, modo } => {
+            lendo_o_role(terminal, &caminho, |t, role| match modo {
+                ModoDeAjustar::Prompt => prompt_de_ajuste(t, role, &caminho),
+                ModoDeAjustar::Resposta(arquivo) => match ler_a_resposta(t, &arquivo) {
+                    Some(ajustado) => ajustar(t, role, ajustado, CORRIGIR_NO_CHAT),
+                    None => Ok(FALHOU),
+                },
+                ModoDeAjustar::Agente(nome) => {
+                    let pedido = |m: &Maquina, r: &Resumo| texto_do_ajuste(role, m, r);
+                    match perguntar_ao_agente(t, &nome, pedido)? {
+                        Some(ajustado) => ajustar(t, role, ajustado, CORRIGIR_NO_AGENTE),
+                        None => Ok(FALHOU),
+                    }
+                }
             })
         }
+        Comando::Mcp { configurar: None } => servir_o_mcp(terminal),
+        Comando::Mcp {
+            configurar: Some(nome),
+        } => configurar_o_mcp(terminal, &nome),
         Comando::Promover { caminho } => promover(terminal, &caminho),
         Comando::Criar(ModoDeCriar::Prompt(pedido)) => prompt_de_criacao(terminal, &pedido),
-        Comando::Criar(ModoDeCriar::Resposta(arquivo)) => criar(terminal, &arquivo),
+        Comando::Criar(ModoDeCriar::Resposta(arquivo)) => {
+            match ler_a_resposta(terminal, &arquivo) {
+                Some(criado) => criar(terminal, criado),
+                None => Ok(FALHOU),
+            }
+        }
+        Comando::Criar(ModoDeCriar::Agente { pedido, agente }) => {
+            criar_com_agente(terminal, &pedido, &agente)
+        }
         Comando::Desfazer { sim } => desfazer(terminal, sim),
         Comando::Lista => lista(terminal),
         Comando::Ver { id } => ver(terminal, &id),
@@ -1158,9 +1238,19 @@ fn prompt_de_ajuste(terminal: &mut Terminal, role: &Role, caminho: &Path) -> io:
     let passo_seguinte = format!("bora ajustar {} --resposta resposta.txt", caminho.display());
     let do_role = "\nLeva também o rolê inteiro, com o texto dos arquivos dele.";
     mostrar_prompt(terminal, &passo_seguinte, do_role, |maquina, resumo| {
-        let pendencias = role::conferir_maquina(role, maquina);
-        ajuste::prompt_de_ajuste(role, resumo, maquina.gerenciador, &pendencias)
+        texto_do_ajuste(role, maquina, resumo)
     })
+}
+
+/// O prompt do ajuste de um rolê a esta máquina.
+fn texto_do_ajuste(role: &Role, maquina: &Maquina, resumo: &Resumo) -> String {
+    let pendencias = role::conferir_maquina(role, maquina);
+    ajuste::prompt_de_ajuste(role, resumo, maquina.gerenciador, &pendencias)
+}
+
+/// O prompt da criação de um rolê para esta máquina.
+fn texto_da_criacao(pedido: &str, maquina: &Maquina, resumo: &Resumo) -> String {
+    ajuste::prompt_de_criacao(pedido, resumo, maquina.gerenciador)
 }
 
 /// Mostra o prompt da criação de um rolê novo (F-054).
@@ -1169,11 +1259,23 @@ fn prompt_de_criacao(terminal: &mut Terminal, pedido: &str) -> io::Result<u8> {
         terminal,
         "bora criar --resposta resposta.txt",
         "",
-        |maquina, resumo| ajuste::prompt_de_criacao(pedido, resumo, maquina.gerenciador),
+        |maquina, resumo| texto_da_criacao(pedido, maquina, resumo),
     )
 }
 
-/// Olha a máquina, monta o prompt e o escreve. O prompt vai sozinho para a
+/// Olha a máquina e monta o prompt. O que o inventário não leu vira aviso.
+fn montar_prompt(
+    terminal: &mut Terminal,
+    montar: impl FnOnce(&Maquina, &Resumo) -> String,
+) -> Result<String, String> {
+    let (maquina, completo) = a_maquina()
+        .and_then(|(maquina, _)| Ok((maquina, inventario::completo()?)))
+        .map_err(|erro| format!("não consegui olhar a máquina: {erro}"))?;
+    avisar_do_inventario(terminal, &completo);
+    Ok(menus::limpar(&montar(&maquina, &Resumo::de(&completo))))
+}
+
+/// Monta o prompt e o escreve. O prompt vai sozinho para a
 /// saída, para `> prompt.txt` funcionar; o que é para a pessoa vai para a
 /// saída de erro.
 fn mostrar_prompt(
@@ -1182,17 +1284,14 @@ fn mostrar_prompt(
     do_role: &str,
     montar: impl FnOnce(&Maquina, &Resumo) -> String,
 ) -> io::Result<u8> {
-    let (maquina, completo) =
-        match a_maquina().and_then(|(maquina, _)| Ok((maquina, inventario::completo()?))) {
-            Ok(lido) => lido,
-            Err(erro) => {
-                terminal.avisar(&format!("não consegui olhar a máquina: {erro}"));
-                return Ok(FALHOU);
-            }
-        };
-    avisar_do_inventario(terminal, &completo);
-    let prompt = montar(&maquina, &Resumo::de(&completo));
-    write!(terminal.saida, "{}", menus::limpar(&prompt))?;
+    let prompt = match montar_prompt(terminal, montar) {
+        Ok(prompt) => prompt,
+        Err(erro) => {
+            terminal.avisar(&erro);
+            return Ok(FALHOU);
+        }
+    };
+    write!(terminal.saida, "{prompt}")?;
     terminal.saida.flush()?;
     terminal.avisar(&format!(
         "este é o prompt. Leia, copie para um chat de IA e salve a resposta num arquivo de texto.\n\
@@ -1214,26 +1313,316 @@ fn ler_a_resposta(terminal: &mut Terminal, arquivo: &Path) -> Option<Role> {
             None
         }
         Err(erro) => {
-            recusar_a_resposta(terminal, &erro.to_string());
+            recusar_a_resposta(terminal, &erro.to_string(), CORRIGIR_NO_CHAT);
             None
         }
     }
 }
 
-fn recusar_a_resposta(terminal: &mut Terminal, motivo: &str) {
-    terminal.avisar(&format!(
-        "a resposta foi recusada: {motivo}\n\
-         Copie esta mensagem no chat, peça a correção e salve a resposta nova."
-    ));
+/// O que fazer com uma resposta recusada, conforme de onde ela veio.
+const CORRIGIR_NO_CHAT: &str =
+    "Copie esta mensagem no chat, peça a correção e salve a resposta nova.";
+const CORRIGIR_NO_AGENTE: &str = "Rode o comando de novo para o agente tentar outra vez.";
+
+fn recusar_a_resposta(terminal: &mut Terminal, motivo: &str, o_que_fazer: &str) {
+    terminal.avisar(&format!("a resposta foi recusada: {motivo}\n{o_que_fazer}"));
 }
 
-/// Valida a resposta do modelo, mostra a diferença para o rolê original e,
-/// com a confirmação, grava o rolê ajustado (F-051, F-053, D-025). Não
-/// aplica nada.
-fn ajustar(terminal: &mut Terminal, original: &Role, arquivo: &Path) -> io::Result<u8> {
-    let Some(ajustado) = ler_a_resposta(terminal, arquivo) else {
-        return Ok(FALHOU);
+/// Manda o prompt a um agente, dentro da caixa de areia, e valida o que ele
+/// respondeu (F-061, F-063). `None` quando algo falhou, já com o aviso.
+fn perguntar_ao_agente(
+    terminal: &mut Terminal,
+    nome: &str,
+    montar: impl FnOnce(&Maquina, &Resumo) -> String,
+) -> io::Result<Option<Role>> {
+    let Some(agente) = achar_agente(terminal, nome) else {
+        return Ok(None);
     };
+    if let Err(erro) = sem_root("um agente de IA") {
+        terminal.avisar(&erro);
+        return Ok(None);
+    }
+    let respondido = montar_prompt(terminal, montar).and_then(|prompt| {
+        let casa = pasta_pessoal()?;
+        terminal.avisar(&format!(
+            "mandando o prompt ao {nome}, numa caixa de areia. Ele leva o rolê ou o seu pedido, e um resumo desta máquina sem o nome, os endereços e a lista de pacotes. Pode levar alguns minutos..."
+        ));
+        agente::pedir(agente, &prompt, &casa, |nome| std::env::var_os(nome))
+            .map_err(|erro| erro.to_string())
+    });
+    let resposta = match respondido {
+        Ok(resposta) => resposta,
+        Err(erro) => {
+            terminal.avisar(&erro);
+            return Ok(None);
+        }
+    };
+    if let Some(aviso) = &resposta.aviso {
+        terminal.avisar(aviso);
+    }
+    match ajuste::interpretar_resposta(&resposta.texto) {
+        Ok(role) => Ok(Some(role)),
+        Err(erro) => {
+            // O texto do agente pode dizer por que ele não escreveu o rolê.
+            writeln!(
+                terminal.saida,
+                "O {nome} respondeu:\n\n{}\n",
+                menus::limpar(resposta.texto.trim())
+            )?;
+            recusar_a_resposta(terminal, &erro.to_string(), CORRIGIR_NO_AGENTE);
+            Ok(None)
+        }
+    }
+}
+
+fn achar_agente(terminal: &mut Terminal, nome: &str) -> Option<&'static Agente> {
+    let achado = agente::achar(nome);
+    if achado.is_none() {
+        terminal.avisar(&format!(
+            "não conheço o agente \"{nome}\". Os que o bora conhece: {}",
+            agente::nomes()
+        ));
+    }
+    achado
+}
+
+/// Recusa o root no que envolve um agente (F-063 AC-17): ele roda na conta
+/// da pessoa, e nada ali precisa de mais.
+fn sem_root(quem: &str) -> Result<(), String> {
+    if inventario::e_root() {
+        return Err(format!(
+            "{quem} não roda como root. Rode o mesmo comando sem sudo, na sua conta"
+        ));
+    }
+    Ok(())
+}
+
+/// A pasta pessoal de quem roda, pelo `HOME`, que é por onde os agentes a
+/// acham, ou pela conta.
+fn pasta_pessoal() -> Result<PathBuf, String> {
+    match std::env::var_os("HOME").map(PathBuf::from) {
+        Some(casa) if casa.is_absolute() => Ok(casa),
+        _ => inventario::quem_chamou()
+            .map(|pessoa| pessoa.pasta)
+            .map_err(|erro| erro.to_string()),
+    }
+}
+
+/// Pede um rolê novo a um agente e segue como o `--resposta` (F-061).
+fn criar_com_agente(terminal: &mut Terminal, pedido: &str, nome: &str) -> io::Result<u8> {
+    let texto = |m: &Maquina, r: &Resumo| texto_da_criacao(pedido, m, r);
+    match perguntar_ao_agente(terminal, nome, texto)? {
+        Some(criado) => criar(terminal, criado),
+        None => Ok(FALHOU),
+    }
+}
+
+/// Mostra como ligar o servidor MCP a um agente (F-062). Não muda arquivo
+/// nenhum.
+fn configurar_o_mcp(terminal: &mut Terminal, nome: &str) -> io::Result<u8> {
+    let Some(agente) = achar_agente(terminal, nome) else {
+        return Ok(SAIDA_DE_USO);
+    };
+    let bora = match std::env::current_exe() {
+        Ok(bora) => bora,
+        Err(erro) => {
+            terminal.avisar(&format!("não achei o binário deste bora: {erro}"));
+            return Ok(FALHOU);
+        }
+    };
+    write!(
+        terminal.saida,
+        "{}\nDepois, peça ao agente: \"use o bora para ajustar o rolê pronto-para-estudar a esta máquina\".\n",
+        agente::como_configurar(agente, &bora)
+    )?;
+    Ok(0)
+}
+
+/// O servidor MCP (F-060): lê uma mensagem por linha e responde até a
+/// entrada fechar. A saída é só do protocolo; o resto vai para a de erro.
+fn servir_o_mcp(terminal: &mut Terminal) -> io::Result<u8> {
+    /// Cabe a maior resposta aceita, 2 MiB, com cada byte escapado no JSON.
+    const LIMITE_DA_LINHA: u64 = 16 * 1024 * 1024;
+    if let Err(erro) = sem_root("o servidor MCP") {
+        terminal.avisar(&erro);
+        return Ok(FALHOU);
+    }
+    loop {
+        let mut linha = Vec::new();
+        let lidos = (&mut *terminal.entrada)
+            .take(LIMITE_DA_LINHA + 1)
+            .read_until(b'\n', &mut linha)?;
+        if lidos == 0 {
+            return Ok(0);
+        }
+        if lidos as u64 > LIMITE_DA_LINHA {
+            terminal.avisar("o agente mandou uma mensagem de mais de 16 MiB, e o servidor parou");
+            return Ok(FALHOU);
+        }
+        // Uma linha vazia não é mensagem nenhuma.
+        if linha.trim_ascii().is_empty() {
+            continue;
+        }
+        // Um texto fora do UTF-8 vira um JSON com o caractere de troca, e a
+        // validação do rolê segue valendo.
+        let mensagem = String::from_utf8_lossy(&linha);
+        if let Some(resposta) = mcp::responder(&mensagem, |pedido| atender(terminal, pedido)) {
+            writeln!(terminal.saida, "{resposta}")?;
+            terminal.saida.flush()?;
+        }
+    }
+}
+
+/// Faz o trabalho de uma ferramenta do MCP (F-061). Só lê, menos a entrega,
+/// que guarda a resposta aceita para a pessoa confirmar no terminal.
+fn atender(terminal: &mut Terminal, pedido: Pedido) -> Result<String, String> {
+    // Vem antes do prompt, que termina no esquema.
+    let entregue_por = |ferramenta: &str| {
+        format!(
+            "Siga o prompt abaixo. Entregue a resposta inteira pela ferramenta {ferramenta}, e não no texto da conversa.\n\n"
+        )
+    };
+    match pedido {
+        Pedido::PedirAjuste { role } => {
+            let role = role_do_agente(terminal, &role)?;
+            let prompt = montar_prompt(terminal, |m, r| texto_do_ajuste(&role, m, r))?;
+            Ok(entregue_por("entregar_ajuste") + &prompt)
+        }
+        Pedido::PedirCriacao { pedido } => {
+            let prompt = montar_prompt(terminal, |m, r| texto_da_criacao(&pedido, m, r))?;
+            Ok(entregue_por("entregar_criacao") + &prompt)
+        }
+        Pedido::EntregarAjuste { role, resposta } => {
+            let original = role_do_agente(terminal, &role)?;
+            let ajustado = ajuste::interpretar_resposta(&resposta).map_err(|e| e.to_string())?;
+            let (maquina, _) =
+                a_maquina().map_err(|erro| format!("não consegui olhar a máquina: {erro}"))?;
+            if marcar_e_conferir(&original, ajustado.clone(), &maquina)?.is_none() {
+                return Ok(NADA_MUDA.to_string());
+            }
+            let guardada = guardar_resposta("ajuste", &ajustado)?;
+            Ok(para_a_pessoa(&format!(
+                "bora ajustar {} --resposta {}",
+                entre_aspas(&role),
+                entre_aspas(&guardada.to_string_lossy())
+            )))
+        }
+        Pedido::EntregarCriacao { resposta } => {
+            let criado = ajuste::interpretar_resposta(&resposta).map_err(|e| e.to_string())?;
+            let guardada = guardar_resposta("criacao", &criado)?;
+            Ok(para_a_pessoa(&format!(
+                "bora criar --resposta {}",
+                entre_aspas(&guardada.to_string_lossy())
+            )))
+        }
+    }
+}
+
+/// O rolê que o agente citou: um id do catálogo ou uma pasta (F-060 AC-5).
+/// De uma pasta, só o `role.toml` é aberto. O erro de um TOML mostra a linha
+/// com problema, e com outro nome de arquivo isso leria uma senha. Um link
+/// com o nome certo, que um projeto baixado pode trazer, daria no mesmo.
+fn role_do_agente(terminal: &mut Terminal, nome: &str) -> Result<Role, String> {
+    if let Some(id) = id_do_catalogo(Path::new(nome)) {
+        return do_catalogo(terminal, id);
+    }
+    if !Path::new(nome).is_absolute() {
+        return Err(format!(
+            "\"{nome}\" não é o id de um rolê do catálogo nem o caminho inteiro da pasta de um rolê, que começa com barra"
+        ));
+    }
+    let recusado = |erro: String| format!("o rolê de {nome} foi recusado: {erro}");
+    // O caminho real da pasta, porque a leitura recusa link em todo ele.
+    let pasta = Path::new(nome)
+        .canonicalize()
+        .map_err(|erro| recusado(erro.to_string()))?;
+    let lido = crate::arquivos::ler(
+        &pasta.join(role::NOME_DO_MANIFESTO),
+        role::LIMITE_DO_MANIFESTO as usize,
+    );
+    let texto = match lido {
+        Ok(Some((bytes, _))) => String::from_utf8(bytes)
+            .map_err(|_| recusado(format!("o {} não está em UTF-8", role::NOME_DO_MANIFESTO)))?,
+        Ok(None) => {
+            return Err(recusado(format!(
+                "não há um {} nessa pasta",
+                role::NOME_DO_MANIFESTO
+            )));
+        }
+        Err(erro) => return Err(recusado(erro.to_string())),
+    };
+    role::interpretar(&texto).map_err(|erro| recusado(erro.to_string()))
+}
+
+/// Guarda uma resposta já validada para a pessoa confirmar (F-060 AC-4). A
+/// mais nova do mesmo rolê fica no lugar da anterior.
+fn guardar_resposta(tipo: &str, role: &Role) -> Result<PathBuf, String> {
+    // O caminho real: a `arquivos` recusa link, e o /home pode ser um.
+    let casa = pasta_pessoal()?
+        .canonicalize()
+        .map_err(|erro| format!("não achei a pasta pessoal: {erro}"))?;
+    let caminho = casa.join(format!(
+        ".local/state/bora/respostas/{tipo}-{}.toml",
+        role.manifesto().id
+    ));
+    let texto = role::em_toml(role.manifesto());
+    crate::arquivos::escrever(&caminho, texto.as_bytes(), 0o600, None)
+        .map_err(|erro| format!("não consegui guardar a resposta: {erro}"))?;
+    Ok(caminho)
+}
+
+fn para_a_pessoa(comando: &str) -> String {
+    format!(
+        "O rolê foi aceito e está guardado. Nada foi gravado na pasta da pessoa nem aplicado.\n\
+         Peça à pessoa que rode este comando no terminal, na pasta onde quer o rolê, para ler a mudança e confirmar:\n\n  {comando}\n\n\
+         Não rode o comando por ela."
+    )
+}
+
+/// O texto como um argumento do shell. Entre aspas simples só a própria
+/// aspa simples tem significado.
+fn entre_aspas(texto: &str) -> String {
+    let simples = |letra: char| letra.is_ascii_alphanumeric() || "/._-".contains(letra);
+    if !texto.is_empty() && texto.chars().all(simples) {
+        return texto.to_string();
+    }
+    format!("'{}'", texto.replace('\'', "'\\''"))
+}
+
+const NADA_MUDA: &str = "A resposta não muda nada no rolê. Não há o que gravar.";
+
+/// Põe a marca de adaptado no rolê da resposta e confere se ele serve no
+/// lugar do original (F-053). `None` quando não há o que gravar.
+fn marcar_e_conferir(
+    original: &Role,
+    ajustado: Role,
+    maquina: &Maquina,
+) -> Result<Option<Role>, String> {
+    // Sem mudança nenhuma ainda há o que gravar quando o original não serve
+    // aqui: a marca de adaptado, que é o que deixa aplicar (D-062).
+    if !ajuste::muda_o_role(original, &ajustado)
+        && role::conferir_maquina(original, maquina).is_empty()
+    {
+        return Ok(None);
+    }
+    let ajustado = ajuste::marcar_ajuste(original, ajustado, maquina);
+    let problemas = ajuste::conferir_ajuste(original, &ajustado, maquina);
+    if problemas.is_empty() {
+        return Ok(Some(ajustado));
+    }
+    let lista: Vec<String> = problemas.iter().map(|p| format!("\n  - {p}")).collect();
+    Err(format!("o rolê ajustado não serve:{}", lista.concat()))
+}
+
+/// Confere o rolê da resposta, mostra a diferença para o rolê original e,
+/// com a confirmação, grava o rolê ajustado (F-051, F-053, D-025). Não
+/// aplica nada. `o_que_fazer` acompanha uma recusa.
+fn ajustar(
+    terminal: &mut Terminal,
+    original: &Role,
+    ajustado: Role,
+    o_que_fazer: &str,
+) -> io::Result<u8> {
     let maquina = match a_maquina() {
         Ok((maquina, _)) => maquina,
         Err(erro) => {
@@ -1241,27 +1630,17 @@ fn ajustar(terminal: &mut Terminal, original: &Role, arquivo: &Path) -> io::Resu
             return Ok(FALHOU);
         }
     };
-    // Sem mudança nenhuma ainda há o que gravar quando o original não serve
-    // aqui: a marca de adaptado, que é o que deixa aplicar (D-062).
-    if !ajuste::muda_o_role(original, &ajustado)
-        && role::conferir_maquina(original, &maquina).is_empty()
-    {
-        writeln!(
-            terminal.saida,
-            "A resposta não muda nada no rolê. Não há o que gravar."
-        )?;
-        return Ok(0);
-    }
-    let ajustado = ajuste::marcar_ajuste(original, ajustado, &maquina);
-    let problemas = ajuste::conferir_ajuste(original, &ajustado, &maquina);
-    if !problemas.is_empty() {
-        let lista: Vec<String> = problemas.iter().map(|p| format!("\n  - {p}")).collect();
-        recusar_a_resposta(
-            terminal,
-            &format!("o rolê ajustado não serve:{}", lista.concat()),
-        );
-        return Ok(FALHOU);
-    }
+    let ajustado = match marcar_e_conferir(original, ajustado, &maquina) {
+        Ok(Some(ajustado)) => ajustado,
+        Ok(None) => {
+            writeln!(terminal.saida, "{NADA_MUDA}")?;
+            return Ok(0);
+        }
+        Err(motivo) => {
+            recusar_a_resposta(terminal, &motivo, o_que_fazer);
+            return Ok(FALHOU);
+        }
+    };
     let diferenca = ajuste::diferenca(original, &ajustado);
     writeln!(
         terminal.saida,
@@ -1276,12 +1655,10 @@ fn ajustar(terminal: &mut Terminal, original: &Role, arquivo: &Path) -> io::Resu
     )
 }
 
-/// Valida a resposta do modelo, mostra o rolê novo inteiro e, com a
+/// Mostra inteiro o rolê novo que veio na resposta do modelo e, com a
 /// confirmação, grava (F-054). Não aplica nada.
-fn criar(terminal: &mut Terminal, arquivo: &Path) -> io::Result<u8> {
-    let Some(role) = ler_a_resposta(terminal, arquivo).map(ajuste::marcar_criacao) else {
-        return Ok(FALHOU);
-    };
+fn criar(terminal: &mut Terminal, criado: Role) -> io::Result<u8> {
+    let role = ajuste::marcar_criacao(criado);
     writeln!(
         terminal.saida,
         "O rolê que a IA escreveu:\n\n{}",
@@ -1648,12 +2025,17 @@ Comandos:
   aplicar <rolê>        aplica o rolê, depois de mostrar o que muda
   conferir <rolê>       confere, passo a passo, se o rolê está aplicado
   desfazer              desfaz a aplicação de rolê mais recente
-  ajustar <rolê> [--resposta <arquivo>]
+  ajustar <rolê> [--resposta <arquivo> | --agente <nome>]
                         mostra o prompt que pede a uma IA para adaptar o
                         rolê a esta máquina; --resposta lê o que ela
-                        respondeu, mostra a diferença e grava o rolê ajustado
-  criar <pedido> | --resposta <arquivo>
+                        respondeu, mostra a diferença e grava o rolê ajustado;
+                        --agente faz tudo com um agente de IA deste
+                        computador, numa caixa de areia
+  criar <pedido> [--agente <nome>] | --resposta <arquivo>
                         o mesmo para um rolê novo, como: criar editar vídeo
+  mcp [--configurar <nome>]
+                        o servidor MCP, que o agente de IA abre sozinho;
+                        --configurar mostra como ligá-lo a um agente
   promover <pasta>      declara validado nesta distro um rolê feito com uma
                         IA, depois que ele rodou bem aqui, com o seu nome
                         como responsável
@@ -1673,12 +2055,16 @@ Um <rolê> é o id de um rolê do catálogo, como pronto-para-estudar, ou uma
 pasta com um role.toml, escrita com barra: ./meu-role. O bora baixa o
 catálogo com o curl e confere a soma de cada rolê antes de usá-lo.
 
+Os agentes de IA são {agentes}.
+O claude-desktop só funciona pelo MCP.
+
 Aplicar, desfazer e atualizar mudam o sistema: rode com sudo. Aplicar e
 desfazer mostram o que vai mudar e pedem confirmação; --sim responde que
 sim sem perguntar.
 
 O roteiro e o painel do projeto estão em {SITE}
-"
+",
+        agentes = agente::nomes()
     )
 }
 
@@ -2286,14 +2672,14 @@ desfazer = ["true"]
             pedir(&["ajustar", "x"]),
             Ok(Comando::Ajustar {
                 caminho: PathBuf::from("x"),
-                resposta: None,
+                modo: ModoDeAjustar::Prompt,
             })
         );
         assert_eq!(
             pedir(&["ajustar", "x", "--resposta", "r.txt"]),
             Ok(Comando::Ajustar {
                 caminho: PathBuf::from("x"),
-                resposta: Some(PathBuf::from("r.txt")),
+                modo: ModoDeAjustar::Resposta(PathBuf::from("r.txt")),
             })
         );
         assert_eq!(
@@ -2308,8 +2694,38 @@ desfazer = ["true"]
                 "r.txt"
             ))))
         );
+        // F-061: o agente vale em qualquer posição, como o --sim.
+        for args in [
+            &["ajustar", "x", "--agente", "pi"][..],
+            &["ajustar", "--agente", "pi", "x"],
+        ] {
+            assert_eq!(
+                pedir(args),
+                Ok(Comando::Ajustar {
+                    caminho: PathBuf::from("x"),
+                    modo: ModoDeAjustar::Agente("pi".to_string()),
+                })
+            );
+        }
+        assert_eq!(
+            pedir(&["criar", "editar", "vídeo", "--agente", "pi"]),
+            Ok(Comando::Criar(ModoDeCriar::Agente {
+                pedido: "editar vídeo".to_string(),
+                agente: "pi".to_string(),
+            }))
+        );
+        assert_eq!(pedir(&["mcp"]), Ok(Comando::Mcp { configurar: None }));
+        assert_eq!(
+            pedir(&["mcp", "--configurar", "pi"]),
+            Ok(Comando::Mcp {
+                configurar: Some("pi".to_string())
+            })
+        );
         for falta in [
             &["ajustar"][..],
+            &["ajustar", "x", "--agente"],
+            &["criar", "--agente", "pi"],
+            &["mcp", "--configurar"],
             &["ajustar", "x", "--resposta"],
             &["criar"],
             &["criar", " "],
@@ -2327,12 +2743,24 @@ desfazer = ["true"]
             &["criar", "--sim"],
             &["criar", "vídeo", "--resposta", "r"],
             &["criar", "--resposta", "r", "--sim"],
+            &["ajustar", "x", "--agente", "pi", "--sim"],
+            &["ajustar", "x", "--agente", "pi", "--resposta", "r"],
+            &["criar", "--resposta", "r", "--agente", "pi"],
+            &["mcp", "pi"],
         ] {
             assert!(
                 matches!(pedir(sobra), Err(ErroDeUso::ArgumentoSobrando { .. })),
                 "{sobra:?}"
             );
         }
+    }
+
+    // F-060 AC-8: o comando que a pessoa copia não quebra nem roda outra coisa.
+    #[test]
+    fn f061_o_comando_devolvido_protege_o_caminho() {
+        assert_eq!(entre_aspas("/home/ana/meu-role"), "/home/ana/meu-role");
+        assert_eq!(entre_aspas("/a b; rm $x"), "'/a b; rm $x'");
+        assert_eq!(entre_aspas("/d'ana"), r"'/d'\''ana'");
     }
 
     #[test]

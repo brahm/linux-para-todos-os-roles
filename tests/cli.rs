@@ -8,6 +8,7 @@
 //! A lógica de cada parte é testada dentro do módulo dela, em `src/`.
 
 use std::io::Write;
+use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
 /// Roda o binário que o Cargo acabou de compilar para estes testes.
@@ -22,9 +23,14 @@ fn bora_com_entrada(args: &[&str], entrada: &str) -> Output {
 
 /// Roda o binário com a pasta dada como a pasta atual.
 fn bora_na_pasta(pasta: &std::path::Path, args: &[&str], entrada: &str) -> Output {
-    let mut filho = Command::new(env!("CARGO_BIN_EXE_bora"))
-        .args(args)
-        .current_dir(pasta)
+    let mut comando = Command::new(env!("CARGO_BIN_EXE_bora"));
+    comando.args(args).current_dir(pasta);
+    rodar_com_entrada(comando, entrada)
+}
+
+/// Roda o comando com o texto na entrada e espera o fim.
+fn rodar_com_entrada(mut comando: Command, entrada: &str) -> Output {
+    let mut filho = comando
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -640,4 +646,253 @@ fn f053_a_pasta_criada_durante_a_pergunta_nao_recebe_o_role() {
     assert_eq!(resultado.status.code(), Some(1));
     assert!(erro(&resultado).contains("não consegui gravar"));
     assert!(!pasta.0.join("so-comandos/role.toml").exists());
+}
+
+/// Roda o binário como uma pessoa comum, com a pasta dada como a pasta
+/// pessoal e a atual. O MCP e os agentes recusam o root, e estes testes
+/// também rodam como root num contêiner: aí a conta é a `nobody`.
+fn bora_da_pessoa(casa: &Path, args: &[&str], entrada: &str) -> Output {
+    use std::os::unix::process::CommandExt;
+    let mut comando = Command::new(env!("CARGO_BIN_EXE_bora"));
+    let caminhos = std::env::var("PATH").unwrap_or_default();
+    comando
+        .args(args)
+        .current_dir(casa)
+        .env("HOME", casa)
+        .env("PATH", format!("{}/.local/bin:{caminhos}", casa.display()));
+    if e_root() {
+        const NINGUEM: u32 = 65534;
+        let dono = format!("{NINGUEM}:{NINGUEM}");
+        let trocou = Command::new("chown").args(["-R", &dono]).arg(casa).status();
+        assert!(trocou.unwrap().success());
+        comando.uid(NINGUEM).gid(NINGUEM);
+    }
+    rodar_com_entrada(comando, entrada)
+}
+
+fn e_root() -> bool {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata("/proc/self").unwrap().uid() == 0
+}
+
+/// Uma chamada de ferramenta do MCP, numa linha.
+fn chamada(id: u32, nome: &str, argumentos: serde_json::Value) -> String {
+    let mensagem = serde_json::json!({
+        "jsonrpc": "2.0", "id": id, "method": "tools/call",
+        "params": { "name": nome, "arguments": argumentos },
+    });
+    format!("{mensagem}\n")
+}
+
+/// Os textos e as falhas de cada resposta do servidor, na ordem.
+fn respostas_do_mcp(resultado: &Output) -> Vec<(String, bool)> {
+    saida(resultado)
+        .lines()
+        .map(|linha| {
+            let linha: serde_json::Value = serde_json::from_str(linha).expect(linha);
+            let resultado = &linha["result"];
+            (
+                resultado["content"][0]["text"]
+                    .as_str()
+                    .unwrap()
+                    .to_string(),
+                resultado["isError"].as_bool().unwrap(),
+            )
+        })
+        .collect()
+}
+
+// F-060 AC-2, AC-4, AC-6, AC-7 e AC-8: o ajuste inteiro pelo MCP. O agente pede
+// o prompt, entrega errado, corrige, e a pessoa roda o comando devolvido.
+#[test]
+fn f061_o_ajuste_pelo_mcp_termina_com_a_pessoa() {
+    let pasta = Pasta::nova("mcp");
+    let role = fixture("so-comandos");
+    let entregar = |resposta: &str| serde_json::json!({ "role": role, "resposta": resposta });
+    let entrada = [
+        chamada(1, "pedir_ajuste", serde_json::json!({ "role": role })),
+        chamada(2, "entregar_ajuste", entregar("Não sei fazer.")),
+        chamada(3, "entregar_ajuste", entregar(&resposta_ajustada())),
+        chamada(
+            4,
+            "pedir_criacao",
+            serde_json::json!({ "pedido": "editar vídeo" }),
+        ),
+        chamada(
+            5,
+            "entregar_criacao",
+            serde_json::json!({ "resposta": resposta_ajustada() }),
+        ),
+    ]
+    .concat();
+    let resultado = bora_da_pessoa(&pasta.0, &["mcp"], &entrada);
+    assert_eq!(resultado.status.code(), Some(0), "{}", erro(&resultado));
+    let respostas = respostas_do_mcp(&resultado);
+    assert_eq!(respostas.len(), 5);
+
+    let prompt = saida(&bora_da_pessoa(&pasta.0, &["ajustar", &role], ""));
+    // O disco livre muda entre as duas leituras, e o resto é igual.
+    let sem_disco = |texto: &str| -> Vec<String> {
+        texto
+            .lines()
+            .filter(|linha| !linha.contains("livre"))
+            .map(str::to_string)
+            .collect()
+    };
+    let (instrucao, do_mcp) = respostas[0].0.split_once("\n\n").unwrap();
+    assert!(instrucao.contains("entregar_ajuste"), "{instrucao}");
+    assert_eq!(sem_disco(do_mcp), sem_disco(&prompt));
+    assert!(respostas[1].1 && respostas[1].0.contains("não achei um bloco"));
+    assert!(respostas[3].0.contains("editar vídeo"));
+
+    let respostas_guardadas = pasta.0.join(".local/state/bora/respostas");
+    for (i, arquivo, comando) in [
+        (
+            2,
+            "ajuste-so-comandos.toml",
+            format!("bora ajustar {role} --resposta"),
+        ),
+        (
+            4,
+            "criacao-so-comandos.toml",
+            "bora criar --resposta".to_string(),
+        ),
+    ] {
+        use std::os::unix::fs::PermissionsExt;
+        let guardada = respostas_guardadas.join(arquivo);
+        let (texto, falhou) = &respostas[i];
+        assert!(!falhou, "{texto}");
+        assert!(
+            texto.contains(&format!("{comando} {}\n", guardada.display())),
+            "{texto}"
+        );
+        let modo = std::fs::metadata(&guardada).unwrap().permissions().mode();
+        assert_eq!(modo & 0o777, 0o600);
+    }
+    assert!(!pasta.0.join("so-comandos").exists());
+
+    let guardada = respostas_guardadas.join("ajuste-so-comandos.toml");
+    let args = ["ajustar", &role, "--resposta", guardada.to_str().unwrap()];
+    let resultado = bora_da_pessoa(&pasta.0, &args, "s\n");
+    assert!(saida(&resultado).contains("+ descricao = \"Um passo da IA\""));
+    assert!(pasta.0.join("so-comandos/role.toml").exists());
+}
+
+// F-060 AC-5: a mensagem de erro de um TOML mostra a linha com problema, e o
+// agente não pode usar isso para ler outro arquivo.
+#[test]
+fn f060_o_mcp_so_abre_o_role_toml() {
+    let pasta = Pasta::nova("mcp-arquivos");
+    let segredo = pasta.0.join("credenciais");
+    std::fs::write(&segredo, "chave = segredo-da-pessoa\n").unwrap();
+    // Um projeto baixado pode trazer um link com o nome certo.
+    let projeto = pasta.0.join("projeto");
+    std::fs::create_dir(&projeto).unwrap();
+    std::os::unix::fs::symlink(&segredo, projeto.join("role.toml")).unwrap();
+    let pedidos = [
+        segredo.to_str().unwrap(),
+        projeto.to_str().unwrap(),
+        "./credenciais",
+        "../x",
+    ];
+    let entrada: String = pedidos
+        .iter()
+        .enumerate()
+        .map(|(i, role)| {
+            chamada(
+                i as u32,
+                "pedir_ajuste",
+                serde_json::json!({ "role": role }),
+            )
+        })
+        .collect();
+    let resultado = bora_da_pessoa(&pasta.0, &["mcp"], &entrada);
+    let respostas = respostas_do_mcp(&resultado);
+    assert_eq!(respostas.len(), pedidos.len());
+    for (texto, falhou) in respostas {
+        assert!(falhou);
+        assert!(!texto.contains("segredo-da-pessoa"), "{texto}");
+    }
+}
+
+// F-060 AC-3: uma mensagem sem fim não toma a memória da máquina.
+#[test]
+fn f060_o_mcp_para_numa_linha_grande_demais() {
+    let pasta = Pasta::nova("mcp-grande");
+    let resultado = bora_da_pessoa(&pasta.0, &["mcp"], &"x".repeat(17 * 1024 * 1024));
+    assert_eq!(resultado.status.code(), Some(1));
+    assert!(erro(&resultado).contains("16 MiB"));
+    assert_eq!(saida(&resultado), "");
+}
+
+/// Uma pasta pessoal com um Claude Code de mentira, que responde com o
+/// texto dado.
+fn casa_com_agente(nome: &str, resposta: &str) -> Pasta {
+    use std::os::unix::fs::PermissionsExt;
+    let pasta = Pasta::nova(nome);
+    let programas = pasta.0.join(".local/bin");
+    std::fs::create_dir_all(&programas).unwrap();
+    let agente = programas.join("claude");
+    std::fs::write(
+        &agente,
+        format!("#!/bin/sh\ncat >/dev/null\ncat <<'FIM'\n{resposta}\nFIM\n"),
+    )
+    .unwrap();
+    std::fs::set_permissions(&agente, std::fs::Permissions::from_mode(0o755)).unwrap();
+    pasta
+}
+
+// F-060 AC-9: com --agente, a resposta segue o caminho do --resposta, com a
+// diferença e a confirmação. Precisa do bubblewrap.
+#[test]
+fn f061_o_agente_responde_e_a_pessoa_confirma() {
+    let role = fixture("so-comandos");
+    let args = ["ajustar", role.as_str(), "--agente", "claude-code"];
+    let pasta = casa_com_agente("agente", &resposta_ajustada());
+    let gravado = pasta.0.join("so-comandos/role.toml");
+    let resultado = bora_da_pessoa(&pasta.0, &args, "\n");
+    assert_eq!(resultado.status.code(), Some(0), "{}", erro(&resultado));
+    assert!(saida(&resultado).contains("+ descricao = \"Um passo da IA\""));
+    assert!(!gravado.exists());
+    bora_da_pessoa(&pasta.0, &args, "s\n");
+    assert!(gravado.exists());
+
+    let pasta = casa_com_agente("agente-criar", &resposta_ajustada());
+    let criar = ["criar", "um", "rolê", "--agente", "claude-code"];
+    let resultado = bora_da_pessoa(&pasta.0, &criar, "s\n");
+    assert_eq!(resultado.status.code(), Some(0), "{}", erro(&resultado));
+    assert!(pasta.0.join("so-comandos/role.toml").exists());
+
+    // Sem um rolê na resposta, a pessoa lê o que o agente disse.
+    let pasta = casa_com_agente("agente-recusa", "Não há um jeito honesto.");
+    let resultado = bora_da_pessoa(&pasta.0, &args, "s\n");
+    assert_eq!(resultado.status.code(), Some(1));
+    assert!(saida(&resultado).contains("Não há um jeito honesto."));
+    assert!(erro(&resultado).contains("Rode o comando de novo"));
+}
+
+// F-060 AC-10 e AC-11: a configuração leva o caminho deste bora.
+#[test]
+fn f062_mostra_como_ligar_o_agente() {
+    let resultado = bora(&["mcp", "--configurar", "claude-code"]);
+    assert_eq!(resultado.status.code(), Some(0));
+    assert!(saida(&resultado).contains(&format!("-- {} mcp", env!("CARGO_BIN_EXE_bora"))));
+    let resultado = bora(&["mcp", "--configurar", "outro"]);
+    assert_eq!(resultado.status.code(), Some(2));
+    assert!(erro(&resultado).contains("claude-code, claude-desktop, chatgpt"));
+}
+
+// F-060 AC-17: como root, o MCP e o agente recusam. Só um teste que roda como
+// root consegue conferir.
+#[test]
+fn f063_o_root_e_recusado() {
+    if !e_root() {
+        return;
+    }
+    let role = fixture("so-comandos");
+    for args in [&["mcp"][..], &["ajustar", &role, "--agente", "claude-code"]] {
+        let resultado = bora(args);
+        assert_eq!(resultado.status.code(), Some(1));
+        assert!(erro(&resultado).contains("não roda como root"));
+    }
 }

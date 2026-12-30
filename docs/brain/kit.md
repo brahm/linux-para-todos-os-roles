@@ -3,7 +3,7 @@
 > Desde o kit 2.0.3, o `scripts/update-kit.py` junta em três vias (o modelo da versão do projeto, o projeto e o modelo novo) e marca os conflitos. Ao resolver um conflito, guarde os ajustes listados aqui.
 
 Tags: kit, project-kit, atualização, update-kit, update-from-template, merge
-Updated: 2026-12-13
+Updated: 2026-12-30
 
 ## What we know
 
@@ -26,6 +26,8 @@ Updated: 2026-12-13
     Actions (`integration_id` 15368), para outro app ou token não poder
     mandar um status verde com o mesmo nome, e nada de `ci_review_on`
     (D-030);
+  - no `scripts/security.py`, o id de commit de 7 a 64 letras, porque este
+    repositório é SHA-256 (B-029);
   - as permissões mais estreitas do `.claude/settings.json`;
   - o `open-code-review` e o `close-task-set` pedindo a revisão de toda
     mudança (D-030), e o parágrafo do `ci_review` em `false` no

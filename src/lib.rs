@@ -7,14 +7,17 @@
 //! abrir um terminal.
 //!
 //! As partes e as fronteiras entre elas estão em `docs/architecture.md`.
-//! Hoje existem nove: [`cli`] e [`menus`], as únicas que leem argumentos e
+//! Hoje existem onze: [`cli`] e [`menus`], as únicas que leem argumentos e
 //! escrevem na tela; [`inventario`], que olha a máquina; [`role`], o formato
 //! e a validação do rolê; [`catalogo`], que baixa a lista e os rolês do
 //! repositório oficial; [`executor`], que aplica, confere e desfaz;
 //! [`arquivos`], a escrita em disco que recusa links simbólicos;
-//! [`ajuste`], que monta o prompt para uma IA e valida a resposta; e
-//! [`atualizacao`], que troca o próprio `bora` pela versão nova.
+//! [`ajuste`], que monta o prompt para uma IA e valida a resposta; [`mcp`],
+//! o protocolo do servidor que um agente de IA usa; [`agente`], que roda um
+//! agente numa caixa de areia; e [`atualizacao`], que troca o próprio `bora`
+//! pela versão nova.
 
+pub mod agente;
 pub mod ajuste;
 pub mod arquivos;
 pub mod atualizacao;
@@ -22,5 +25,6 @@ pub mod catalogo;
 pub mod cli;
 pub mod executor;
 pub mod inventario;
+pub mod mcp;
 pub mod menus;
 pub mod role;

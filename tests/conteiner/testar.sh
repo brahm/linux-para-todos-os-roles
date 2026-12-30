@@ -57,6 +57,15 @@ for gravado in "$pasta/conteiner" "$pasta/conteiner/role.toml"; do
 done
 rm -r "$pasta"
 
+echo "== Como root, o servidor MCP e o agente recusam (F-060 AC-17)"
+for pedido in "mcp" "criar algo --agente claude-code"; do
+    # shellcheck disable=SC2086  # as palavras são os argumentos
+    if "$bora" $pedido </dev/null >/tmp/root.txt 2>&1; then
+        falhar "o bora $pedido rodou como root"
+    fi
+    grep -q "não roda como root" /tmp/root.txt || falhar "a recusa do bora $pedido não diz o motivo"
+done
+
 # A imagem do Arch vem sem a base de pacotes sincronizada, e no Arch só se
 # sincroniza junto com a atualização inteira. Uma máquina de verdade já
 # tem a base.

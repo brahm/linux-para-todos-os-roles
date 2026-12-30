@@ -41,6 +41,14 @@ jobs:
         run: cargo fmt --all --check
       - name: Clippy
         run: cargo clippy --all-targets --locked -- --deny warnings
+      # Os testes da caixa de areia dos agentes (F-063) usam o bubblewrap. Os
+      # comandos do AppArmor são os que o bora manda rodar no Ubuntu.
+      - name: Bubblewrap, com o perfil do AppArmor
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap apparmor-profiles
+          sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/
+          sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
       - name: Testes
         run: cargo test --locked
       - name: Documentação do código

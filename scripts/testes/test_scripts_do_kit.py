@@ -13,14 +13,18 @@ numa atualização.
 
 O `review.py` e o `update-kit.py` calculavam o id de um arquivo com o
 SHA-1 à mão, e este repositório usa o SHA-256: o id nunca batia com o do
-git (B-023). Os testes de `IdsDoGit` conferem o id contra o próprio git,
+git (B-023). O `security.py` tinha o mesmo problema com o id de commit
+(B-029). Os testes de `IdsDoGit` conferem o id contra o próprio git,
 num repositório SHA-256 de verdade.
 
 Cada teste roda o script numa cópia de `docs/` e `scripts/`, para não
 mexer nos registros do repositório.
 """
 
+import contextlib
 import importlib.util
+import io
+import json
 import pathlib
 import re
 import shutil
@@ -185,6 +189,28 @@ class IdsDoGit(unittest.TestCase):
             raiz = self.repositorio(pasta)
             kit = carregar('update_kit_b023', 'update-kit.py', raiz)
             self.assertEqual(kit.blob(raiz / 'texto.md'), self.id_no_git(raiz, 'texto.md'))
+
+
+class IdsDeCommit(unittest.TestCase):
+    """B-029: o registro da auditoria aceita o id de commit de um repositório SHA-256."""
+
+    def test_record_grava_o_commit_de_64_letras(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            raiz = copia(pasta)
+            seguranca = carregar('security_b029', 'security.py', raiz)
+            seguranca.HERE = raiz / 'docs' / 'security'
+            # Os validadores da skill cobram uma auditoria inteira, que não é o assunto.
+            seguranca.validators = lambda _: 'yes'
+            commit = '0123456789abcdef' * 4
+            saida = pathlib.Path(pasta) / 'auditoria'
+            saida.mkdir()
+            meta = {'run_status': 'complete', 'source_ref': {'commit': commit}}
+            for nome, dados in (('run-metadata', meta), ('coverage-ledger', []), ('findings', [])):
+                (saida / f'{nome}.json').write_text(json.dumps(dados), encoding='utf-8')
+            with contextlib.redirect_stdout(io.StringIO()):
+                seguranca.record(saida, 'asked', None, None, '2026-12-30')
+            registro = (raiz / 'docs' / 'security' / 'audits.tsv').read_text(encoding='utf-8')
+            self.assertIn(commit[:12], registro)
 
 
 class Registros(unittest.TestCase):
