@@ -1,9 +1,9 @@
 # Ajuste com IA
 
-> O `bora ajustar` e o `bora criar` mostram um prompt para a pessoa levar a um chat; com `--resposta`, validam o que a IA escreveu, mostram a mudança e gravam o rolê numa pasta, sem aplicar.
+> O `bora ajustar` e o `bora criar` mostram um prompt para a pessoa levar a um chat; com `--resposta`, `--agente` ou o servidor MCP, validam o que a IA escreveu, mostram a mudança e gravam o rolê numa pasta, sem aplicar.
 
-Tags: ajuste, IA, prompt, resposta, criar, diferença
-Updated: 2026-12-24
+Tags: ajuste, IA, prompt, resposta, criar, diferença, MCP, agente, caixa de areia, bubblewrap
+Updated: 2026-12-30
 
 ## What we know
 
@@ -28,7 +28,22 @@ Updated: 2026-12-24
 - O `bora promover` compara a `Role::soma` do arquivo com a do registro.
   Mudar o texto que o `em_toml` escreve muda a soma, e um rolê aplicado por
   um `bora` antigo precisa ser aplicado de novo para ser promovido.
-- A P6 (o MCP) pode usar as mesmas funções: elas recebem e devolvem dados.
+- O MCP tem duas eras: com `initialize`, até a 2025-11-25, e sem sessão, a
+  partir da 2026-07-28. O `src/mcp.rs` fala as duas, porque em 2026-12 os
+  agentes ainda usam a primeira. A especificação é a
+  [F-060](../specs/F-060-mcp-e-agentes.md).
+- Uma ferramenta do MCP nunca abre um arquivo que não se chame `role.toml`:
+  o erro do TOML mostra a linha com problema, e serviria para ler senhas.
+- As opções de cada agente estão na tabela `AGENTES` de `src/agente.rs`, e
+  as versões conferidas em [F-062](../specs/F-062-agentes.md). O Codex roda
+  sem o `config.toml` da pessoa, que ligaria os servidores MCP dela. O
+  Hermes não aceita uma lista de ferramentas vazia, e recebe um grupo que
+  não tem nenhuma.
+- O agente da caixa trabalha numa cópia do login. O serviço troca o login
+  quando o renova, então a cópia nova precisa voltar para o arquivo da
+  pessoa, ou ela teria de entrar na conta de novo.
+- Os testes da caixa precisam do bubblewrap. No Ubuntu, ele só roda sem
+  root com o perfil `bwrap-userns-restrict` do pacote `apparmor-profiles`.
 
 ## Why it is so
 

@@ -4,19 +4,19 @@ Como o Linux para todos os rolês é construído, para quem vai mexer nele.
 Esta página é o documento próprio do diagrama de arquitetura (D-016): ela
 é atualizada na mesma mudança que cria, divide ou junta uma parte.
 
-Estado em 2026-12-23: o `bora` tem nove partes construídas, `cli`,
+Estado em 2026-12-30: o `bora` tem onze partes, todas construídas: `cli`,
 `menus`, `inventario`, `role`, `catalogo`, `executor`, `arquivos`,
-`atualizacao` e `ajuste`. Falta o `mcp`, da P6 do [roteiro](roadmap.md).
+`atualizacao`, `ajuste`, `mcp` e `agente`.
 
 ## O diagrama
 
-As caixas de borda cheia existem hoje. As de borda tracejada estão
-planejadas.
+Todas as caixas existem hoje.
 
 ```mermaid
 flowchart TB
     pessoa(["Pessoa no terminal"])
-    agente(["Agente de IA local"])
+    agenteia(["Agente de IA local, aberto pela pessoa"])
+    isolado(["Agente de IA na caixa de areia"])
     chat(["Chat de IA, copiar e colar"])
     oficial[("Repositório oficial de rolês")]
     versoes[("Versões publicadas do bora")]
@@ -30,7 +30,8 @@ flowchart TB
         catalogo["catalogo: baixa e confere"]
         role["role: formato e validação do rolê"]
         ajuste["ajuste: prompt e resposta da IA"]
-        mcp["mcp: servidor MCP local"]
+        mcp["mcp: o protocolo do servidor MCP"]
+        agente["agente: chama um agente na caixa de areia"]
         executor["executor: aplicar, conferir e desfazer"]
         arquivos["arquivos: escrita que recusa links simbólicos"]
         atualizacao["atualizacao: verifica e instala a versão nova"]
@@ -52,8 +53,12 @@ flowchart TB
     role -->|"rolê validado"| executor
     role -->|"rolê ainda não validado"| ajuste
     inventario -->|"resumo sem dados sensíveis"| ajuste
-    ajuste --> mcp
-    mcp <--> agente
+    cli <-->|"mensagens do MCP"| mcp
+    agenteia <-->|"prompt e resposta, pelo bora mcp"| cli
+    cli -->|"prompt"| agente
+    agente -->|"texto da resposta"| cli
+    agente <-->|"bubblewrap"| isolado
+    agente -->|"login renovado"| arquivos
     ajuste <-->|"prompt e arquivo de resposta"| chat
     cli --> ajuste
     ajuste -->|"rolê ajustado"| cli
@@ -62,9 +67,6 @@ flowchart TB
     executor --> maquina
     arquivos --> maquina
     inventario -.->|"só leitura"| maquina
-
-    classDef planejada stroke-dasharray: 5 5
-    class mcp planejada
 ```
 
 ## As partes
@@ -83,7 +85,8 @@ vale para o código da parte; os testes podem usar o que precisarem.
 | `catalogo` | Baixa a lista de rolês e o rolê pedido do repositório oficial pelo `curl` (D-045, D-046), e a versão nova do `bora` para a `atualizacao`, e confere a integridade | `role` | P2, construída a parte dos rolês |
 | `atualizacao` | Verifica se existe versão nova do `bora` e, a pedido, troca o binário por ela, depois de conferir a soma de verificação e a atestação de origem (D-033, D-036, D-038) | `catalogo`, `arquivos` | P2, construída ([F-025 e F-026](specs/F-025-atualizacao.md)) |
 | `ajuste` | Monta o prompt do ajuste e o da criação de um rolê, lê a resposta do modelo, valida e calcula a diferença, que o `cli` mostra | `role`, `inventario` | P5, construída ([F-050 a F-054](specs/F-050-ajuste-com-ia.md)) |
-| `mcp` | Servidor MCP local, que leva o prompt ao agente e traz a resposta | `ajuste` | P6 |
+| `mcp` | O protocolo do servidor MCP: lê uma mensagem do agente, diz ao `cli` que ferramenta foi pedida e escreve a resposta | nenhuma | P6, construída ([F-060](specs/F-060-mcp-e-agentes.md)) |
+| `agente` | Os agentes de IA conhecidos: como ligar cada um ao servidor MCP, e como rodar um numa caixa de areia com o prompt e trazer a resposta (D-066, D-068) | `role`, `arquivos` | P6, construída ([F-061 a F-063](specs/F-060-mcp-e-agentes.md)) |
 
 Fora do binário:
 
@@ -121,7 +124,10 @@ precise quebrar uma delas é uma decisão do Brahm.
    (D-047).
 6. A resposta de um modelo de IA é dado não confiável. Só `ajuste` a lê,
    e um rolê ajustado nunca é executado sem a diferença mostrada e a
-   confirmação da pessoa (D-025).
+   confirmação da pessoa (D-025). O `bora` só roda um agente de IA pela
+   parte `agente`, numa caixa de areia, com as ferramentas de terminal e
+   de arquivos dele desligadas, e nunca como root (D-068). Nenhuma
+   ferramenta do MCP aplica, desfaz ou promove um rolê (D-067).
 7. Não existe interface gráfica (D-013). Nenhuma parte pode supor que
    existe uma janela, e nenhuma pode impedir que um dia exista: é por
    isso que as partes devolvem dados em vez de escrever na tela.
@@ -138,8 +144,8 @@ precise quebrar uma delas é uma decisão do Brahm.
    para aquela máquina.
 5. Se foi, a pessoa revisa nos `menus` o que vai mudar e confirma, e o
    `executor` aplica. Depois ela pode conferir e desfazer.
-6. Se não foi, o `ajuste` monta o prompt. A resposta chega pelo `mcp` ou
-   por um arquivo salvo à mão, é validada e vira um rolê ajustado. A
+6. Se não foi, o `ajuste` monta o prompt. A resposta chega pelo `mcp`,
+   pelo `agente` ou por um arquivo salvo à mão, é validada e vira um rolê ajustado. A
    pessoa vê a diferença para o original e confirma, e o `cli` grava o
    rolê numa pasta (D-061). Aplicar essa pasta segue o passo 5, com o
    plano e outra confirmação antes de o `executor` rodar qualquer coisa.
@@ -150,7 +156,7 @@ troca o binário depois de a soma de verificação e a atestação de origem
 conferirem. O script de instalação faz a mesma conferência na primeira
 vez, quando ainda não existe um `bora` na máquina.
 
-Hoje existem os passos 1 a 6, menos o `mcp`. O rolê vem do catálogo, ou de uma pasta
+Hoje existem os passos 1 a 6. O rolê vem do catálogo, ou de uma pasta
 quando o argumento tem barra. O passo 2 lê o inventário básico: a distro, a
 arquitetura, o kernel, a memória e o disco livre. O `bora inventario` lê
 o inventário completo e pode gravá-lo num arquivo; o `ajuste` põe no

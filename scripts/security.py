@@ -169,7 +169,7 @@ def record(out, moment, scope, report, today):
         for fp in u.get('result_fingerprints') or []:
             classes.setdefault(fp, class_name(u.get('attack_class') or u.get('ordinary_attack_class_block')))
     counts = collections.Counter(r.get('verdict') for r in results if isinstance(r, dict))
-    commit = re.search(r'\b[0-9a-f]{7,40}\b', json.dumps(meta.get('source_ref') or ''))
+    commit = re.search(r'\b[0-9a-f]{7,64}\b', json.dumps(meta.get('source_ref') or ''))
     if scope is None:
         scope = 'paths' if meta.get('scope_paths') else 'full'
     audit = {'date': today, 'moment': moment, 'profile': meta.get('profile') or 'standard', 'scope': scope,
@@ -382,7 +382,7 @@ def check_audits(audits):
             problems.append(f'{at}: moment must be adoption, asked or "phase <id>"')
         if a['profile'] not in ('quick', 'standard', 'deep'):
             problems.append(f'{at}: profile must be quick, standard or deep')
-        if a['commit'] != '-' and not re.fullmatch(r'[0-9a-f]{7,40}', a['commit'] or ''):
+        if a['commit'] != '-' and not re.fullmatch(r'[0-9a-f]{7,64}', a['commit'] or ''):
             problems.append(f'{at}: commit must be a commit hash or -')
         if a['scope'] not in ('full', 'changes', 'paths'):
             problems.append(f'{at}: scope must be full, changes or paths')

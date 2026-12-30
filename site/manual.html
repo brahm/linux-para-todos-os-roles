@@ -221,8 +221,12 @@ bora 0.1.0</code></pre>
             <tr><td><code>bora inventario --resumo</code></td><td>Mostra o resumo que vai para a IA, sem dados sensíveis</td><td>Não</td></tr>
             <tr><td><code>bora ajustar ROLÊ</code></td><td>Mostra o prompt que pede a uma IA para adaptar o rolê a esta máquina</td><td>Não</td></tr>
             <tr><td><code>bora ajustar ROLÊ --resposta ARQUIVO</code></td><td>Lê a resposta da IA, mostra o que mudou, pede confirmação e grava o rolê ajustado</td><td>Não</td></tr>
+            <tr><td><code>bora ajustar ROLÊ --agente NOME</code></td><td>Faz as duas coisas com um agente de IA deste computador, numa caixa de areia</td><td>Não</td></tr>
             <tr><td><code>bora criar PEDIDO</code></td><td>Mostra o prompt que pede a uma IA um rolê novo</td><td>Não</td></tr>
             <tr><td><code>bora criar --resposta ARQUIVO</code></td><td>Lê a resposta da IA, mostra o rolê inteiro, pede confirmação e grava</td><td>Não</td></tr>
+            <tr><td><code>bora criar PEDIDO --agente NOME</code></td><td>Pede o rolê novo a um agente de IA deste computador, numa caixa de areia</td><td>Não</td></tr>
+            <tr><td><code>bora mcp</code></td><td>O servidor MCP. Quem o abre é o seu agente de IA, e não você</td><td>Não</td></tr>
+            <tr><td><code>bora mcp --configurar NOME</code></td><td>Mostra como ligar um agente de IA ao <code>bora</code></td><td>Não</td></tr>
             <tr><td><code>bora promover PASTA</code></td><td>Declara validado nesta distro um rolê feito com uma IA que rodou bem aqui, com você como responsável</td><td>Sim</td></tr>
             <tr><td><code>bora esquema</code></td><td>Mostra o esquema do rolê, em JSON Schema</td><td>Não</td></tr>
             <tr><td><code>bora ajuda</code></td><td>Mostra a lista de comandos</td><td>Não</td></tr>
@@ -313,6 +317,42 @@ Rede
         <code>bora criar editar vídeo &gt; prompt.txt</code> e depois
         <code>bora criar --resposta resposta.txt</code>. Como não há
         original para comparar, o <code>bora</code> mostra o rolê inteiro.
+      </p>
+      <h3 id="agentes">Com um agente, sem copiar e colar</h3>
+      <p>
+        Já tem um agente de IA instalado no computador, com a conta aberta?
+        Ele leva e traz o texto por você. O <code>bora</code> conhece o
+        Claude Code (<code>claude-code</code>), o Codex, do ChatGPT
+        (<code>chatgpt</code>), o OpenCode (<code>opencode</code>), o Pi
+        (<code>pi</code>) e o Hermes Agent (<code>hermes</code>):
+      </p>
+      <pre class="terminal"><code><span class="pronto">$</span> bora ajustar pronto-para-estudar --agente claude-code</code></pre>
+      <p>
+        O <code>bora</code> manda o prompt, espera a resposta, mostra o que
+        mudou e pergunta, como sempre. O agente trabalha de castigo numa
+        caixa de areia: não vê os seus arquivos, não roda comandos, e o que
+        ele rabisca lá dentro some no fim. Ele só leva o próprio login e a
+        rede, para falar com o modelo.
+      </p>
+      <p>
+        A caixa é feita com o <code>bubblewrap</code>, um pacote da sua
+        distro. Se faltar, o <code>bora</code> avisa e não roda o agente. No
+        Ubuntu é preciso liberar o programa uma vez:
+      </p>
+      <pre class="terminal"><code><span class="pronto">$</span> sudo apt install bubblewrap apparmor-profiles
+<span class="pronto">$</span> sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/
+<span class="pronto">$</span> sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict</code></pre>
+      <p>
+        Prefere conversar com o agente? Ligue o <code>bora</code> a ele pelo
+        MCP, o protocolo que dá ferramentas a uma IA. Rode
+        <code>bora mcp --configurar claude-code</code>, ou com o nome do seu
+        agente, e faça o que aparecer. Aqui vale também o Claude Desktop
+        (<code>claude-desktop</code>). Depois, peça: "use o bora para ajustar
+        o rolê pronto-para-estudar a esta máquina". Quando o rolê passar na
+        conferência, o agente mostra um comando, e quem roda é você: é ali
+        que a mudança aparece e que você diz sim ou não. Pelo MCP, o agente
+        não consegue aplicar nada. Só que a caixa de areia não vale para um
+        agente que você mesmo abriu: ali mandam as permissões dele.
       </p>
       <h3 id="promover">Funcionou? Promova</h3>
       <p>

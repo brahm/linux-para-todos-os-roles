@@ -9,7 +9,14 @@ seguem as mesmas regras, escritas para eles no [AGENTS.md](AGENTS.md).
 Você precisa de um Linux, do Rust instalado pelo
 [rustup](https://rustup.rs) (o `rust-toolchain.toml` escolhe a versão) e
 do Python 3.11 ou mais novo, com o PyYAML (`python3-yaml` no Debian e no
-Ubuntu), para os scripts de conferência.
+Ubuntu), para os scripts de conferência. Os testes da caixa de areia usam o
+bubblewrap. No Ubuntu, ele também precisa de um perfil do AppArmor:
+
+```sh
+sudo apt install bubblewrap apparmor-profiles
+sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/
+sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
+```
 
 ```sh
 cargo build                     # compila o bora

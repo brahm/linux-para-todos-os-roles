@@ -1671,6 +1671,29 @@ aplicação completa do mesmo rolê e todos os passos conferindo; e com o
 nome que a pessoa escolher, porque ele fica escrito no arquivo. O rolê
 promovido cita só a distro em que rodou.
 
+### D-066 a D-069: o MCP e os agentes locais (2026-12-30)
+
+Decisão: O agente de IA local conversa com o `bora` de dois jeitos. Pelo
+servidor MCP, quando a conversa começa no agente. E por uma chamada
+direta, em que o `bora` roda o agente numa caixa de areia e lê a resposta.
+A D-066 é do Brahm e amplia a D-006, que só falava do MCP.
+
+Por quê: A D-010 pede os agentes numa caixa de areia, e o `bora` só
+consegue garantir isso para o programa que ele mesmo abre. O Claude
+Desktop não tem um comando que receba o prompt, e continua pelo MCP.
+
+Consequências: Entraram as partes `mcp` e `agente`. As outras três são
+assumidas. A D-067 limita o servidor: ele entrega prompts e guarda
+respostas, e quem confirma é a pessoa, no terminal. A D-068 escolhe o
+bubblewrap, que os agentes de código já usam no Linux e que não pede root.
+No Ubuntu ele depende de um perfil do AppArmor, e a mensagem de erro
+ensina a ligar. A D-069 deixa a configuração de cada agente com a pessoa:
+o `bora` só mostra o comando.
+
+A observar: As opções da linha de comando dos agentes mudam com
+frequência, e cada mudança pode quebrar o `--agente`. A caixa não filtra a
+rede, porque o agente precisa dela para falar com o modelo.
+
 ### D-058: os três modos do `bora inventario` (2026-12-22, confirmada em 2026-12-23)
 
 Decisão: `bora inventario` mostra o inventário completo em texto,
