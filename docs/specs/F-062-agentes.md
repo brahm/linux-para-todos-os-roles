@@ -25,6 +25,9 @@ O protocolo também foi conferido com a biblioteca oficial de MCP em
 Python, a 2.4.1, que escolheu a versão 2025-11-25. As respostas das duas
 eras passaram pelo esquema oficial das versões 2026-07-28 e 2025-11-25.
 
+O OpenCode foi conferido também com uma configuração que libera todas as
+ferramentas do agente padrão dele: no `--agente`, nenhuma chegou ao modelo.
+
 ## O que ficou sem conferir
 
 - Um modelo de verdade, com o login da pessoa, em qualquer dos agentes. É a

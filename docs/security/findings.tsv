@@ -16,3 +16,5 @@ S-012	needs_validation	-	Access control	.github/workflows	2026-12-12	audit 2026-
 S-013	needs_validation	-	Access control	src	2026-12-12	audit 2026-12-12	-	fixed	2026-12-12 #19	deb68d27b98b
 S-014	needs_validation	-	Access control	.github/workflows	2026-12-12	audit 2026-12-12	B-018	fixed	2026-12-12 #19	9840ad503081
 S-015	confirmed	medium	Access control	src	2026-12-23	PR #28	-	fixed	2026-12-23 #28	-
+S-016	confirmed	medium	Path traversal and file access	src	2026-12-30	revisão de segurança 2026-12-30	-	fixed	2026-12-30 #31	-
+S-017	confirmed	medium	Agent tool permissions	src	2026-12-30	revisão de segurança 2026-12-30	-	fixed	2026-12-30 #31	-

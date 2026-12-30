@@ -1531,14 +1531,27 @@ fn role_do_agente(terminal: &mut Terminal, nome: &str) -> Result<Role, String> {
             "\"{nome}\" não é o id de um rolê do catálogo nem o caminho inteiro da pasta de um rolê, que começa com barra"
         ));
     }
-    let manifesto = Path::new(nome).join(role::NOME_DO_MANIFESTO);
-    if !std::fs::symlink_metadata(&manifesto).is_ok_and(|dados| dados.is_file()) {
-        return Err(format!(
-            "não há um {} em {nome}, ou ele não é um arquivo comum",
-            role::NOME_DO_MANIFESTO
-        ));
-    }
-    role::ler(&manifesto).map_err(|erro| format!("o rolê de {nome} foi recusado: {erro}"))
+    let recusado = |erro: String| format!("o rolê de {nome} foi recusado: {erro}");
+    // O caminho real da pasta, porque a leitura recusa link em todo ele.
+    let pasta = Path::new(nome)
+        .canonicalize()
+        .map_err(|erro| recusado(erro.to_string()))?;
+    let lido = crate::arquivos::ler(
+        &pasta.join(role::NOME_DO_MANIFESTO),
+        role::LIMITE_DO_MANIFESTO as usize,
+    );
+    let texto = match lido {
+        Ok(Some((bytes, _))) => String::from_utf8(bytes)
+            .map_err(|_| recusado(format!("o {} não está em UTF-8", role::NOME_DO_MANIFESTO)))?,
+        Ok(None) => {
+            return Err(recusado(format!(
+                "não há um {} nessa pasta",
+                role::NOME_DO_MANIFESTO
+            )));
+        }
+        Err(erro) => return Err(recusado(erro.to_string())),
+    };
+    role::interpretar(&texto).map_err(|erro| recusado(erro.to_string()))
 }
 
 /// Guarda uma resposta já validada para a pessoa confirmar (F-060 AC-4). A

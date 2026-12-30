@@ -47,8 +47,8 @@ O servidor (F-060):
   pasta da pessoa. A resposta aceita fica em
   `~/.local/state/bora/respostas`, só para a conta da pessoa.
 - AC-5. Um rolê do disco é uma pasta com o caminho inteiro, e o servidor só
-  abre o `role.toml` dela, se não for um link. Assim um agente não lê outro arquivo da pessoa
-  pela mensagem de erro.
+  abre o `role.toml` dela, se não for um link. Assim um agente não lê outro
+  arquivo da pessoa pela mensagem de erro.
 
 O caminho sem copiar e colar (F-061):
 
@@ -79,7 +79,8 @@ A caixa de areia (F-063):
 - AC-13. O agente recebe um ambiente limpo, só com o caminho dos
   programas, o idioma, o proxy e as chaves do próprio agente. O nome da
   máquina e os processos de fora não aparecem.
-- AC-14. As ferramentas do agente ficam desligadas pelas opções dele.
+- AC-14. As ferramentas do agente ficam desligadas pelas opções dele, seja
+  qual for a configuração da pessoa.
 - AC-15. Um login que o agente renovou volta para o arquivo dele, se for um
   JSON e o original não tiver mudado enquanto isso.
 - AC-16. Sem o bubblewrap, ou quando o sistema não deixa criar a caixa, o

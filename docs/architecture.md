@@ -145,7 +145,8 @@ precise quebrar uma delas é uma decisão do Brahm.
 5. Se foi, a pessoa revisa nos `menus` o que vai mudar e confirma, e o
    `executor` aplica. Depois ela pode conferir e desfazer.
 6. Se não foi, o `ajuste` monta o prompt. A resposta chega pelo `mcp`,
-   pelo `agente` ou por um arquivo salvo à mão, é validada e vira um rolê ajustado. A
+   pelo `agente` ou por um arquivo salvo à mão, é validada e vira um rolê
+   ajustado. A
    pessoa vê a diferença para o original e confirma, e o `cli` grava o
    rolê numa pasta (D-061). Aplicar essa pasta segue o passo 5, com o
    plano e outra confirmação antes de o `executor` rodar qualquer coisa.

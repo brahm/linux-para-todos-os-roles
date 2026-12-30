@@ -143,7 +143,9 @@ colar do bora ajustar.
         configurar: "Rode:\n\n  opencode mcp add bora -- {bora} mcp\n",
         chamada: Some(Chamada {
             programa: "opencode",
-            argumentos: &["run", "--pure"],
+            // Um agente do bora, que nega tudo. A permissão geral não basta:
+            // a de um agente da configuração da pessoa vale mais que ela.
+            argumentos: &["run", "--pure", "--agent", "bora-sem-ferramentas"],
             prompt_no_argumento: false,
             login: ".local/share/opencode/auth.json",
             configuracao: &[
@@ -153,7 +155,7 @@ colar do bora ajustar.
             variaveis: CHAVES,
             ambiente: &[(
                 "OPENCODE_CONFIG_CONTENT",
-                "{\"permission\":{\"*\":\"deny\"}}",
+                r#"{"permission":{"*":"deny"},"agent":{"bora-sem-ferramentas":{"mode":"primary","permission":{"*":"deny"}}}}"#,
             )],
         }),
     },
@@ -811,6 +813,7 @@ mod testes {
             ("claude-code", &["--strict-mcp-config"]),
             ("chatgpt", &["--disable", "shell_tool"]),
             ("chatgpt", &["-c", "web_search=\"disabled\""]),
+            ("opencode", &["--agent", "bora-sem-ferramentas"]),
             ("pi", &["--no-tools"]),
             ("pi", &["--no-mcp"]),
             ("hermes", &["--toolsets", "context_engine"]),
@@ -824,7 +827,9 @@ mod testes {
         // O OpenCode não tem a opção: a regra vai pelo ambiente.
         let opencode = achar("opencode").unwrap().chamada.as_ref().unwrap();
         assert!(opencode.ambiente.iter().any(|(nome, valor)| {
-            *nome == "OPENCODE_CONFIG_CONTENT" && valor.contains(r#""*":"deny""#)
+            *nome == "OPENCODE_CONFIG_CONTENT" && valor.contains(
+                        r#""agent":{"bora-sem-ferramentas":{"mode":"primary","permission":{"*":"deny"}}}"#,
+                    )
         }));
     }
 

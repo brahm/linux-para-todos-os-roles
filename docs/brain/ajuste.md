@@ -39,6 +39,10 @@ Updated: 2026-12-30
   sem o `config.toml` da pessoa, que ligaria os servidores MCP dela. O
   Hermes não aceita uma lista de ferramentas vazia, e recebe um grupo que
   não tem nenhuma.
+- A configuração da pessoa pode vencer uma opção do `bora`. Antes de
+  confiar numa opção que desliga ferramentas, teste com uma configuração
+  que as libera. Foi assim com o OpenCode, que hoje roda um agente do
+  próprio `bora`.
 - O agente da caixa trabalha numa cópia do login. O serviço troca o login
   quando o renova, então a cópia nova precisa voltar para o arquivo da
   pessoa, ou ela teria de entrar na conta de novo.
