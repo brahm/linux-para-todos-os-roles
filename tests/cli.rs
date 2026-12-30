@@ -785,7 +785,17 @@ fn f060_o_mcp_so_abre_o_role_toml() {
     let pasta = Pasta::nova("mcp-arquivos");
     let segredo = pasta.0.join("credenciais");
     std::fs::write(&segredo, "chave = segredo-da-pessoa\n").unwrap();
-    let entrada: String = [segredo.to_str().unwrap(), "./credenciais", "../x"]
+    // Um projeto baixado pode trazer um link com o nome certo.
+    let projeto = pasta.0.join("projeto");
+    std::fs::create_dir(&projeto).unwrap();
+    std::os::unix::fs::symlink(&segredo, projeto.join("role.toml")).unwrap();
+    let pedidos = [
+        segredo.to_str().unwrap(),
+        projeto.to_str().unwrap(),
+        "./credenciais",
+        "../x",
+    ];
+    let entrada: String = pedidos
         .iter()
         .enumerate()
         .map(|(i, role)| {
@@ -798,7 +808,7 @@ fn f060_o_mcp_so_abre_o_role_toml() {
         .collect();
     let resultado = bora_da_pessoa(&pasta.0, &["mcp"], &entrada);
     let respostas = respostas_do_mcp(&resultado);
-    assert_eq!(respostas.len(), 3);
+    assert_eq!(respostas.len(), pedidos.len());
     for (texto, falhou) in respostas {
         assert!(falhou);
         assert!(!texto.contains("segredo-da-pessoa"), "{texto}");

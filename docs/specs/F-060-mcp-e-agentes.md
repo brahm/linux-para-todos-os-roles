@@ -47,7 +47,7 @@ O servidor (F-060):
   pasta da pessoa. A resposta aceita fica em
   `~/.local/state/bora/respostas`, só para a conta da pessoa.
 - AC-5. Um rolê do disco é uma pasta com o caminho inteiro, e o servidor só
-  abre o `role.toml` dela. Assim um agente não lê outro arquivo da pessoa
+  abre o `role.toml` dela, se não for um link. Assim um agente não lê outro arquivo da pessoa
   pela mensagem de erro.
 
 O caminho sem copiar e colar (F-061):

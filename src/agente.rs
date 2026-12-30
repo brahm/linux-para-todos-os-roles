@@ -436,6 +436,10 @@ pub fn pedir(
         let disse = final_do_texto(&erro)
             .or_else(|| final_do_texto(&saida))
             .unwrap_or_else(|| format!("{terminou}"));
+        let disse = match aviso {
+            Some(aviso) => format!("{disse}\n{aviso}"),
+            None => disse,
+        };
         return Err(if disse.starts_with("bwrap: ") {
             ErroDoAgente::CaixaRecusada(disse)
         } else {
@@ -527,15 +531,17 @@ impl Temporaria {
         // O caminho real, porque a leitura do login recusa qualquer link.
         let base = fs::canonicalize(&base).map_err(|causa| no_arquivo(&base, causa))?;
         // Um Ctrl+C mata o bora antes de apagar a pasta. A chamada seguinte
-        // apaga as de processos que já terminaram.
+        // apaga as de processos que já terminaram, e a de um antigo que
+        // tinha o mesmo número deste.
+        let este = std::process::id().to_string();
         for entrada in fs::read_dir(&base).into_iter().flatten().flatten() {
             let nome = entrada.file_name();
             let processo = nome.to_str().and_then(|nome| nome.strip_prefix(COMECO));
-            if processo.is_some_and(|pid| !Path::new("/proc").join(pid).exists()) {
+            if processo.is_some_and(|pid| pid == este || !Path::new("/proc").join(pid).exists()) {
                 let _ = fs::remove_dir_all(entrada.path());
             }
         }
-        let pasta = base.join(format!("{COMECO}{}", std::process::id()));
+        let pasta = base.join(format!("{COMECO}{este}"));
         criar_pasta(&pasta)?;
         Ok(Self(pasta))
     }
@@ -756,6 +762,13 @@ mod testes {
         let (ficou, resultado) = caso("lixo", r#"echo oi >"$HOME/.claude/.credentials.json""#);
         assert_eq!(ficou, r#"{"token":"velho"}"#);
         assert!(resultado.unwrap().aviso.unwrap().contains("não é um JSON"));
+        // O aviso também chega quando o agente falha depois.
+        let (_, resultado) = caso(
+            "lixo-e-falha",
+            r#"echo oi >"$HOME/.claude/.credentials.json"; exit 1"#,
+        );
+        let erro = resultado.unwrap_err().to_string();
+        assert!(erro.contains("não é um JSON"), "{erro}");
 
         // O link apontaria, fora da caixa, para um arquivo da pessoa.
         let (ficou, resultado) = caso(
@@ -764,6 +777,20 @@ mod testes {
         );
         assert_eq!(ficou, r#"{"token":"velho"}"#);
         assert!(resultado.unwrap().aviso.is_none());
+    }
+
+    // F-063: a sobra de uma chamada que morreu não atrapalha a seguinte, nem
+    // quando o processo novo repete o número do antigo.
+    #[test]
+    fn f063_a_sobra_de_outra_chamada_e_apagada() {
+        let casa = casa_com_agente("sobra", "cat");
+        let sobra = casa
+            .0
+            .join(format!(".cache/bora/agente-{}", std::process::id()));
+        fs::create_dir_all(&sobra).unwrap();
+        fs::write(sobra.join("prompt"), "velho").unwrap();
+        assert_eq!(pedir_na(&casa.0, "novo").unwrap().texto, "novo");
+        assert!(!sobra.exists());
     }
 
     // F-060 AC-9: a falha traz o que o agente disse.

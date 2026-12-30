@@ -1520,7 +1520,8 @@ fn atender(terminal: &mut Terminal, pedido: Pedido) -> Result<String, String> {
 
 /// O rolê que o agente citou: um id do catálogo ou uma pasta (F-060 AC-5).
 /// De uma pasta, só o `role.toml` é aberto. O erro de um TOML mostra a linha
-/// com problema, e com outro nome de arquivo isso leria uma senha.
+/// com problema, e com outro nome de arquivo isso leria uma senha. Um link
+/// com o nome certo, que um projeto baixado pode trazer, daria no mesmo.
 fn role_do_agente(terminal: &mut Terminal, nome: &str) -> Result<Role, String> {
     if let Some(id) = id_do_catalogo(Path::new(nome)) {
         return do_catalogo(terminal, id);
@@ -1530,8 +1531,14 @@ fn role_do_agente(terminal: &mut Terminal, nome: &str) -> Result<Role, String> {
             "\"{nome}\" não é o id de um rolê do catálogo nem o caminho inteiro da pasta de um rolê, que começa com barra"
         ));
     }
-    role::ler(&Path::new(nome).join(role::NOME_DO_MANIFESTO))
-        .map_err(|erro| format!("o rolê de {nome} foi recusado: {erro}"))
+    let manifesto = Path::new(nome).join(role::NOME_DO_MANIFESTO);
+    if !std::fs::symlink_metadata(&manifesto).is_ok_and(|dados| dados.is_file()) {
+        return Err(format!(
+            "não há um {} em {nome}, ou ele não é um arquivo comum",
+            role::NOME_DO_MANIFESTO
+        ));
+    }
+    role::ler(&manifesto).map_err(|erro| format!("o rolê de {nome} foi recusado: {erro}"))
 }
 
 /// Guarda uma resposta já validada para a pessoa confirmar (F-060 AC-4). A
